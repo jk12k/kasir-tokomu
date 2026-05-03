@@ -11,8 +11,6 @@ function tableToken() {
 
 async function main() {
   const passwordHash = await bcrypt.hash("Password123!", 12);
-  const adminSeedPassword = process.env.POSKASIR_ADMIN_PASSWORD ?? "JackGGGMMM12";
-  const adminPasswordHash = await bcrypt.hash(adminSeedPassword, 12);
 
   const outlet = await prisma.outlet.upsert({
     where: { slug: "kopi-senja" },
@@ -49,8 +47,9 @@ async function main() {
     }
   });
 
+  await disableDemoSystemAdmin();
+
   const users = [
-    { email: "admin@outletmu.test", name: "Admin Outletmu", role: Role.ADMIN, passwordHash: adminPasswordHash, isSystemAdmin: true },
     { email: "owner@outletmu.test", name: "Owner Kopi Senja", role: Role.OWNER, passwordHash, isSystemAdmin: false },
     { email: "kasir@outletmu.test", name: "Kasir Kopi Senja", role: Role.CASHIER, passwordHash, isSystemAdmin: false },
     { email: "kitchen@outletmu.test", name: "Kitchen Kopi Senja", role: Role.KITCHEN, passwordHash, isSystemAdmin: false }
@@ -214,10 +213,34 @@ async function main() {
   });
 
   console.log("Seed complete");
-  console.log(`admin@outletmu.test / ${process.env.POSKASIR_ADMIN_PASSWORD ? "[POSKASIR_ADMIN_PASSWORD]" : "JackGGGMMM12"}`);
   console.log("owner@outletmu.test / Password123!");
   console.log("kasir@outletmu.test / Password123!");
   console.log("kitchen@outletmu.test / Password123!");
+}
+
+async function disableDemoSystemAdmin() {
+  const demoAdmin = await prisma.user.findUnique({
+    where: { email: "admin@outletmu.test" },
+    select: { id: true }
+  });
+
+  if (!demoAdmin) return;
+
+  await prisma.$transaction([
+    prisma.outletMember.updateMany({
+      where: { userId: demoAdmin.id },
+      data: { isActive: false }
+    }),
+    prisma.user.update({
+      where: { id: demoAdmin.id },
+      data: {
+        isActive: false,
+        isSystemAdmin: false
+      }
+    })
+  ]);
+
+  console.log("Disabled demo system admin: admin@outletmu.test");
 }
 
 function option(name, required, type, values, appliesWhen) {
