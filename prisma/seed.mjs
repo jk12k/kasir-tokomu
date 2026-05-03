@@ -213,9 +213,6 @@ async function main() {
   });
 
   console.log("Seed complete");
-  console.log("owner@outletmu.test / Password123!");
-  console.log("kasir@outletmu.test / Password123!");
-  console.log("kitchen@outletmu.test / Password123!");
 }
 
 async function disableDemoSystemAdmin() {
@@ -240,7 +237,7 @@ async function disableDemoSystemAdmin() {
     })
   ]);
 
-  console.log("Disabled demo system admin: admin@outletmu.test");
+  console.log("Disabled demo system admin.");
 }
 
 function option(name, required, type, values, appliesWhen) {
@@ -327,7 +324,10 @@ async function upsertProduct(outletId, categoryId, data) {
 
 main()
   .catch((error) => {
-    console.error(error);
+    console.error("Seed failed.");
+    if (process.env.NODE_ENV !== "production") {
+      console.error(error);
+    }
     process.exit(1);
   })
   .finally(async () => {

@@ -98,7 +98,9 @@ export async function GET(request: Request) {
       return jsonError(databaseInactiveMessage, 503);
     }
 
-    console.error("Transactions list failed:", error);
+    if (process.env.NODE_ENV !== "production") {
+      console.error("Transactions list failed:", error);
+    }
     return jsonError("Gagal memuat transaksi.", 500);
   }
 }

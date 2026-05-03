@@ -25,13 +25,8 @@ export async function writeAuditLog(input: AuditLogInput) {
       }
     });
   } catch (error) {
-    console.info(
-      "AUDIT_LOG_FALLBACK",
-      JSON.stringify({
-        ...input,
-        createdAt: new Date().toISOString()
-      })
-    );
-    console.warn("Audit log failed:", error);
+    if (process.env.NODE_ENV !== "production") {
+      console.warn("Audit log failed:", error);
+    }
   }
 }

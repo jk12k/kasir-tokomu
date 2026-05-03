@@ -124,7 +124,9 @@ export async function POST(request: Request) {
       return jsonError(databaseInactiveMessage, 503);
     }
 
-    console.error("POS order failed:", error);
+    if (process.env.NODE_ENV !== "production") {
+      console.error("POS order failed:", error);
+    }
     return jsonError("Order POS tidak valid.");
   }
 }

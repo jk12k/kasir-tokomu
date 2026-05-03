@@ -203,7 +203,9 @@ export async function POST(request: Request) {
       return jsonError(databaseInactiveMessage, 503);
     }
 
-    console.error("POS checkout failed:", error);
+    if (process.env.NODE_ENV !== "production") {
+      console.error("POS checkout failed:", error);
+    }
     return jsonError("Checkout POS tidak valid.");
   }
 }

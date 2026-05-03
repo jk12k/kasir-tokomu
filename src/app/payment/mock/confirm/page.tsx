@@ -39,7 +39,9 @@ export default async function MockPaymentConfirmPage({ searchParams }: MockPayme
       </MockPaymentResult>
     );
   } catch (error) {
-    console.error("Mock payment page failed:", error);
+    if (process.env.NODE_ENV !== "production") {
+      console.error("Mock payment page failed:", error);
+    }
     return (
       <MockPaymentResult
         status="error"

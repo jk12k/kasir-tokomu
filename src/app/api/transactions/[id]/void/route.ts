@@ -132,7 +132,9 @@ export async function POST(request: Request, context: RouteContext) {
       return jsonError(databaseInactiveMessage, 503);
     }
 
-    console.error("Void transaction failed:", error);
+    if (process.env.NODE_ENV !== "production") {
+      console.error("Void transaction failed:", error);
+    }
     return jsonError("Gagal void transaksi.", 500);
   }
 }

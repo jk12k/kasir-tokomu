@@ -62,7 +62,9 @@ export async function POST(request: Request) {
       return jsonError(databaseInactiveMessage, 503);
     }
 
-    console.error("Reauth failed:", error);
+    if (process.env.NODE_ENV !== "production") {
+      console.error("Reauth failed:", error);
+    }
     return jsonError("Verifikasi ulang gagal.", 500);
   }
 }

@@ -48,7 +48,7 @@ export async function validateJsonBody<T>(request: Request, schema: ZodSchema<T>
 
     return {
       ok: false as const,
-      response: apiError("Input tidak valid.", 400, details)
+      response: apiError("Input tidak valid.", 400, process.env.NODE_ENV !== "production" ? details : undefined)
     };
   }
 

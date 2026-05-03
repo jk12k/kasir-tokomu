@@ -40,7 +40,9 @@ export async function POST(request: Request) {
       return jsonError(databaseInactiveMessage, 503);
     }
 
-    console.error("Mock payment confirm failed:", error);
+    if (process.env.NODE_ENV !== "production") {
+      console.error("Mock payment confirm failed:", error);
+    }
     return jsonError("Konfirmasi pembayaran demo gagal.", 500);
   }
 }

@@ -114,7 +114,9 @@ export async function POST(request: Request) {
       return jsonError(databaseInactiveMessage, 503);
     }
 
-    console.error("QR order failed:", error);
+    if (process.env.NODE_ENV !== "production") {
+      console.error("QR order failed:", error);
+    }
     return jsonError("Order tidak valid.");
   }
 }
