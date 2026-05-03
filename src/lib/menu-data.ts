@@ -8,15 +8,14 @@ export type MenuData = {
   table: Table;
   categories: Category[];
   products: Product[];
-  menuSessionToken: string;
   menuSessionExpiresAt: string;
 };
 
 export type MenuDataResult = { ok: true; data: MenuData } | MenuSessionFailure;
 
-export async function getMenuData(outletSlug: string, menuSessionToken?: string | null): Promise<MenuDataResult> {
+export async function getMenuData(outletSlug: string, sessionToken?: string | null): Promise<MenuDataResult> {
   const sessionResult = await validateMenuSession({
-    token: menuSessionToken,
+    token: sessionToken,
     outletSlug
   });
 
@@ -82,7 +81,6 @@ export async function getMenuData(outletSlug: string, menuSessionToken?: string 
       table: serializedTable,
       categories: outlet.categories.map((category) => serializeCategory(category) as Category),
       products: outlet.products.map((product) => serializeProduct(product) as Product),
-      menuSessionToken: session.token,
       menuSessionExpiresAt: session.expiresAt.toISOString()
     }
   };

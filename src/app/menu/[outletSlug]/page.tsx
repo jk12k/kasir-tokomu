@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { AlertTriangle, LogIn, QrCode } from "lucide-react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { CustomerMenu } from "@/components/menu/customer-menu";
+import { ClearMenuSessionCookie } from "@/components/menu/clear-menu-session-cookie";
 import { getMenuData } from "@/lib/menu-data";
-import { MENU_SESSION_EXPIRED_CODE } from "@/lib/menu-session";
+import { MENU_SESSION_COOKIE_NAME, MENU_SESSION_EXPIRED_CODE } from "@/lib/menu-session";
 
 type MenuPageProps = {
   params: Promise<{ outletSlug: string }>;
@@ -15,13 +18,20 @@ export const dynamic = "force-dynamic";
 export default async function MenuPage({ params, searchParams }: MenuPageProps) {
   const { outletSlug } = await params;
   const query = await searchParams;
-  const sessionToken = Array.isArray(query.session) ? query.session[0] : query.session;
+  const legacyQueryToken = Array.isArray(query.session) ? query.session[0] : query.session;
+
+  if (legacyQueryToken) {
+    redirect(`/menu/${encodeURIComponent(outletSlug)}`);
+  }
+
+  const cookieStore = await cookies();
+  const sessionToken = cookieStore.get(MENU_SESSION_COOKIE_NAME)?.value;
 
   if (!sessionToken) {
     return (
       <MenuSessionMessage
-        title="Sesi menu tidak valid"
-        description="Silakan scan QR di meja/outlet untuk membuka menu."
+        title="Sesi menu sudah habis"
+        description="Sesi menu sudah habis. Silakan scan QR ulang."
       />
     );
   }
@@ -45,7 +55,6 @@ export default async function MenuPage({ params, searchParams }: MenuPageProps) 
       table={data.table}
       categories={data.categories}
       products={data.products}
-      menuSessionToken={data.menuSessionToken}
       menuSessionExpiresAt={data.menuSessionExpiresAt}
     />
   );
@@ -61,6 +70,7 @@ function MenuSessionMessage({ title, description }: { title: string; description
           </div>
           <h1 className="mt-5 text-2xl font-semibold">{title}</h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">{description}</p>
+          <ClearMenuSessionCookie />
           <div className="mt-6 grid gap-2">
             <Link
               href="/"

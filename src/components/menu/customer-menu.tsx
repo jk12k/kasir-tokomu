@@ -40,7 +40,6 @@ type CustomerMenuProps = {
   table: Table;
   categories: Category[];
   products: Product[];
-  menuSessionToken?: string;
   menuSessionExpiresAt?: string;
 };
 
@@ -75,7 +74,7 @@ const blockedDemoProductNames = new Map([
   ]
 ]);
 
-export function CustomerMenu({ outlet, table, categories, products, menuSessionToken, menuSessionExpiresAt }: CustomerMenuProps) {
+export function CustomerMenu({ outlet, table, categories, products, menuSessionExpiresAt }: CustomerMenuProps) {
   const toast = useToast();
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
@@ -308,7 +307,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionT
       return;
     }
 
-    if (accessExpired || !menuSessionToken) {
+    if (accessExpired) {
       setCheckoutError("Sesi menu sudah habis. Silakan scan QR ulang.");
       return;
     }
@@ -323,7 +322,6 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionT
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           outletSlug: outlet.slug,
-          menuSessionToken,
           customerName: trimmedName,
           note: notes.trim() || undefined,
           items: items.map((item) => ({

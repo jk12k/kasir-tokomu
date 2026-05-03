@@ -108,12 +108,6 @@ export const tablePatchSchema = tableCreateSchema.partial();
 
 export const qrOrderSchema = z.object({
   outletSlug: trimmedString.min(1, "Outlet wajib diisi.").max(80),
-  menuSessionToken: z
-    .preprocess(
-      (value) => (value === null || value === "" ? undefined : value),
-      trimmedString.min(32, "Sesi menu tidak valid.").max(160, "Sesi menu terlalu panjang.").optional()
-    )
-    .optional(),
   customerName: trimmedString.min(1, "Nama pelanggan wajib diisi.").max(80),
   note: optionalNote,
   items: z.array(orderItemSchema).min(1, "Items wajib diisi.")

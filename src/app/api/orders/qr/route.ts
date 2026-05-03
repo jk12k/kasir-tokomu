@@ -20,7 +20,12 @@ import {
   createMockPaymentExpiresAt,
   generateUniqueMockPaymentToken
 } from "@/lib/mock-payment";
-import { INVALID_MENU_SESSION_CODE, menuSessionJsonError, validateMenuSession } from "@/lib/menu-session";
+import {
+  getMenuSessionTokenFromRequest,
+  INVALID_MENU_SESSION_CODE,
+  menuSessionJsonError,
+  validateMenuSession
+} from "@/lib/menu-session";
 import { prisma } from "@/lib/prisma";
 import { generateQrPngDataUrl } from "@/lib/qr";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
@@ -48,11 +53,12 @@ export async function POST(request: Request) {
   const parsed = await validateJsonBody(request, qrOrderSchema);
   if (!parsed.ok) return parsed.response;
 
-  const { outletSlug, menuSessionToken, customerName, note, items } = parsed.data;
+  const { outletSlug, customerName, note, items } = parsed.data;
+  const sessionToken = getMenuSessionTokenFromRequest(request);
 
   try {
     const sessionResult = await validateMenuSession({
-      token: menuSessionToken,
+      token: sessionToken,
       outletSlug
     });
     if (!sessionResult.ok) return menuSessionJsonError(sessionResult.code);

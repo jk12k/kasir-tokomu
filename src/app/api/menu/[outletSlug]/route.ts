@@ -1,6 +1,6 @@
 import { apiSuccess, databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
 import { getMenuData } from "@/lib/menu-data";
-import { menuSessionJsonError } from "@/lib/menu-session";
+import { getMenuSessionTokenFromRequest, menuSessionJsonError } from "@/lib/menu-session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,8 +11,7 @@ type RouteContext = {
 
 export async function GET(request: Request, context: RouteContext) {
   const { outletSlug } = await context.params;
-  const { searchParams } = new URL(request.url);
-  const session = searchParams.get("session")?.trim();
+  const session = getMenuSessionTokenFromRequest(request);
 
   try {
     const menuResult = await getMenuData(outletSlug, session);
