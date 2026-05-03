@@ -3,9 +3,9 @@ import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "POSKASIR by Outletmu",
-  description: "MVP demo POSKASIR untuk Outletmu Business Custom",
-  applicationName: "POSKASIR by Outletmu",
+  title: "Kasir POSKASIR",
+  description: "Menu QR pelanggan dan dashboard operasional kasir.",
+  applicationName: "Kasir POSKASIR",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,

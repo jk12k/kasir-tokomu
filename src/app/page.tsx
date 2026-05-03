@@ -1,5 +1,7 @@
-import { LandingPage } from "@/components/landing/landing-page";
+import { redirect } from "next/navigation";
 
-export default function Home() {
-  return <LandingPage />;
+const defaultMenuUrl = "/menu/kopi-senja?tableToken=K7F9A2P9";
+
+export default function HomePage() {
+  redirect(defaultMenuUrl);
 }

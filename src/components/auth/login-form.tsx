@@ -23,6 +23,7 @@ const highlights = [
   { title: "Role akses dashboard", icon: BadgeCheck },
   { title: "QR order ke kasir", icon: QrCode }
 ];
+const defaultMenuUrl = "/menu/kopi-senja?tableToken=K7F9A2P9";
 
 export function LoginForm() {
   const searchParams = useSearchParams();
@@ -84,7 +85,7 @@ export function LoginForm() {
     <main className="premium-page grid min-h-dvh text-foreground lg:grid-cols-[0.9fr_1.1fr]">
       <section className="hidden p-5 lg:flex">
         <AnimatedSection className="premium-surface flex min-h-[calc(100dvh-2.5rem)] w-full flex-col justify-between rounded-[28px] p-8">
-          <Link data-animate-item href="/" className="flex w-fit items-center gap-3">
+          <Link data-animate-item href={defaultMenuUrl} className="flex w-fit items-center gap-3">
             <span className="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
               <Store className="size-5" />
             </span>
@@ -124,12 +125,9 @@ export function LoginForm() {
       <section className="flex min-h-dvh items-center justify-center px-5 py-8">
         <AnimatedSection className="w-full max-w-md">
           <div className="mb-6 flex items-center justify-between gap-3">
-            <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground">
+            <Link href={defaultMenuUrl} className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground">
               <ArrowLeft className="size-4" />
-              Landing
-            </Link>
-            <Link href="/register" className="text-sm font-semibold text-primary transition hover:opacity-80">
-              Request demo
+              Lihat menu pelanggan
             </Link>
           </div>
 
@@ -191,10 +189,7 @@ export function LoginForm() {
             </Button>
 
             <div className="mt-5 rounded-2xl bg-secondary p-3 text-center text-xs leading-5 text-muted-foreground">
-              Belum punya akun outlet?{" "}
-              <Link href="/register" className="font-semibold text-primary transition hover:opacity-80">
-                Request demo
-              </Link>
+              Belum punya akun staff? Hubungi owner outlet untuk dibuatkan akses.
             </div>
           </form>
         </AnimatedSection>

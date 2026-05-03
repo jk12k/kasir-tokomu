@@ -28,11 +28,11 @@ export default async function MenuPage({ params, searchParams }: MenuPageProps) 
               memindai ulang QR resmi POSKASIR.
             </p>
             <Link
-              href="/dashboard"
+              href="/login"
               className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-background px-4 text-sm font-semibold transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ArrowLeft className="size-4" />
-              Kembali ke dashboard demo
+              Masuk dashboard staff
             </Link>
           </div>
         </div>
