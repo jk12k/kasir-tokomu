@@ -16,10 +16,10 @@ declare module "next-auth" {
   }
 
   interface User {
-    role: Role;
-    isSystemAdmin: boolean;
-    outletId: string;
-    outletSlug: string;
+    role?: Role;
+    isSystemAdmin?: boolean;
+    outletId?: string;
+    outletSlug?: string;
   }
 }
 

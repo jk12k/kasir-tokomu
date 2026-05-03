@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useState, type FormEvent } from "react";
-import { ArrowLeft, BadgeCheck, ChefHat, Eye, EyeOff, LockKeyhole, QrCode, Store, UserCog } from "lucide-react";
+import { ArrowLeft, BadgeCheck, ChefHat, Chrome, Eye, EyeOff, LockKeyhole, QrCode, Store, UserCog } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PremiumInput } from "@/components/ui/form";
 import { AnimatedSection } from "@/components/ui/animated-section";
@@ -29,17 +29,19 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const rawCallbackUrl = searchParams.get("callbackUrl");
   const expired = searchParams.get("expired") === "1";
+  const authError = searchParams.get("error");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(expired ? "Sesi login berakhir. Silakan login ulang." : "");
+  const [error, setError] = useState(getLoginErrorMessage(authError, expired));
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   const callbackUrl = getSafeInternalPath(rawCallbackUrl, "/dashboard");
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (loading) return;
+    if (loading || googleLoading) return;
 
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !password.trim()) {
@@ -80,6 +82,20 @@ export function LoginForm() {
       setError("Login gagal diproses. Silakan coba lagi.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (loading || googleLoading) return;
+
+    setError("");
+    setGoogleLoading(true);
+
+    try {
+      await signIn("google", { callbackUrl });
+    } catch {
+      setError("Login Google gagal diproses. Silakan coba lagi.");
+      setGoogleLoading(false);
     }
   };
 
@@ -144,6 +160,24 @@ export function LoginForm() {
               </div>
             </div>
 
+            <Button
+              className="mt-6 w-full rounded-2xl shadow-sm"
+              size="lg"
+              type="button"
+              variant="outline"
+              disabled={loading || googleLoading}
+              onClick={handleGoogleSignIn}
+            >
+              <Chrome className="size-4" />
+              {googleLoading ? "Mengarahkan ke Google..." : "Masuk dengan Google"}
+            </Button>
+
+            <div className="my-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              <span>atau</span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
+
             <div className="mt-6 space-y-4">
               <label className="block space-y-2">
                 <span className="text-sm font-medium">Email</span>
@@ -186,7 +220,7 @@ export function LoginForm() {
               </p>
             ) : null}
 
-            <Button className="mt-5 w-full rounded-2xl shadow-sm" size="lg" type="submit" disabled={loading}>
+            <Button className="mt-5 w-full rounded-2xl shadow-sm" size="lg" type="submit" disabled={loading || googleLoading}>
               {loading ? "Memproses..." : "Login"}
             </Button>
 
@@ -212,5 +246,24 @@ function getSafeInternalPath(value: string | null, fallback: string) {
     return decoded;
   } catch {
     return fallback;
+  }
+}
+
+function getLoginErrorMessage(error: string | null, expired: boolean) {
+  if (expired) return "Sesi login berakhir. Silakan login ulang.";
+
+  switch (error) {
+    case "GoogleAccountNotRegistered":
+      return "Akun Google ini belum terdaftar sebagai staff outlet.";
+    case "GoogleEmailNotVerified":
+      return "Email Google belum terverifikasi.";
+    case "GoogleAccountInactive":
+      return "Akun staff tidak aktif. Hubungi admin.";
+    case "GoogleNoEmail":
+      return "Akun Google tidak mengirimkan email. Gunakan akun Google lain.";
+    case "AccessDenied":
+      return "Login Google ditolak. Pastikan akun Google sudah terdaftar sebagai staff outlet.";
+    default:
+      return "";
   }
 }

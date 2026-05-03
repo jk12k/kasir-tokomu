@@ -1,6 +1,8 @@
-import type { NextAuthOptions } from "next-auth";
+import type { NextAuthOptions, User as NextAuthUser } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
+import GoogleProvider, { type GoogleProfile } from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
+import type { Role } from "@prisma/client";
 import { writeAuditLog } from "@/lib/audit-log";
 import {
   createInternalSessionWindow,
@@ -15,6 +17,16 @@ const authSecret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
 if (process.env.NODE_ENV === "production" && (!authSecret || authSecret.length < 32)) {
   throw new Error("AUTH_SECRET production wajib diisi dan minimal 32 karakter.");
 }
+
+type AuthSessionUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  isSystemAdmin: boolean;
+  outletId: string;
+  outletSlug: string;
+};
 
 export const authOptions: NextAuthOptions = {
   secret: authSecret,
@@ -36,7 +48,7 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Password", type: "password" }
       },
       async authorize(credentials) {
-        const email = typeof credentials?.email === "string" ? credentials.email.trim().toLowerCase() : "";
+        const email = normalizeEmail(credentials?.email);
         const password = typeof credentials?.password === "string" ? credentials.password : "";
 
         if (!email || !password.trim()) {
@@ -82,27 +94,70 @@ export const authOptions: NextAuthOptions = {
           metadata: { email }
         });
 
-        return {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: membership.role,
-          isSystemAdmin: user.isSystemAdmin,
-          outletId: membership.outletId,
-          outletSlug: membership.outlet.slug
-        };
+        return toAuthSessionUser(user, membership);
       }
+    }),
+    GoogleProvider({
+      clientId: process.env.AUTH_GOOGLE_ID ?? "",
+      clientSecret: process.env.AUTH_GOOGLE_SECRET ?? ""
     })
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async signIn({ account, profile, user }) {
+      if (account?.provider !== "google") {
+        return true;
+      }
+
+      const email = getGoogleEmail(profile, user?.email);
+      if (!email) {
+        return "/login?error=GoogleNoEmail";
+      }
+
+      if (!isGoogleEmailVerified(profile)) {
+        return "/login?error=GoogleEmailNotVerified";
+      }
+
+      const authUser = await findActiveAuthUserByEmail(email);
+      if (!authUser) {
+        const registeredUser = await prisma.user.findUnique({
+          where: { email },
+          select: { id: true, isActive: true }
+        });
+
+        return registeredUser ? "/login?error=GoogleAccountInactive" : "/login?error=GoogleAccountNotRegistered";
+      }
+
+      await writeAuditLog({
+        outletId: authUser.outletId,
+        userId: authUser.id,
+        action: "LOGIN_SUCCESS",
+        entityType: "User",
+        entityId: authUser.id,
+        metadata: { email, provider: "google" }
+      });
+
+      return true;
+    },
+    async jwt({ token, user, account, profile }) {
       if (user) {
+        const authUser =
+          account?.provider === "google"
+            ? await findActiveAuthUserByEmail(getGoogleEmail(profile, user.email))
+            : toAuthUserFromNextAuthUser(user);
+
+        if (!authUser) {
+          token.sessionExpired = true;
+          return token;
+        }
+
         const sessionWindow = createInternalSessionWindow();
-        token.userId = user.id;
-        token.role = user.role;
-        token.isSystemAdmin = user.isSystemAdmin;
-        token.outletId = user.outletId;
-        token.outletSlug = user.outletSlug;
+        token.userId = authUser.id;
+        token.name = authUser.name;
+        token.email = authUser.email;
+        token.role = authUser.role;
+        token.isSystemAdmin = authUser.isSystemAdmin;
+        token.outletId = authUser.outletId;
+        token.outletSlug = authUser.outletSlug;
         token.sessionStartedAt = sessionWindow.sessionStartedAt;
         token.sessionExpiresAt = sessionWindow.sessionExpiresAt;
         token.sessionExpired = false;
@@ -131,3 +186,70 @@ export const authOptions: NextAuthOptions = {
     }
   }
 };
+
+type UserWithActiveMembership = NonNullable<Awaited<ReturnType<typeof findActiveUserWithMembership>>>;
+
+function normalizeEmail(value: unknown) {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+async function findActiveUserWithMembership(email: string) {
+  if (!email) return null;
+
+  return prisma.user.findUnique({
+    where: { email },
+    include: {
+      memberships: {
+        where: { isActive: true },
+        include: { outlet: true },
+        take: 1
+      }
+    }
+  });
+}
+
+async function findActiveAuthUserByEmail(email: string) {
+  const user = await findActiveUserWithMembership(email);
+  if (!user || !user.isActive || !user.memberships.length) return null;
+  return toAuthSessionUser(user, user.memberships[0]);
+}
+
+function toAuthSessionUser(user: UserWithActiveMembership, membership: UserWithActiveMembership["memberships"][number]): AuthSessionUser {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: membership.role,
+    isSystemAdmin: user.isSystemAdmin,
+    outletId: membership.outletId,
+    outletSlug: membership.outlet.slug
+  };
+}
+
+function toAuthUserFromNextAuthUser(user: NextAuthUser) {
+  if (!user.role || !user.outletId || !user.outletSlug) return null;
+
+  return {
+    id: user.id,
+    name: user.name ?? "",
+    email: user.email ?? "",
+    role: user.role,
+    isSystemAdmin: Boolean(user.isSystemAdmin),
+    outletId: user.outletId,
+    outletSlug: user.outletSlug
+  } satisfies AuthSessionUser;
+}
+
+function getGoogleEmail(profile: unknown, fallbackEmail?: string | null) {
+  if (isGoogleProfile(profile)) return normalizeEmail(profile.email);
+  return normalizeEmail(fallbackEmail);
+}
+
+function isGoogleEmailVerified(profile: unknown) {
+  if (!isGoogleProfile(profile)) return true;
+  return profile.email_verified !== false;
+}
+
+function isGoogleProfile(profile: unknown): profile is GoogleProfile {
+  return Boolean(profile && typeof profile === "object");
+}
