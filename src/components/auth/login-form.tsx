@@ -23,7 +23,7 @@ const highlights = [
   { title: "Role akses dashboard", icon: BadgeCheck },
   { title: "QR order ke kasir", icon: QrCode }
 ];
-const defaultMenuUrl = "/menu/kopi-senja?tableToken=K7F9A2P9";
+const defaultMenuUrl = "/";
 
 export function LoginForm() {
   const searchParams = useSearchParams();

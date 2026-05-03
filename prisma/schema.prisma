@@ -126,6 +126,7 @@ model Outlet {
   receiptAutoPrint       Boolean        @default(false)
   members                OutletMember[]
   tables                 OutletTable[]
+  menuSessions           MenuSession[]
   categories             Category[]
   products               Product[]
   orders                 Order[]
@@ -154,21 +155,38 @@ model OutletMember {
 }
 
 model OutletTable {
-  id        String   @id @default(cuid())
-  outletId  String
-  number    String
-  name      String
-  token     String   @unique
-  capacity  Int      @default(2)
-  area      String   @default("Indoor")
-  isActive  Boolean  @default(true)
-  outlet    Outlet   @relation(fields: [outletId], references: [id], onDelete: Cascade)
-  orders    Order[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String        @id @default(cuid())
+  outletId     String
+  number       String
+  name         String
+  token        String        @unique
+  capacity     Int           @default(2)
+  area         String        @default("Indoor")
+  isActive     Boolean       @default(true)
+  outlet       Outlet        @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  orders       Order[]
+  menuSessions MenuSession[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   @@unique([outletId, number])
   @@index([outletId, isActive])
+}
+
+model MenuSession {
+  id        String       @id @default(cuid())
+  token     String       @unique
+  outletId  String
+  tableId   String?
+  expiresAt DateTime
+  createdAt DateTime     @default(now())
+  isRevoked Boolean      @default(false)
+  outlet    Outlet       @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  table     OutletTable? @relation(fields: [tableId], references: [id], onDelete: SetNull)
+
+  @@index([outletId])
+  @@index([tableId])
+  @@index([expiresAt])
 }
 
 model Category {

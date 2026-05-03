@@ -20,7 +20,7 @@ import {
   createMockPaymentExpiresAt,
   generateUniqueMockPaymentToken
 } from "@/lib/mock-payment";
-import { verifyMenuAccessToken } from "@/lib/menu-access-token";
+import { INVALID_MENU_SESSION_CODE, menuSessionJsonError, validateMenuSession } from "@/lib/menu-session";
 import { prisma } from "@/lib/prisma";
 import { generateQrPngDataUrl } from "@/lib/qr";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
@@ -48,24 +48,17 @@ export async function POST(request: Request) {
   const parsed = await validateJsonBody(request, qrOrderSchema);
   if (!parsed.ok) return parsed.response;
 
-  const { outletSlug, tableToken, menuAccessToken, customerName, note, items } = parsed.data;
+  const { outletSlug, menuSessionToken, customerName, note, items } = parsed.data;
 
   try {
-    const outlet = await prisma.outlet.findUnique({ where: { slug: outletSlug } });
-    if (!outlet) return jsonError("Outlet tidak ditemukan.", 404);
-
-    const table = await prisma.outletTable.findFirst({
-      where: { outletId: outlet.id, token: tableToken, isActive: true }
+    const sessionResult = await validateMenuSession({
+      token: menuSessionToken,
+      outletSlug
     });
-    if (!table) return jsonError("QR tidak valid atau meja sudah dinonaktifkan. Silakan panggil staff.", 404);
+    if (!sessionResult.ok) return menuSessionJsonError(sessionResult.code);
 
-    const access = verifyMenuAccessToken({
-      token: menuAccessToken,
-      outletId: outlet.id,
-      tableId: table.id,
-      tableToken: table.token
-    });
-    if (!access.ok) return jsonError(access.message, 403);
+    const { outlet, table } = sessionResult.session;
+    if (!table) return menuSessionJsonError(INVALID_MENU_SESSION_CODE);
 
     const calculatedItems = await calculateOrderItems(outlet.id, items);
     const totals = calculateTotals({

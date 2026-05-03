@@ -40,8 +40,8 @@ type CustomerMenuProps = {
   table: Table;
   categories: Category[];
   products: Product[];
-  menuAccessToken?: string;
-  menuAccessExpiresAt?: string;
+  menuSessionToken?: string;
+  menuSessionExpiresAt?: string;
 };
 
 type MockPaymentState = {
@@ -63,6 +63,8 @@ const badgeLabels: Record<Product["badges"][number], string> = {
 const menuFallbackImage = "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80";
 const paymentExpiredMessage = "Waktu pembayaran habis. Silakan buat pesanan ulang.";
 const invalidCartItemCode = "INVALID_CART_ITEM";
+const invalidMenuSessionCode = "INVALID_MENU_SESSION";
+const expiredMenuSessionCode = "MENU_SESSION_EXPIRED";
 const blockedDemoProductNames = new Map([
   [
     "anjg",
@@ -73,7 +75,7 @@ const blockedDemoProductNames = new Map([
   ]
 ]);
 
-export function CustomerMenu({ outlet, table, categories, products, menuAccessToken, menuAccessExpiresAt }: CustomerMenuProps) {
+export function CustomerMenu({ outlet, table, categories, products, menuSessionToken, menuSessionExpiresAt }: CustomerMenuProps) {
   const toast = useToast();
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
@@ -129,16 +131,16 @@ export function CustomerMenu({ outlet, table, categories, products, menuAccessTo
   }, [outlet.id, setTable, syncCartScope, table.id, table.name, table.number, table.token, toast]);
 
   useEffect(() => {
-    if (!menuAccessExpiresAt) return;
+    if (!menuSessionExpiresAt) return;
 
     const updateExpiry = () => {
-      setAccessExpired(new Date(menuAccessExpiresAt).getTime() <= Date.now());
+      setAccessExpired(new Date(menuSessionExpiresAt).getTime() <= Date.now());
     };
 
     updateExpiry();
     const interval = window.setInterval(updateExpiry, 30 * 1000);
     return () => window.clearInterval(interval);
-  }, [menuAccessExpiresAt]);
+  }, [menuSessionExpiresAt]);
 
   useEffect(() => {
     if (!paymentOpen || !mockPayment?.token || mockPayment.status !== "waiting") {
@@ -306,8 +308,8 @@ export function CustomerMenu({ outlet, table, categories, products, menuAccessTo
       return;
     }
 
-    if (accessExpired || !menuAccessToken) {
-      setCheckoutError("Sesi meja kedaluwarsa. Silakan scan ulang QR meja.");
+    if (accessExpired || !menuSessionToken) {
+      setCheckoutError("Sesi menu sudah habis. Silakan scan QR ulang.");
       return;
     }
 
@@ -321,8 +323,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuAccessTo
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           outletSlug: outlet.slug,
-          tableToken: table.token,
-          menuAccessToken,
+          menuSessionToken,
           customerName: trimmedName,
           note: notes.trim() || undefined,
           items: items.map((item) => ({
@@ -353,6 +354,15 @@ export function CustomerMenu({ outlet, table, categories, products, menuAccessTo
       };
 
       if (!response.ok || !data.order || !data.mockPaymentToken || !data.mockPaymentUrl || !data.mockPaymentExpiresAt) {
+        if (isInvalidMenuSessionResponse(data)) {
+          setAccessExpired(true);
+          const message = data.message ?? "Sesi menu tidak valid. Silakan scan QR ulang.";
+          const title = data.code === expiredMenuSessionCode ? "Sesi menu sudah habis" : "Sesi menu tidak valid";
+          setCheckoutError(message);
+          toast.error(title, message);
+          return;
+        }
+
         if (isInvalidCartResponse(data)) {
           const invalidProductIds = getInvalidProductIds(data);
           if (invalidProductIds.length) {
@@ -508,7 +518,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuAccessTo
               <span className="truncate">Pesanan dari {tableLabel}</span>
               <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-success/20 bg-success/10 px-2.5 py-1 font-semibold text-success">
                 <ShieldCheck className="size-3.5" />
-                {accessExpired ? "Sesi expired" : "Sesi 30 menit"}
+                {accessExpired ? "Sesi expired" : "Sesi 2 jam"}
               </span>
             </div>
           </div>
@@ -741,8 +751,8 @@ export function CustomerMenu({ outlet, table, categories, products, menuAccessTo
                 </p>
                 <p className="mt-2 text-xs font-semibold text-muted-foreground">
                   {accessExpired
-                    ? "Sesi meja kedaluwarsa. Scan ulang QR di meja untuk membuat sesi baru."
-                    : `Sesi meja berlaku 30 menit${menuAccessExpiresAt ? `, sampai ${formatAccessExpiry(menuAccessExpiresAt)}` : "."}`}
+                    ? "Sesi menu sudah habis. Silakan scan QR ulang."
+                    : `Sesi menu berlaku 2 jam${menuSessionExpiresAt ? `, sampai ${formatAccessExpiry(menuSessionExpiresAt)}` : "."}`}
                 </p>
               </div>
             </div>
@@ -1065,6 +1075,10 @@ function isInvalidCartResponse(data: { code?: string; message?: string; error?: 
   );
 }
 
+function isInvalidMenuSessionResponse(data: { code?: string; message?: string; error?: string }) {
+  return data.code === invalidMenuSessionCode || data.code === expiredMenuSessionCode;
+}
+
 function getInvalidProductIds(data: { invalidProductIds?: unknown }) {
   return Array.isArray(data.invalidProductIds)
     ? data.invalidProductIds.filter((productId): productId is string => typeof productId === "string" && productId.length > 0)
@@ -1127,7 +1141,7 @@ function formatPaymentCountdown(seconds: number) {
 
 function formatAccessExpiry(value: string) {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "30 menit setelah scan";
+  if (Number.isNaN(date.getTime())) return "2 jam setelah scan";
 
   return new Intl.DateTimeFormat("id-ID", {
     hour: "2-digit",

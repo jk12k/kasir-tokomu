@@ -184,10 +184,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <ThemeToggle size="iconSm" />
           </div>
           <Link
-            href="/menu/kopi-senja?tableToken=K7F9A2P9"
+            href="/scan/K7F9A2P9"
             prefetch
-            onMouseEnter={() => router.prefetch("/menu/kopi-senja?tableToken=K7F9A2P9")}
-            onFocus={() => router.prefetch("/menu/kopi-senja?tableToken=K7F9A2P9")}
+            onMouseEnter={() => router.prefetch("/scan/K7F9A2P9")}
+            onFocus={() => router.prefetch("/scan/K7F9A2P9")}
             className="inline-flex h-9 w-full items-center justify-center rounded-xl border border-border text-xs font-semibold transition hover:bg-secondary"
           >
             Lihat QR menu

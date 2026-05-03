@@ -9,11 +9,11 @@ const qrOptions = {
   }
 };
 
-export function buildTableMenuUrl(outletSlug: string, tableToken: string) {
+export function buildTableMenuUrl(_outletSlug: string, tableToken: string) {
   const baseUrl =
     process.env.NEXT_PUBLIC_APP_URL ||
     (typeof window !== "undefined" ? window.location.origin : "");
-  const path = `/menu/${encodeURIComponent(outletSlug)}?tableToken=${encodeURIComponent(tableToken)}`;
+  const path = `/scan/${encodeURIComponent(tableToken)}`;
 
   if (!baseUrl) {
     return path;
