@@ -9,6 +9,7 @@ import {
   CreditCard,
   History,
   LayoutDashboard,
+  LogOut,
   Menu,
   Package,
   ReceiptText,
@@ -20,11 +21,11 @@ import {
   Users,
   X
 } from "lucide-react";
+import { signOut } from "next-auth/react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ReauthDialog } from "@/components/ui/reauth-dialog";
 import { ThemeToggle } from "@/components/dashboard/theme-toggle";
-import { clearPosCartStorage } from "@/lib/cart-persistence";
 import { clearReauthSession, getStoredReauthUntil } from "@/lib/reauth-client";
 import { roleHome } from "@/lib/route-access";
 import { getTwoFactorLoginPath } from "@/lib/two-factor-status";
@@ -60,6 +61,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   );
   const homeHref = role ? roleHome[role] : "/dashboard";
   const quickLink = role === "KITCHEN" ? { href: "/kitchen", label: "Kitchen" } : { href: "/pos", label: "POS" };
+
+  const handleLogout = () => {
+    clearReauthSession();
+    signOut({ callbackUrl: "/login" });
+  };
 
   useEffect(() => {
     let active = true;
@@ -166,6 +172,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             {quickLink.label}
           </Link>
           <ThemeToggle size="iconSm" />
+          <Button variant="ghost" size="iconSm" aria-label="Logout" onClick={handleLogout}>
+            <LogOut className="size-4" />
+          </Button>
         </div>
       </header>
 
@@ -235,6 +244,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           >
             Lihat QR menu
           </Link>
+          <Button className="h-9 w-full justify-center rounded-xl" variant="outline" size="sm" onClick={handleLogout}>
+            <LogOut className="size-4" />
+            Logout
+          </Button>
         </div>
       </aside>
 
@@ -255,9 +268,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         description="Untuk keamanan outlet, masukkan password lagi sebelum lanjut memakai dashboard."
         cancelLabel="Logout"
         onCancel={() => {
-          clearPosCartStorage();
-          clearReauthSession();
-          window.location.href = "/login";
+          handleLogout();
         }}
         onVerified={() => setIdleReauthOpen(false)}
       />
