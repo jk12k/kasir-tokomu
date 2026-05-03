@@ -26,6 +26,8 @@ type AuthSessionUser = {
   isSystemAdmin: boolean;
   outletId: string;
   outletSlug: string;
+  twoFactorRequired: boolean;
+  twoFactorEnabled: boolean;
 };
 
 export const authOptions: NextAuthOptions = {
@@ -158,6 +160,9 @@ export const authOptions: NextAuthOptions = {
         token.isSystemAdmin = authUser.isSystemAdmin;
         token.outletId = authUser.outletId;
         token.outletSlug = authUser.outletSlug;
+        token.twoFactorRequired = authUser.twoFactorRequired;
+        token.twoFactorEnabled = authUser.twoFactorEnabled;
+        token.twoFactorVerified = authUser.twoFactorRequired ? false : true;
         token.sessionStartedAt = sessionWindow.sessionStartedAt;
         token.sessionExpiresAt = sessionWindow.sessionExpiresAt;
         token.sessionExpired = false;
@@ -174,6 +179,9 @@ export const authOptions: NextAuthOptions = {
       session.sessionStartedAt = formatSessionTimestamp(token.sessionStartedAt);
       session.sessionExpiresAt = formatSessionTimestamp(token.sessionExpiresAt);
       session.sessionExpired = Boolean(token.sessionExpired) || isInternalSessionExpired(token.sessionExpiresAt);
+      session.twoFactorRequired = token.twoFactorRequired !== false;
+      session.twoFactorEnabled = Boolean(token.twoFactorEnabled);
+      session.twoFactorVerified = Boolean(token.twoFactorVerified);
 
       if (session.user && token.userId && token.outletId && token.outletSlug && token.role) {
         session.user.id = String(token.userId);
@@ -181,6 +189,8 @@ export const authOptions: NextAuthOptions = {
         session.user.isSystemAdmin = Boolean(token.isSystemAdmin);
         session.user.outletId = String(token.outletId);
         session.user.outletSlug = String(token.outletSlug);
+        session.user.twoFactorRequired = token.twoFactorRequired !== false;
+        session.user.twoFactorEnabled = Boolean(token.twoFactorEnabled);
       }
       return session;
     }
@@ -222,7 +232,9 @@ function toAuthSessionUser(user: UserWithActiveMembership, membership: UserWithA
     role: membership.role,
     isSystemAdmin: user.isSystemAdmin,
     outletId: membership.outletId,
-    outletSlug: membership.outlet.slug
+    outletSlug: membership.outlet.slug,
+    twoFactorRequired: user.twoFactorRequired,
+    twoFactorEnabled: user.twoFactorEnabled
   };
 }
 
@@ -236,7 +248,9 @@ function toAuthUserFromNextAuthUser(user: NextAuthUser) {
     role: user.role,
     isSystemAdmin: Boolean(user.isSystemAdmin),
     outletId: user.outletId,
-    outletSlug: user.outletSlug
+    outletSlug: user.outletSlug,
+    twoFactorRequired: user.twoFactorRequired !== false,
+    twoFactorEnabled: Boolean(user.twoFactorEnabled)
   } satisfies AuthSessionUser;
 }
 

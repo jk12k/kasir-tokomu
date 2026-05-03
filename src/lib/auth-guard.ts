@@ -3,6 +3,7 @@ import { Role } from "@prisma/client";
 import { authOptions } from "@/auth";
 import { apiError } from "@/lib/api-utils";
 import { isInternalSessionMarkedExpired, SESSION_EXPIRED_MESSAGE } from "@/lib/internal-session";
+import { getTwoFactorRequiredMessage } from "@/lib/two-factor-status";
 
 export type ApiSessionUser = {
   id: string;
@@ -10,6 +11,9 @@ export type ApiSessionUser = {
   outletSlug: string;
   role: Role;
   isSystemAdmin: boolean;
+  twoFactorRequired: boolean;
+  twoFactorEnabled: boolean;
+  twoFactorVerified: boolean;
   name?: string | null;
   email?: string | null;
 };
@@ -19,9 +23,24 @@ export async function getCurrentSession() {
 }
 
 export async function requireSession() {
+  const auth = await requireIdentitySession();
+  if (!auth.ok) return auth;
+
+  const twoFactorMessage = getTwoFactorRequiredMessage(auth.session);
+  if (twoFactorMessage) {
+    return {
+      ok: false as const,
+      response: apiError(twoFactorMessage, 403)
+    };
+  }
+
+  return auth;
+}
+
+export async function requireIdentitySession() {
   const session = await getCurrentSession();
 
-  if (!session?.user?.id || !session.user.outletId || !session.user.role) {
+  if (!session?.user?.id || !session.user.outletId || !session.user.outletSlug || !session.user.role) {
     return {
       ok: false as const,
       response: apiError(SESSION_EXPIRED_MESSAGE, 401)
@@ -41,6 +60,9 @@ export async function requireSession() {
     outletSlug: session.user.outletSlug,
     role: session.user.role,
     isSystemAdmin: session.user.isSystemAdmin,
+    twoFactorRequired: session.twoFactorRequired !== false,
+    twoFactorEnabled: Boolean(session.twoFactorEnabled),
+    twoFactorVerified: Boolean(session.twoFactorVerified),
     name: session.user.name,
     email: session.user.email
   };

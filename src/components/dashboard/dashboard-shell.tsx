@@ -27,6 +27,7 @@ import { ThemeToggle } from "@/components/dashboard/theme-toggle";
 import { clearPosCartStorage } from "@/lib/cart-persistence";
 import { clearReauthSession, getStoredReauthUntil } from "@/lib/reauth-client";
 import { roleHome } from "@/lib/route-access";
+import { getTwoFactorLoginPath } from "@/lib/two-factor-status";
 import { cn } from "@/lib/utils";
 
 type DashboardRole = "ADMIN" | "OWNER" | "MANAGER" | "CASHIER" | "KITCHEN" | "STAFF";
@@ -75,6 +76,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           response.json() as Promise<{
             sessionExpired?: boolean;
             sessionExpiresAt?: string;
+            twoFactorRequired?: boolean;
+            twoFactorEnabled?: boolean;
+            twoFactorVerified?: boolean;
             user?: { role?: DashboardRole };
           }>
       )
@@ -94,6 +98,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           }
 
           expiryTimeout = window.setTimeout(redirectToLogin, msUntilExpiry);
+        }
+
+        const callbackUrl = pathname || "/dashboard";
+        const twoFactorPath = getTwoFactorLoginPath(data, callbackUrl);
+        if (twoFactorPath) {
+          window.location.href = twoFactorPath;
+          return;
         }
 
         setRole(data.user?.role ?? null);

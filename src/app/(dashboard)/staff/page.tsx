@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { KeyRound, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,6 +22,9 @@ type StaffMember = {
   email: string;
   role: StaffRole;
   isActive: boolean;
+  twoFactorEnabled?: boolean;
+  twoFactorStatus?: string;
+  twoFactorConfirmedAt?: string | null;
   isProtectedSystemAdmin?: boolean;
 };
 
@@ -52,9 +55,11 @@ export default function StaffPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [resetting2fa, setResetting2fa] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<StaffMember | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<StaffMember | null>(null);
+  const [reset2faTarget, setReset2faTarget] = useState<StaffMember | null>(null);
   const [currentRole, setCurrentRole] = useState<StaffRole | null>(null);
   const [reauthOpen, setReauthOpen] = useState(false);
   const [reauthAfter, setReauthAfter] = useState<(() => void) | null>(null);
@@ -234,6 +239,42 @@ export default function StaffPage() {
     }
   };
 
+  const confirmReset2fa = async () => {
+    if (!reset2faTarget) return;
+
+    if (source === "mock") {
+      toast.error("Database belum aktif", "Reset 2FA butuh PostgreSQL dan session ADMIN/OWNER/MANAGER.");
+      return;
+    }
+
+    if (isProtectedAdmin(reset2faTarget)) {
+      toast.error("Akses ditolak", "Admin sistem dilindungi.");
+      return;
+    }
+
+    setResetting2fa(true);
+    try {
+      const response = await fetch(`/api/staff/${reset2faTarget.id}/2fa/reset`, {
+        method: "POST",
+        headers: withReauthHeader()
+      });
+      const data = (await response.json().catch(() => ({}))) as StaffResponse;
+
+      if (!response.ok) {
+        toast.error("Reset 2FA gagal", data.error ?? "Coba lagi.");
+        return;
+      }
+
+      toast.success("2FA direset", "User wajib setup 2FA ulang saat login berikutnya.");
+      setReset2faTarget(null);
+      await loadStaff();
+    } catch {
+      toast.error("Reset 2FA gagal", "API belum bisa diakses.");
+    } finally {
+      setResetting2fa(false);
+    }
+  };
+
   return (
     <>
       <PageHeader
@@ -283,6 +324,7 @@ export default function StaffPage() {
                     canManagePerson={canManagePerson(person)}
                     onEdit={() => openEdit(person)}
                     onDelete={() => requestReauth(() => setDeleteTarget(person))}
+                    onReset2fa={() => requestReauth(() => setReset2faTarget(person))}
                   />
                 ))}
               </div>
@@ -294,6 +336,7 @@ export default function StaffPage() {
                       <TH>Nama</TH>
                       <TH>Email</TH>
                       <TH>Role</TH>
+                      <TH>2FA</TH>
                       <TH>Status</TH>
                       {canManageStaff ? <TH className="text-right">Aksi</TH> : null}
                     </TR>
@@ -313,13 +356,25 @@ export default function StaffPage() {
                           <TD>{person.email}</TD>
                           <TD>{roleLabel(person.role)}</TD>
                           <TD>
+                            <TwoFactorBadge enabled={Boolean(person.twoFactorEnabled)} />
+                          </TD>
+                          <TD>
                             <StaffStatusBadge active={person.isActive} />
                           </TD>
                           {canManageStaff ? (
                             <TD>
-                              <div className="flex justify-end gap-2">
+                              <div className="flex flex-wrap justify-end gap-2">
                                 <Button variant="outline" size="sm" disabled={!canManageThisPerson} onClick={() => openEdit(person)}>
                                   Edit
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={!canManageThisPerson}
+                                  onClick={() => requestReauth(() => setReset2faTarget(person))}
+                                >
+                                  <KeyRound className="size-4" />
+                                  Reset 2FA
                                 </Button>
                                 <Button
                                   variant="destructive"
@@ -397,6 +452,23 @@ export default function StaffPage() {
           </Button>
         </div>
       </Modal>
+
+      <Modal
+        open={Boolean(reset2faTarget)}
+        title="Reset 2FA staff?"
+        description="Secret dan recovery code lama akan dihapus. User wajib setup 2FA ulang saat login berikutnya."
+        onClose={() => setReset2faTarget(null)}
+      >
+        <div className="flex flex-col-reverse gap-2 p-4 sm:flex-row sm:justify-end sm:p-5">
+          <Button variant="outline" onClick={() => setReset2faTarget(null)}>
+            Batal
+          </Button>
+          <Button onClick={confirmReset2fa} disabled={resetting2fa}>
+            <KeyRound className="size-4" />
+            {resetting2fa ? "Mereset..." : "Reset 2FA"}
+          </Button>
+        </div>
+      </Modal>
       <ReauthDialog
         open={reauthOpen}
         onCancel={() => {
@@ -434,13 +506,15 @@ function StaffMobileCard({
   canManageStaff,
   canManagePerson,
   onEdit,
-  onDelete
+  onDelete,
+  onReset2fa
 }: {
   person: StaffMember;
   canManageStaff: boolean;
   canManagePerson: boolean;
   onEdit: () => void;
   onDelete: () => void;
+  onReset2fa: () => void;
 }) {
   return (
     <article className="rounded-2xl border border-border bg-background/62 p-3 shadow-soft dark:bg-background/34">
@@ -453,15 +527,20 @@ function StaffMobileCard({
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Badge variant="outline">{roleLabel(person.role)}</Badge>
+        <TwoFactorBadge enabled={Boolean(person.twoFactorEnabled)} />
         {!canManagePerson && canManageStaff ? <Badge variant="secondary">Terkunci</Badge> : null}
       </div>
       {isProtectedAdmin(person) ? (
         <p className="mt-2 text-xs font-medium text-muted-foreground">Admin sistem dilindungi.</p>
       ) : null}
       {canManageStaff ? (
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <Button variant="outline" size="sm" disabled={!canManagePerson} onClick={onEdit}>
             Edit
+          </Button>
+          <Button variant="outline" size="sm" disabled={!canManagePerson} onClick={onReset2fa}>
+            <KeyRound className="size-4" />
+            Reset 2FA
           </Button>
           <Button variant="destructive" size="sm" disabled={!canManagePerson} onClick={onDelete}>
             <Trash2 className="size-4" />
@@ -475,6 +554,10 @@ function StaffMobileCard({
 
 function StaffStatusBadge({ active }: { active: boolean }) {
   return <Badge variant={active ? "success" : "secondary"}>{active ? "Aktif" : "Nonaktif"}</Badge>;
+}
+
+function TwoFactorBadge({ enabled }: { enabled: boolean }) {
+  return <Badge variant={enabled ? "success" : "secondary"}>{enabled ? "2FA aktif" : "Belum setup"}</Badge>;
 }
 
 function isProtectedAdmin(person: StaffMember) {

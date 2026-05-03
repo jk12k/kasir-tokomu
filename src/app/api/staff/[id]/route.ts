@@ -117,6 +117,8 @@ export async function PATCH(request: Request, context: RouteContext) {
               email: true,
               isActive: true,
               isSystemAdmin: true,
+              twoFactorEnabled: true,
+              twoFactorConfirmedAt: true,
               createdAt: true,
               updatedAt: true
             }

@@ -86,21 +86,37 @@ enum StockLogType {
 }
 
 model User {
-  id            String         @id @default(cuid())
-  email         String         @unique
-  name          String
-  passwordHash  String
-  role          Role           @default(STAFF)
-  isActive      Boolean        @default(true)
-  isSystemAdmin Boolean        @default(false)
-  memberships   OutletMember[]
-  orders        Order[]        @relation("CashierOrders")
-  stockLogs     StockLog[]
-  auditLogs     AuditLog[]
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id                     String                  @id @default(cuid())
+  email                  String                  @unique
+  name                   String
+  passwordHash           String
+  role                   Role                    @default(STAFF)
+  isActive               Boolean                 @default(true)
+  isSystemAdmin          Boolean                 @default(false)
+  twoFactorEnabled       Boolean                 @default(false)
+  twoFactorRequired      Boolean                 @default(true)
+  twoFactorSecret        String?
+  twoFactorConfirmedAt   DateTime?
+  memberships            OutletMember[]
+  twoFactorRecoveryCodes TwoFactorRecoveryCode[]
+  orders                 Order[]                 @relation("CashierOrders")
+  stockLogs              StockLog[]
+  auditLogs              AuditLog[]
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
 
   @@index([email])
+}
+
+model TwoFactorRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Outlet {

@@ -8,6 +8,11 @@ import {
   roleHome
 } from "@/lib/route-access";
 import { isInternalSessionExpired, SESSION_EXPIRED_MESSAGE } from "@/lib/internal-session";
+import {
+  getTwoFactorGateState,
+  TWO_FACTOR_SETUP_REQUIRED_MESSAGE,
+  TWO_FACTOR_VERIFICATION_REQUIRED_MESSAGE
+} from "@/lib/two-factor-status";
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -54,6 +59,25 @@ export async function middleware(request: NextRequest) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("callbackUrl", `${request.nextUrl.pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(loginUrl);
+  }
+
+  const twoFactorState = getTwoFactorGateState(token);
+  if (twoFactorState !== "ready") {
+    if (isApiRoute) {
+      return NextResponse.json(
+        {
+          message:
+            twoFactorState === "setup-required"
+              ? TWO_FACTOR_SETUP_REQUIRED_MESSAGE
+              : TWO_FACTOR_VERIFICATION_REQUIRED_MESSAGE
+        },
+        { status: 403 }
+      );
+    }
+
+    const twoFactorUrl = new URL(twoFactorState === "setup-required" ? "/login/2fa/setup" : "/login/2fa", request.url);
+    twoFactorUrl.searchParams.set("callbackUrl", `${request.nextUrl.pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(twoFactorUrl);
   }
 
   if (!canAccessRoute(role, matchedRoute)) {

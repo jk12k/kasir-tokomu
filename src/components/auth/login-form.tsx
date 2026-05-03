@@ -8,6 +8,8 @@ import { ArrowLeft, BadgeCheck, ChefHat, Chrome, Eye, EyeOff, LockKeyhole, QrCod
 import { Button } from "@/components/ui/button";
 import { PremiumInput } from "@/components/ui/form";
 import { AnimatedSection } from "@/components/ui/animated-section";
+import { getSafeInternalPath } from "@/lib/safe-callback";
+import { getTwoFactorLoginPath } from "@/lib/two-factor-status";
 
 const roleHome: Record<string, string> = {
   ADMIN: "/dashboard",
@@ -68,6 +70,9 @@ export function LoginForm() {
       const session = (await fetch("/api/auth/session", { cache: "no-store" })
         .then((response) => response.json())
         .catch(() => null)) as {
+        twoFactorRequired?: boolean;
+        twoFactorEnabled?: boolean;
+        twoFactorVerified?: boolean;
         user?: { role?: string };
       } | null;
 
@@ -77,7 +82,8 @@ export function LoginForm() {
       }
 
       const defaultTarget = roleHome[session.user.role] ?? "/dashboard";
-      window.location.href = getSafeInternalPath(rawCallbackUrl, defaultTarget);
+      const target = getSafeInternalPath(rawCallbackUrl, defaultTarget);
+      window.location.href = getTwoFactorLoginPath(session, target) ?? target;
     } catch {
       setError("Login gagal diproses. Silakan coba lagi.");
     } finally {
@@ -232,21 +238,6 @@ export function LoginForm() {
       </section>
     </main>
   );
-}
-
-function getSafeInternalPath(value: string | null, fallback: string) {
-  if (!value) return fallback;
-
-  try {
-    const decoded = decodeURIComponent(value);
-    if (!decoded.startsWith("/") || decoded.startsWith("//") || decoded.includes("\\") || decoded.startsWith("/api/")) {
-      return fallback;
-    }
-
-    return decoded;
-  } catch {
-    return fallback;
-  }
 }
 
 function getLoginErrorMessage(error: string | null, expired: boolean) {

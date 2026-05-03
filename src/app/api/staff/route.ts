@@ -36,6 +36,8 @@ export async function GET() {
             email: true,
             isActive: true,
             isSystemAdmin: true,
+            twoFactorEnabled: true,
+            twoFactorConfirmedAt: true,
             createdAt: true,
             updatedAt: true
           }
@@ -94,7 +96,8 @@ export async function POST(request: Request) {
           name,
           role,
           passwordHash,
-          isActive: true
+          isActive: true,
+          twoFactorRequired: true
         },
         create: {
           name,
@@ -102,7 +105,11 @@ export async function POST(request: Request) {
           role,
           passwordHash,
           isActive: true,
-          isSystemAdmin: false
+          isSystemAdmin: false,
+          twoFactorRequired: true,
+          twoFactorEnabled: false,
+          twoFactorSecret: null,
+          twoFactorConfirmedAt: null
         }
       });
 
@@ -118,6 +125,8 @@ export async function POST(request: Request) {
               email: true,
               isActive: true,
               isSystemAdmin: true,
+              twoFactorEnabled: true,
+              twoFactorConfirmedAt: true,
               createdAt: true,
               updatedAt: true
             }

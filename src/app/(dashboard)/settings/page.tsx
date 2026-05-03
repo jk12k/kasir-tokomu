@@ -10,6 +10,7 @@ import {
   Printer,
   ReceiptText,
   Save,
+  ShieldCheck,
   Smartphone,
   Store,
   WalletCards
@@ -66,6 +67,15 @@ type OutletResponse = {
   };
 };
 
+type TwoFactorStatusResponse = {
+  error?: string;
+  twoFactor?: {
+    required: boolean;
+    enabled: boolean;
+    confirmedAt: string | null;
+  };
+};
+
 const fallbackSettings: OutletSettings = {
   name: mockOutlet.name,
   address: mockOutlet.address,
@@ -91,7 +101,9 @@ export default function SettingsPage() {
   const [source, setSource] = useState<"api" | "mock">("mock");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [twoFactor, setTwoFactor] = useState<TwoFactorStatusResponse["twoFactor"] | null>(null);
   const [openGroups, setOpenGroups] = useState({
+    security: true,
     profile: true,
     payment: true,
     timezone: true,
@@ -158,6 +170,28 @@ export default function SettingsPage() {
   useEffect(() => {
     loadSettings();
   }, [loadSettings]);
+
+  const loadTwoFactorStatus = useCallback(async () => {
+    try {
+      const response = await fetch("/api/account/2fa/status", { cache: "no-store" });
+      const data = (await response.json().catch(() => ({}))) as TwoFactorStatusResponse;
+
+      if (response.status === 401) {
+        window.location.href = "/login?callbackUrl=/settings";
+        return;
+      }
+
+      if (response.ok && data.twoFactor) {
+        setTwoFactor(data.twoFactor);
+      }
+    } catch {
+      setTwoFactor(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTwoFactorStatus();
+  }, [loadTwoFactorStatus]);
 
   const saveSettings = async () => {
     if (source === "mock") {
@@ -229,6 +263,35 @@ export default function SettingsPage() {
       </section>
 
       <section className="grid gap-5 xl:grid-cols-2">
+        <SettingsAccordion
+          title="Keamanan akun"
+          description="2FA wajib untuk semua user internal."
+          icon={<ShieldCheck className="size-5" />}
+          open={openGroups.security}
+          onToggle={() => toggleGroup("security")}
+          className="xl:col-span-2"
+        >
+          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+            <div className="rounded-2xl border border-border bg-card p-4 dark:border-white/10">
+              <p className="text-sm font-semibold">Two-Factor Authentication</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                Login staff wajib memakai kode authenticator. 2FA tidak bisa dinonaktifkan dari halaman ini.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Badge variant={twoFactor?.enabled ? "success" : "secondary"}>
+                  {twoFactor?.enabled ? "2FA aktif" : "Belum setup"}
+                </Badge>
+                <Badge variant={twoFactor?.required ? "success" : "secondary"}>
+                  {twoFactor?.required ? "Wajib" : "Opsional"}
+                </Badge>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-border bg-secondary/60 p-4 text-sm leading-6 text-muted-foreground dark:border-white/10">
+              Reset 2FA user lain dilakukan dari halaman Staff oleh ADMIN/OWNER/MANAGER sesuai izin role.
+            </div>
+          </div>
+        </SettingsAccordion>
+
         <SettingsAccordion
           title="Profil outlet"
           description="Identitas utama outlet."

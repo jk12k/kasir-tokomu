@@ -6,12 +6,17 @@ declare module "next-auth" {
     sessionStartedAt?: string;
     sessionExpiresAt?: string;
     sessionExpired?: boolean;
+    twoFactorRequired?: boolean;
+    twoFactorEnabled?: boolean;
+    twoFactorVerified?: boolean;
     user: {
       id: string;
       outletId: string;
       outletSlug: string;
       role: Role;
       isSystemAdmin: boolean;
+      twoFactorRequired: boolean;
+      twoFactorEnabled: boolean;
     } & DefaultSession["user"];
   }
 
@@ -20,6 +25,8 @@ declare module "next-auth" {
     isSystemAdmin?: boolean;
     outletId?: string;
     outletSlug?: string;
+    twoFactorRequired?: boolean;
+    twoFactorEnabled?: boolean;
   }
 }
 
@@ -33,5 +40,8 @@ declare module "next-auth/jwt" {
     sessionStartedAt?: number;
     sessionExpiresAt?: number;
     sessionExpired?: boolean;
+    twoFactorRequired?: boolean;
+    twoFactorEnabled?: boolean;
+    twoFactorVerified?: boolean;
   }
 }
