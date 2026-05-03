@@ -1,0 +1,325 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useMemo, useState } from "react";
+import { Check, Minus, Plus, ShoppingBag, X } from "lucide-react";
+import { AnimatedSection } from "@/components/ui/animated-section";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn, formatCurrency } from "@/lib/utils";
+import type { CartItem, CartItemModifier, Product, ProductOption } from "@/types/outletmu";
+
+type ProductOptionSheetProps = {
+  product: Product | null;
+  open: boolean;
+  contextLabel?: string;
+  onClose: () => void;
+  onAdd: (item: CartItem) => void;
+};
+
+const productFallbackImage = "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80";
+
+export function ProductOptionSheet({
+  product,
+  open,
+  contextLabel = "Order item",
+  onClose,
+  onAdd
+}: ProductOptionSheetProps) {
+  const [quantity, setQuantity] = useState(1);
+  const [singleSelections, setSingleSelections] = useState<Record<string, string>>({});
+  const [multipleSelections, setMultipleSelections] = useState<Record<string, string[]>>({});
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!product || !open) return;
+
+    const initialSingles: Record<string, string> = {};
+    product.options?.forEach((option) => {
+      if (option.required && !option.appliesWhen) {
+        const firstAvailable = option.values.find((value) => value.available);
+        if (firstAvailable) {
+          initialSingles[option.id] = firstAvailable.id;
+        }
+      }
+    });
+
+    setQuantity(1);
+    setSingleSelections(initialSingles);
+    setMultipleSelections({});
+    setNote("");
+    setError("");
+  }, [open, product]);
+
+  const visibleOptions = useMemo(() => {
+    if (!product?.options) return [];
+    return product.options.filter((option) => isOptionVisible(option, singleSelections));
+  }, [product, singleSelections]);
+
+  useEffect(() => {
+    if (!product || !open) return;
+
+    setSingleSelections((current) => {
+      const next = { ...current };
+      let changed = false;
+
+      product.options?.forEach((option) => {
+        if (!isOptionVisible(option, next)) {
+          if (next[option.id]) {
+            delete next[option.id];
+            changed = true;
+          }
+          return;
+        }
+
+        if (option.required && option.type === "single" && !next[option.id]) {
+          const firstAvailable = option.values.find((value) => value.available);
+          if (firstAvailable) {
+            next[option.id] = firstAvailable.id;
+            changed = true;
+          }
+        }
+      });
+
+      return changed ? next : current;
+    });
+  }, [open, product, singleSelections]);
+
+  const modifiers = useMemo(() => {
+    if (!product) return [];
+
+    const nextModifiers: CartItemModifier[] = [];
+
+    visibleOptions.forEach((option) => {
+      if (option.type === "single") {
+        const selectedValue = option.values.find((value) => value.id === singleSelections[option.id]);
+        if (selectedValue) {
+          nextModifiers.push({
+            optionId: option.id,
+            optionName: option.name,
+            valueId: selectedValue.id,
+            valueName: selectedValue.name,
+            priceDelta: selectedValue.priceDelta
+          });
+        }
+        return;
+      }
+
+      const selectedValues = multipleSelections[option.id] ?? [];
+      selectedValues.forEach((valueId) => {
+        const selectedValue = option.values.find((value) => value.id === valueId);
+        if (selectedValue) {
+          nextModifiers.push({
+            optionId: option.id,
+            optionName: option.name,
+            valueId: selectedValue.id,
+            valueName: selectedValue.name,
+            priceDelta: selectedValue.priceDelta
+          });
+        }
+      });
+    });
+
+    return nextModifiers;
+  }, [multipleSelections, product, singleSelections, visibleOptions]);
+
+  if (!open || !product) {
+    return null;
+  }
+
+  const unitPrice = product.price + modifiers.reduce((sum, modifier) => sum + modifier.priceDelta, 0);
+  const totalPrice = unitPrice * quantity;
+
+  const handleAdd = () => {
+    const missingRequired = visibleOptions.find(
+      (option) => option.required && option.type === "single" && !singleSelections[option.id]
+    );
+
+    if (missingRequired) {
+      setError(`Pilih ${missingRequired.name} terlebih dahulu.`);
+      return;
+    }
+
+    onAdd({
+      id: crypto.randomUUID(),
+      productId: product.id,
+      productName: product.name,
+      categoryId: product.categoryId,
+      image: product.image,
+      basePrice: product.price,
+      quantity,
+      modifiers,
+      note: note.trim() || undefined,
+      totalPrice: unitPrice
+    });
+    onClose();
+  };
+
+  return (
+    <div className="premium-dim fixed inset-0 z-50 flex items-end p-0 backdrop-blur-[2px] sm:items-center sm:justify-center sm:p-4">
+      <AnimatedSection className="max-h-[92dvh] w-full overflow-auto rounded-t-[28px] border border-border bg-popover shadow-panel sm:max-w-2xl sm:rounded-[28px]" y={16} itemSelector="[data-sheet-item]">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-popover/96 p-4 sm:p-5">
+          <div>
+            <p data-sheet-item className="text-xs font-semibold uppercase text-primary">{contextLabel}</p>
+            <h2 data-sheet-item className="mt-1 text-lg font-semibold">Pilih detail produk</h2>
+          </div>
+          <Button variant="ghost" size="icon" aria-label="Tutup opsi produk" onClick={onClose}>
+            <X className="size-5" />
+          </Button>
+        </div>
+
+        <div className="grid gap-5 p-4 sm:p-5 md:grid-cols-[220px_1fr]">
+          <div data-sheet-item>
+            <div className="relative aspect-[4/3] overflow-hidden rounded-[24px] bg-muted shadow-soft md:aspect-square">
+              <Image src={product.image || productFallbackImage} alt={product.name} fill sizes="260px" className="object-cover" />
+            </div>
+            <div className="mt-4 rounded-[22px] border border-border/80 bg-secondary/70 p-4">
+              <p className="text-sm font-semibold">{product.name}</p>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">{product.description}</p>
+              <p className="mt-3 font-semibold tabular-nums">{formatCurrency(product.price)}</p>
+            </div>
+          </div>
+
+          <div className="space-y-5">
+            {visibleOptions.map((option) => (
+              <div data-sheet-item key={option.id}>
+                <OptionGroup
+                  option={option}
+                  selectedSingle={singleSelections[option.id]}
+                  selectedMultiple={multipleSelections[option.id] ?? []}
+                  onSelectSingle={(valueId) => {
+                    setError("");
+                    setSingleSelections((current) => ({ ...current, [option.id]: valueId }));
+                  }}
+                  onToggleMultiple={(valueId) => {
+                    setError("");
+                    setMultipleSelections((current) => {
+                      const selected = current[option.id] ?? [];
+                      const next = selected.includes(valueId)
+                        ? selected.filter((item) => item !== valueId)
+                        : [...selected, valueId];
+                      return { ...current, [option.id]: next };
+                    });
+                  }}
+                />
+              </div>
+            ))}
+
+            <label data-sheet-item className="block space-y-2">
+              <span className="text-sm font-medium">Catatan item opsional</span>
+              <Input
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                className="rounded-2xl bg-background/90"
+                placeholder="Contoh: pisah es, tanpa bawang, dsb."
+              />
+            </label>
+
+            {error ? <p className="rounded-2xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p> : null}
+
+            <div data-sheet-item className="rounded-[22px] border border-border bg-card/70 p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-muted-foreground">Quantity</span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Kurangi quantity"
+                    onClick={() => setQuantity((current) => Math.max(1, current - 1))}
+                  >
+                    <Minus className="size-4" />
+                  </Button>
+                  <span key={quantity} className="w-8 text-center font-semibold tabular-nums transition">{quantity}</span>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Tambah quantity"
+                    onClick={() => setQuantity((current) => current + 1)}
+                  >
+                    <Plus className="size-4" />
+                  </Button>
+                </div>
+              </div>
+              <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
+                <span className="text-sm font-medium text-muted-foreground">Total item</span>
+                <span className="text-lg font-semibold tabular-nums">{formatCurrency(totalPrice)}</span>
+              </div>
+            </div>
+
+            <Button data-sheet-item className="w-full rounded-2xl shadow-sm" size="lg" onClick={handleAdd}>
+              <ShoppingBag className="size-5" />
+              Tambah ke Keranjang
+            </Button>
+          </div>
+        </div>
+      </AnimatedSection>
+    </div>
+  );
+}
+
+function OptionGroup({
+  option,
+  selectedSingle,
+  selectedMultiple,
+  onSelectSingle,
+  onToggleMultiple
+}: {
+  option: ProductOption;
+  selectedSingle?: string;
+  selectedMultiple: string[];
+  onSelectSingle: (valueId: string) => void;
+  onToggleMultiple: (valueId: string) => void;
+}) {
+  return (
+    <section className="rounded-[22px] border border-border bg-card/70 p-3">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold">{option.name}</h3>
+        {option.required ? (
+          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">Wajib</span>
+        ) : null}
+      </div>
+      <div className="grid gap-2">
+        {option.values.map((value) => {
+          const selected =
+            option.type === "single" ? selectedSingle === value.id : selectedMultiple.includes(value.id);
+          return (
+            <button
+              key={value.id}
+              disabled={!value.available}
+              className={cn(
+                "premium-press flex min-h-11 items-center justify-between gap-3 rounded-2xl border px-4 text-left text-sm transition",
+                selected
+                  ? "border-primary bg-primary/10 text-foreground shadow-sm ring-1 ring-primary/15"
+                  : "border-border bg-background/90 hover:-translate-y-0.5 hover:border-primary/25 hover:bg-secondary",
+                "disabled:pointer-events-none disabled:opacity-45"
+              )}
+              onClick={() =>
+                option.type === "single" ? onSelectSingle(value.id) : onToggleMultiple(value.id)
+              }
+            >
+              <span className="font-medium">{value.name}</span>
+              <span className="flex items-center gap-2">
+                {value.priceDelta ? (
+                  <span className="text-xs font-semibold text-primary">+{formatCurrency(value.priceDelta)}</span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">Included</span>
+                )}
+                {selected ? (
+                  <span className="flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <Check className="size-3.5" />
+                  </span>
+                ) : null}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function isOptionVisible(option: ProductOption, singleSelections: Record<string, string>) {
+  if (!option.appliesWhen) return true;
+  return singleSelections[option.appliesWhen.optionId] === option.appliesWhen.valueId;
+}

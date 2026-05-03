@@ -1,0 +1,389 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  OWNER
+  MANAGER
+  CASHIER
+  KITCHEN
+  STAFF
+}
+
+enum Plan {
+  STARTER
+  POS_BASIC
+  PRO_AUTOMATION
+  BUSINESS_CUSTOM
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  TRIALING
+}
+
+enum ProductAvailability {
+  AVAILABLE
+  SOLD_OUT
+  HIDDEN
+}
+
+enum ProductOptionType {
+  SINGLE
+  MULTIPLE
+}
+
+enum OrderSource {
+  QR_TABLE
+  POS
+  WALK_IN
+  TAKEAWAY
+}
+
+enum OrderStatus {
+  WAITING
+  PROCESSING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  QRIS
+  CARD
+  TRANSFER
+}
+
+enum TransactionStatus {
+  SUCCESS
+  PENDING
+  FAILED
+  REFUNDED
+}
+
+enum StockLogType {
+  OPNAME
+  ADJUSTMENT
+  IN
+  OUT
+  WASTE
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  name          String
+  passwordHash  String
+  role          Role           @default(STAFF)
+  isActive      Boolean        @default(true)
+  isSystemAdmin Boolean        @default(false)
+  memberships   OutletMember[]
+  orders        Order[]        @relation("CashierOrders")
+  stockLogs     StockLog[]
+  auditLogs     AuditLog[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([email])
+}
+
+model Outlet {
+  id                     String         @id @default(cuid())
+  slug                   String         @unique
+  name                   String
+  brandName              String         @default("Outletmu")
+  type                   String         @default("cafe")
+  logoUrl                String?
+  coverUrl               String?
+  address                String
+  city                   String
+  whatsapp               String?
+  phone                  String?
+  isOpen                 Boolean        @default(true)
+  openHours              String         @default("08.00 - 22.00")
+  timezone               String         @default("Asia/Jakarta")
+  averagePrepTimeMinutes Int            @default(18)
+  taxRate                Float          @default(10)
+  serviceRate            Float          @default(5)
+  qrisEnabled            Boolean        @default(true)
+  receiptPaperSize       String         @default("58mm")
+  receiptAutoPrint       Boolean        @default(false)
+  members                OutletMember[]
+  tables                 OutletTable[]
+  categories             Category[]
+  products               Product[]
+  orders                 Order[]
+  transactions           Transaction[]
+  stockLogs              StockLog[]
+  auditLogs              AuditLog[]
+  subscription           Subscription?
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+}
+
+model OutletMember {
+  id        String   @id @default(cuid())
+  outletId  String
+  userId    String
+  role      Role
+  isActive  Boolean  @default(true)
+  outlet    Outlet   @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([outletId, userId])
+  @@index([userId])
+  @@index([outletId, role])
+}
+
+model OutletTable {
+  id        String   @id @default(cuid())
+  outletId  String
+  number    String
+  name      String
+  token     String   @unique
+  capacity  Int      @default(2)
+  area      String   @default("Indoor")
+  isActive  Boolean  @default(true)
+  outlet    Outlet   @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  orders    Order[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([outletId, number])
+  @@index([outletId, isActive])
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  outletId    String
+  name        String
+  slug        String
+  description String?
+  sortOrder   Int       @default(0)
+  isActive    Boolean   @default(true)
+  outlet      Outlet    @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([outletId, slug])
+  @@index([outletId, isActive])
+}
+
+model Product {
+  id                String              @id @default(cuid())
+  outletId          String
+  categoryId        String
+  name              String
+  description       String
+  price             Int
+  cost              Int                 @default(0)
+  image             String?
+  badges            String[]            @default([])
+  availability      ProductAvailability @default(AVAILABLE)
+  stock             Int                 @default(0)
+  lowStockThreshold Int                 @default(0)
+  sku               String
+  isActive          Boolean             @default(true)
+  outlet            Outlet              @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  category          Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  options           ProductOption[]
+  orderItems        OrderItem[]
+  stockLogs         StockLog[]
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@unique([outletId, sku])
+  @@index([outletId, categoryId, isActive])
+}
+
+model ProductOption {
+  id                  String               @id @default(cuid())
+  productId           String
+  name                String
+  required            Boolean              @default(false)
+  type                ProductOptionType
+  sortOrder           Int                  @default(0)
+  appliesWhenOptionId String?
+  appliesWhenValueId  String?
+  product             Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  values              ProductOptionValue[]
+  modifiers           OrderItemModifier[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@index([productId, sortOrder])
+}
+
+model ProductOptionValue {
+  id         String              @id @default(cuid())
+  optionId   String
+  name       String
+  priceDelta Int                 @default(0)
+  available  Boolean             @default(true)
+  sortOrder  Int                 @default(0)
+  option     ProductOption       @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  modifiers  OrderItemModifier[]
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  @@index([optionId, sortOrder])
+}
+
+model Order {
+  id                   String         @id @default(cuid())
+  outletId             String
+  tableId              String?
+  cashierId            String?
+  code                 String         @unique
+  source               OrderSource
+  customerName         String?
+  notes                String?
+  subtotal             Int
+  serviceCharge        Int
+  tax                  Int
+  total                Int
+  status               OrderStatus    @default(WAITING)
+  paymentStatus        PaymentStatus  @default(UNPAID)
+  paymentMethod        PaymentMethod?
+  mockPaymentToken     String?        @unique
+  mockPaymentExpiresAt DateTime?
+  mockPaymentScannedAt DateTime?
+  estimatedReadyAt     DateTime?
+  outlet               Outlet         @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  table                OutletTable?   @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  cashier              User?          @relation("CashierOrders", fields: [cashierId], references: [id], onDelete: SetNull)
+  items                OrderItem[]
+  transaction          Transaction?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  @@index([outletId, status, createdAt])
+  @@index([outletId, source])
+  @@index([mockPaymentScannedAt])
+}
+
+model OrderItem {
+  id          String              @id @default(cuid())
+  orderId     String
+  productId   String?
+  productName String
+  categoryId  String?
+  image       String?
+  basePrice   Int
+  quantity    Int
+  note        String?
+  totalPrice  Int
+  unitCost    Int                 @default(0)
+  totalCost   Int                 @default(0)
+  order       Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product?            @relation(fields: [productId], references: [id], onDelete: SetNull)
+  modifiers   OrderItemModifier[]
+  createdAt   DateTime            @default(now())
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OrderItemModifier {
+  id          String              @id @default(cuid())
+  orderItemId String
+  optionId    String?
+  valueId     String?
+  optionName  String
+  valueName   String
+  priceDelta  Int                 @default(0)
+  orderItem   OrderItem           @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  option      ProductOption?      @relation(fields: [optionId], references: [id], onDelete: SetNull)
+  value       ProductOptionValue? @relation(fields: [valueId], references: [id], onDelete: SetNull)
+
+  @@index([orderItemId])
+}
+
+model Transaction {
+  id         String            @id @default(cuid())
+  outletId   String
+  orderId    String            @unique
+  amount     Int
+  method     PaymentMethod
+  status     TransactionStatus @default(SUCCESS)
+  paidAt     DateTime?         @default(now())
+  cashierId  String?
+  voidedAt   DateTime?
+  voidReason String?
+  voidedById String?
+  outlet     Outlet            @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  order      Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdAt  DateTime          @default(now())
+
+  @@index([outletId, paidAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  outletId   String
+  userId     String?
+  action     String
+  entityType String
+  entityId   String?
+  message    String?
+  metadata   Json?
+  outlet     Outlet   @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  @@index([outletId, createdAt])
+  @@index([outletId, action])
+  @@index([entityType, entityId])
+}
+
+model StockLog {
+  id            String       @id @default(cuid())
+  outletId      String
+  productId     String
+  type          StockLogType
+  quantity      Int
+  previousStock Int
+  newStock      Int
+  note          String?
+  createdById   String?
+  outlet        Outlet       @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  product       Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdBy     User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime     @default(now())
+
+  @@index([outletId, createdAt])
+  @@index([productId, createdAt])
+}
+
+model Subscription {
+  id                String             @id @default(cuid())
+  outletId          String             @unique
+  currentPlan       Plan
+  status            SubscriptionStatus @default(ACTIVE)
+  renewalDate       DateTime
+  outletActiveCount Int                @default(1)
+  addOns            Json               @default("[]")
+  features          Json               @default("[]")
+  outlet            Outlet             @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+}

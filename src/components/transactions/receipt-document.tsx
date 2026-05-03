@@ -1,0 +1,162 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { formatCurrency, cn } from "@/lib/utils";
+import type { Transaction } from "@/types/outletmu";
+
+type ReceiptOutlet = {
+  name: string;
+  address?: string | null;
+  city?: string | null;
+  phone?: string | null;
+  whatsapp?: string | null;
+  timezone?: string | null;
+  receiptPaperSize?: string | null;
+  receiptAutoPrint?: boolean;
+};
+
+export function ReceiptDocument({
+  transaction,
+  outlet,
+  initialPaper = "58",
+  autoPrint = false
+}: {
+  transaction: Transaction;
+  outlet: ReceiptOutlet;
+  initialPaper?: "58" | "80";
+  autoPrint?: boolean;
+}) {
+  const [paper, setPaper] = useState<"58" | "80">(initialPaper);
+  const didAutoPrint = useRef(false);
+  const order = transaction.order;
+  const items = order?.items ?? [];
+  const customerLabel = order?.table?.name ?? transaction.customerName ?? order?.customerName ?? "Walk-in / POS";
+
+  useEffect(() => {
+    if (!autoPrint || didAutoPrint.current) return;
+    didAutoPrint.current = true;
+    const timer = window.setTimeout(() => window.print(), 350);
+    return () => window.clearTimeout(timer);
+  }, [autoPrint]);
+
+  return (
+    <main className="space-y-5">
+      <style>{`
+        @page { size: ${paper}mm auto; margin: 0; }
+        @media print {
+          body * { visibility: hidden !important; }
+          .receipt-print-root, .receipt-print-root * { visibility: visible !important; }
+          .receipt-print-root {
+            position: fixed;
+            inset: 0 auto auto 0;
+            margin: 0;
+            box-shadow: none !important;
+            border: 0 !important;
+          }
+          .receipt-toolbar { display: none !important; }
+          .dashboard-shell, aside, nav { display: none !important; }
+        }
+      `}</style>
+
+      <div className="receipt-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Link href="/transactions">
+          <Button variant="outline">
+            <ArrowLeft className="size-4" />
+            Kembali
+          </Button>
+        </Link>
+        <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card p-1">
+            {(["58", "80"] as const).map((value) => (
+              <button
+                key={value}
+                className={cn(
+                  "min-h-9 rounded-xl px-3 text-sm font-semibold transition",
+                  paper === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                )}
+                onClick={() => setPaper(value)}
+              >
+                {value}mm
+              </button>
+            ))}
+          </div>
+          <Button onClick={() => window.print()}>
+            <Printer className="size-4" />
+            Print Struk
+          </Button>
+        </div>
+      </div>
+
+      <section className="mx-auto rounded-[24px] border border-border bg-white p-4 font-mono text-slate-950 shadow-panel receipt-print-root" style={{ width: `${paper}mm` }}>
+        <header className="border-b border-dashed border-slate-300 pb-3 text-center">
+          <h1 className="text-base font-bold leading-tight">{outlet.name}</h1>
+          <p className="mt-1 text-[11px] leading-4 text-slate-600">{[outlet.address, outlet.city].filter(Boolean).join(", ")}</p>
+          <p className="text-[11px] leading-4 text-slate-600">{outlet.whatsapp ?? outlet.phone ?? ""}</p>
+        </header>
+
+        <div className="space-y-1 border-b border-dashed border-slate-300 py-3 text-[11px]">
+          <ReceiptRow label="No" value={transaction.transactionNumber ?? transaction.orderCode ?? transaction.id.slice(0, 8)} />
+          <ReceiptRow label="Waktu" value={formatReceiptDate(transaction.paidAt, outlet.timezone ?? undefined)} />
+          <ReceiptRow label="Kasir" value={transaction.cashierName ?? "System"} />
+          <ReceiptRow label="Customer" value={customerLabel} />
+          <ReceiptRow label="Bayar" value={transaction.method.toUpperCase()} />
+          <ReceiptRow label="Status" value="PAID / SUCCESS" />
+        </div>
+
+        <div className="border-b border-dashed border-slate-300 py-2">
+          {items.map((item) => (
+            <div key={item.id} className="py-1 text-[11px]">
+              <p className="font-semibold leading-4">{item.productName}</p>
+              {item.modifiers.length ? (
+                <p className="leading-4 text-slate-500">{item.modifiers.map((modifier) => modifier.valueName).join(", ")}</p>
+              ) : null}
+              {item.note ? <p className="leading-4 text-slate-500">Catatan: {item.note}</p> : null}
+              <div className="flex justify-between gap-3">
+                <span>{item.quantity} x {formatCurrency(item.totalPrice)}</span>
+                <span className="font-semibold">{formatCurrency(item.quantity * item.totalPrice)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-1 border-b border-dashed border-slate-300 py-3 text-[11px]">
+          <ReceiptRow label="Subtotal" value={formatCurrency(transaction.subtotal ?? order?.subtotal ?? 0)} />
+          <ReceiptRow label="Service" value={formatCurrency(transaction.serviceCharge ?? order?.serviceCharge ?? 0)} />
+          <ReceiptRow label="Pajak" value={formatCurrency(transaction.tax ?? order?.tax ?? 0)} />
+          <ReceiptRow label="Diskon" value={formatCurrency(0)} />
+          <div className="flex justify-between gap-3 pt-1 text-sm font-bold">
+            <span>Total</span>
+            <span>{formatCurrency(transaction.total ?? order?.total ?? transaction.amount)}</span>
+          </div>
+        </div>
+
+        <footer className="pt-3 text-center text-[11px] leading-4 text-slate-600">
+          <p className="font-semibold text-slate-800">Terima kasih</p>
+          <p>Simpan struk ini sebagai bukti transaksi.</p>
+          <p className="mt-2 font-semibold text-slate-800">Powered by Outletmu</p>
+        </footer>
+      </section>
+    </main>
+  );
+}
+
+function ReceiptRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <span className="text-slate-500">{label}</span>
+      <span className="text-right font-medium">{value}</span>
+    </div>
+  );
+}
+
+function formatReceiptDate(value: string, timezone?: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: timezone,
+    dateStyle: "medium",
+    timeStyle: "short",
+    hour12: false
+  }).format(new Date(value));
+}

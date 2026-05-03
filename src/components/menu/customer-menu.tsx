@@ -1,0 +1,1137 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  CheckCircle2,
+  CircleAlert,
+  Clock3,
+  Coffee,
+  LayoutDashboard,
+  MapPin,
+  Minus,
+  Plus,
+  QrCode,
+  ReceiptText,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  Star,
+  Store,
+  Utensils,
+  WalletCards,
+  X
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
+import { useToast } from "@/components/ui/toast";
+import { AnimatedSection } from "@/components/ui/animated-section";
+import { ProductOptionSheet } from "@/components/menu/product-option-sheet";
+import { cn, formatCurrency } from "@/lib/utils";
+import { useCartStore } from "@/stores/cart-store";
+import { useOrderStore } from "@/stores/order-store";
+import type { CartItem, Category, Order, Outlet, Product, Table } from "@/types/outletmu";
+
+type CustomerMenuProps = {
+  outlet: Outlet;
+  table: Table;
+  categories: Category[];
+  products: Product[];
+  menuAccessToken?: string;
+  menuAccessExpiresAt?: string;
+};
+
+type MockPaymentState = {
+  token: string;
+  url: string;
+  qrDataUrl?: string;
+  expiresAt: string;
+  status: "waiting" | "confirmed" | "expired" | "error";
+  message?: string;
+};
+
+const badgeLabels: Record<Product["badges"][number], string> = {
+  "best-seller": "Best Seller",
+  new: "New",
+  promo: "Promo",
+  signature: "Signature"
+};
+
+const menuFallbackImage = "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80";
+const paymentExpiredMessage = "Waktu pembayaran habis. Silakan buat pesanan ulang.";
+const invalidCartItemCode = "INVALID_CART_ITEM";
+const blockedDemoProductNames = new Map([
+  [
+    "anjg",
+    {
+      name: "Chocolate Signature",
+      description: "Cokelat creamy dengan sentuhan vanilla dan foam lembut."
+    }
+  ]
+]);
+
+export function CustomerMenu({ outlet, table, categories, products, menuAccessToken, menuAccessExpiresAt }: CustomerMenuProps) {
+  const toast = useToast();
+  const [query, setQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState("all");
+  const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [customerName, setCustomerName] = useState("");
+  const [notes, setNotes] = useState("");
+  const [checkoutError, setCheckoutError] = useState("");
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [lastOrder, setLastOrder] = useState<Order | null>(null);
+  const [mockPayment, setMockPayment] = useState<MockPaymentState | null>(null);
+  const [paymentSecondsLeft, setPaymentSecondsLeft] = useState(0);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [accessExpired, setAccessExpired] = useState(false);
+  const checkoutLockRef = useRef(false);
+  const paymentConfirmedRef = useRef(false);
+  const {
+    items,
+    addItem,
+    addConfiguredItem,
+    increaseItem,
+    decreaseItem,
+    removeItem,
+    removeItemsByProductIds,
+    clearCart,
+    setTable,
+    syncCartScope,
+    itemCount,
+    subtotal
+  } =
+    useCartStore();
+  const addOrder = useOrderStore((state) => state.addOrder);
+  const tableLabel = getCustomerTableLabel(table);
+
+  useEffect(() => {
+    const reset = syncCartScope({
+      outletId: outlet.id,
+      tableId: table.id,
+      tableToken: table.token
+    });
+
+    if (reset) {
+      toast.success("Keranjang diperbarui agar sesuai dengan data outlet terbaru.");
+    }
+
+    setTable({
+      id: table.id,
+      number: table.number,
+      name: table.name,
+      token: table.token
+    });
+  }, [outlet.id, setTable, syncCartScope, table.id, table.name, table.number, table.token, toast]);
+
+  useEffect(() => {
+    if (!menuAccessExpiresAt) return;
+
+    const updateExpiry = () => {
+      setAccessExpired(new Date(menuAccessExpiresAt).getTime() <= Date.now());
+    };
+
+    updateExpiry();
+    const interval = window.setInterval(updateExpiry, 30 * 1000);
+    return () => window.clearInterval(interval);
+  }, [menuAccessExpiresAt]);
+
+  useEffect(() => {
+    if (!paymentOpen || !mockPayment?.token || mockPayment.status !== "waiting") {
+      return;
+    }
+
+    let active = true;
+
+    const pollPaymentStatus = async () => {
+      try {
+        const response = await fetch(`/api/payments/mock/status?token=${encodeURIComponent(mockPayment.token)}`);
+        const data = (await response.json().catch(() => ({}))) as {
+          message?: string;
+          status?: "WAITING_SCAN" | "CONFIRMED" | "EXPIRED";
+          order?: Order;
+        };
+
+        if (!active) return;
+
+        if (!response.ok) {
+          setMockPayment((current) =>
+            current?.token === mockPayment.token
+              ? { ...current, status: "error", message: data.message ?? "Status QR demo gagal dibaca." }
+              : current
+          );
+          return;
+        }
+
+        if (data.status === "CONFIRMED") {
+          if (data.order) {
+            setLastOrder(data.order);
+            if (!paymentConfirmedRef.current) {
+              paymentConfirmedRef.current = true;
+              addOrder(data.order);
+              clearCart();
+              setCartOpen(false);
+            }
+          }
+
+          setMockPayment((current) =>
+            current?.token === mockPayment.token
+              ? { ...current, status: "confirmed", message: "Order berhasil dikirim ke kitchen." }
+              : current
+          );
+          return;
+        }
+
+        if (data.status === "EXPIRED") {
+          setMockPayment((current) =>
+            current?.token === mockPayment.token
+              ? { ...current, status: "expired", message: data.message ?? paymentExpiredMessage }
+              : current
+          );
+        }
+      } catch {
+        if (!active) return;
+        setMockPayment((current) =>
+          current?.token === mockPayment.token
+            ? { ...current, status: "error", message: "Status QR demo belum bisa dicek. Coba lagi." }
+            : current
+        );
+      }
+    };
+
+    pollPaymentStatus();
+    const interval = window.setInterval(pollPaymentStatus, 4000);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [addOrder, clearCart, mockPayment?.status, mockPayment?.token, paymentOpen]);
+
+  useEffect(() => {
+    if (!paymentOpen || !mockPayment?.expiresAt || mockPayment.status !== "waiting") {
+      setPaymentSecondsLeft(0);
+      return;
+    }
+
+    const expiresAt = new Date(mockPayment.expiresAt).getTime();
+    if (Number.isNaN(expiresAt)) {
+      setPaymentSecondsLeft(0);
+      return;
+    }
+
+    const updateCountdown = () => {
+      const secondsLeft = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      setPaymentSecondsLeft(secondsLeft);
+      if (secondsLeft <= 0) {
+        setMockPayment((current) =>
+          current?.token === mockPayment.token && current.status === "waiting"
+            ? { ...current, status: "expired", message: paymentExpiredMessage }
+            : current
+        );
+      }
+    };
+
+    updateCountdown();
+    const interval = window.setInterval(updateCountdown, 1000);
+    return () => window.clearInterval(interval);
+  }, [mockPayment?.expiresAt, mockPayment?.status, mockPayment?.token, paymentOpen]);
+
+  const cartSubtotal = subtotal();
+  const serviceCharge = Math.round(cartSubtotal * (outlet.serviceChargePercent / 100));
+  const tax = Math.round(cartSubtotal * (outlet.taxPercent / 100));
+  const totals = {
+    subtotal: cartSubtotal,
+    serviceCharge,
+    tax,
+    total: cartSubtotal + serviceCharge + tax
+  };
+
+  const menuProducts = useMemo(() => products.map(sanitizeMenuProduct), [products]);
+  const featuredProducts = useMemo(
+    () => menuProducts.filter((product) => product.badges.includes("best-seller")).slice(0, 2),
+    [menuProducts]
+  );
+
+  useEffect(() => {
+    if (!items.length) return;
+
+    const validProductIds = new Set(
+      menuProducts
+        .filter((product) => product.isActive !== false && product.availability !== "sold-out")
+        .map((product) => product.id)
+    );
+    const invalidProductIds = [
+      ...new Set(items.filter((item) => !validProductIds.has(item.productId)).map((item) => item.productId))
+    ];
+
+    if (!invalidProductIds.length) return;
+
+    removeItemsByProductIds(invalidProductIds);
+    toast.success("Keranjang diperbarui karena ada menu yang berubah.", "Beberapa item dihapus karena menu sudah berubah.");
+  }, [items, menuProducts, removeItemsByProductIds, toast]);
+
+  const filteredProducts = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return menuProducts.filter((product) => {
+      const byCategory = activeCategory === "all" || product.categoryId === activeCategory;
+      const bySearch =
+        !normalizedQuery ||
+        product.name.toLowerCase().includes(normalizedQuery) ||
+        product.description.toLowerCase().includes(normalizedQuery);
+
+      return byCategory && bySearch;
+    });
+  }, [activeCategory, menuProducts, query]);
+  const paymentCopy = getMockPaymentCopy(mockPayment?.status ?? "waiting", mockPayment?.message);
+  const PaymentStatusIcon = paymentCopy.icon;
+
+  const handleCheckout = async () => {
+    const trimmedName = customerName.trim();
+
+    if (checkoutLoading || checkoutLockRef.current) {
+      return;
+    }
+
+    if (!items.length) {
+      return;
+    }
+
+    if (!trimmedName) {
+      setCheckoutError("Nama wajib diisi agar staff bisa memanggil order dengan tepat.");
+      return;
+    }
+
+    if (accessExpired || !menuAccessToken) {
+      setCheckoutError("Sesi meja kedaluwarsa. Silakan scan ulang QR meja.");
+      return;
+    }
+
+    checkoutLockRef.current = true;
+    setCheckoutLoading(true);
+    setCheckoutError("");
+
+    try {
+      const response = await fetch("/api/orders/qr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          outletSlug: outlet.slug,
+          tableToken: table.token,
+          menuAccessToken,
+          customerName: trimmedName,
+          note: notes.trim() || undefined,
+          items: items.map((item) => ({
+            productId: item.productId,
+            quantity: item.quantity,
+            note: item.note,
+            modifiers: item.modifiers.map((modifier) => ({
+              optionId: modifier.optionId,
+              valueId: modifier.valueId,
+              optionName: modifier.optionName,
+              valueName: modifier.valueName
+            }))
+          }))
+        })
+      });
+
+      const data = (await response.json().catch(() => ({}))) as {
+        code?: string;
+        message?: string;
+        error?: string;
+        details?: unknown;
+        invalidProductIds?: unknown;
+        order?: Order;
+        mockPaymentToken?: string;
+        mockPaymentUrl?: string;
+        mockPaymentQrDataUrl?: string;
+        mockPaymentExpiresAt?: string;
+      };
+
+      if (!response.ok || !data.order || !data.mockPaymentToken || !data.mockPaymentUrl || !data.mockPaymentExpiresAt) {
+        if (isInvalidCartResponse(data)) {
+          const invalidProductIds = getInvalidProductIds(data);
+          if (invalidProductIds.length) {
+            removeItemsByProductIds(invalidProductIds);
+          } else {
+            clearCart();
+          }
+          setCheckoutError("Keranjang diperbarui karena ada produk yang sudah berubah. Silakan cek pesanan lagi.");
+          setCartOpen(true);
+          toast.success(
+            "Keranjang diperbarui karena ada produk yang sudah berubah.",
+            "Silakan cek pesanan lagi."
+          );
+          return;
+        }
+
+        if (data.details && process.env.NODE_ENV !== "production") {
+          console.error("QR order validation failed:", data.details);
+        }
+        const message = formatApiError(data, "Order belum bisa dibuat. Periksa pilihan produk.");
+        setCheckoutError(isStaleCartError(message) ? "Menu berubah. Silakan perbarui keranjang." : message);
+        return;
+      }
+
+      paymentConfirmedRef.current = false;
+      setLastOrder(data.order);
+      setMockPayment({
+        token: data.mockPaymentToken,
+        url: data.mockPaymentUrl,
+        qrDataUrl: data.mockPaymentQrDataUrl,
+        expiresAt: data.mockPaymentExpiresAt,
+        status: "waiting"
+      });
+      setCheckoutOpen(false);
+      setCartOpen(false);
+      setPaymentOpen(true);
+    } catch {
+      setCheckoutError("API order belum tersedia. Pesanan belum tersimpan, silakan coba lagi.");
+    } finally {
+      checkoutLockRef.current = false;
+      setCheckoutLoading(false);
+    }
+  };
+
+  const handleProductAction = (product: Product) => {
+    if (product.availability === "sold-out") return;
+    if (product.options?.length) {
+      setSelectedProduct(product);
+      return;
+    }
+    addItem(product);
+  };
+
+  const handleConfiguredAdd = (item: CartItem) => {
+    addConfiguredItem(item);
+  };
+
+  const closePayment = () => {
+    setPaymentOpen(false);
+    setCheckoutError("");
+    if (mockPayment?.status === "confirmed") {
+      setCustomerName("");
+      setNotes("");
+      setMockPayment(null);
+    }
+  };
+
+  return (
+    <main className="premium-page min-h-dvh overflow-x-hidden pb-24 text-foreground">
+      <section className="relative overflow-hidden border-b border-border/70 bg-background">
+        <div className="absolute inset-0">
+          <Image
+            src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1800&q=82"
+            alt="Interior premium Kopi Senja Heritage"
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover contrast-[1.02] saturate-[1.04]"
+          />
+          <div className="premium-hero-scrim absolute inset-0" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_0%,hsl(var(--background)/0.04)_46%,hsl(var(--background)/0.92)_100%)]" />
+        </div>
+
+        <div className="relative mx-auto flex min-h-[292px] max-w-5xl flex-col justify-between px-4 pb-4 pt-3 sm:min-h-[410px] sm:px-6 lg:min-h-[470px]">
+          <div className="flex items-center justify-between gap-3">
+            <div className="premium-glass flex min-w-0 items-center gap-2 rounded-full px-2.5 py-1.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Coffee className="size-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-xs text-muted-foreground">Pesan dari meja</span>
+                <span className="block truncate text-sm font-semibold">{outlet.name}</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge className="gap-1.5 bg-card/88 px-2 py-0.5 text-[11px] text-foreground shadow-soft backdrop-blur-md">
+                <span className={cn("size-1.5 rounded-full", outlet.isOpen ? "bg-success" : "bg-muted-foreground")} />
+                {outlet.isOpen ? "Buka" : "Tutup"}
+              </Badge>
+              <Link
+                href="/login"
+                className="premium-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card/72 px-2.5 text-xs font-semibold text-muted-foreground backdrop-blur-md transition hover:bg-secondary hover:text-foreground sm:h-10 sm:gap-2 sm:rounded-2xl sm:px-3"
+              >
+                <LayoutDashboard className="size-4" />
+                <span>Login</span>
+              </Link>
+            </div>
+          </div>
+
+          <AnimatedSection className="min-w-0 max-w-[calc(100vw-2rem)] text-foreground sm:max-w-2xl" itemSelector="[data-hero-item]">
+            <Badge data-hero-item className="bg-primary/90 px-2.5 py-1 text-[11px] text-primary-foreground shadow-soft">
+              Demo Business Custom
+            </Badge>
+            <h1 data-hero-item className="mt-3 break-words text-2xl font-semibold leading-tight sm:mt-4 sm:text-5xl">
+              {outlet.name}
+            </h1>
+            <p data-hero-item className="mt-2 max-w-[calc(100vw-2rem)] text-xs leading-5 text-muted-foreground sm:mt-4 sm:max-w-xl sm:text-base sm:leading-6">
+              Pilih menu favorit Anda, lalu scan QRIS Demo untuk meneruskan order ke kitchen.
+            </p>
+            <div data-hero-item className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-foreground sm:text-xs">
+              <span className="rounded-full border border-border bg-card/78 px-2.5 py-1 shadow-sm backdrop-blur-md">
+                {tableLabel} · QR Order aktif
+              </span>
+              <span className="rounded-full border border-success/20 bg-success/10 px-2.5 py-1 text-success shadow-sm backdrop-blur-md">
+                QRIS Demo tersedia
+              </span>
+            </div>
+          </AnimatedSection>
+
+          <AnimatedSection className="grid max-w-[calc(100vw-2rem)] grid-cols-2 gap-2 sm:max-w-none sm:grid-cols-4 sm:gap-3" itemSelector="[data-metric-item]" y={8}>
+            <HeroMetric icon={Utensils} label="Meja" value={tableLabel} />
+            <HeroMetric icon={Clock3} label="Estimasi" value={`${outlet.averagePrepTimeMinutes} menit`} />
+            <HeroMetric icon={Store} label="Jam buka" value={outlet.openHours} />
+            <HeroMetric icon={MapPin} label="Area" value={table.area} />
+          </AnimatedSection>
+        </div>
+      </section>
+
+      <section className="sticky top-0 z-20 -mt-3 px-3 sm:relative sm:-mt-5 sm:px-4">
+        <div className="mx-auto max-w-5xl rounded-[24px] border border-border bg-card/76 p-2.5 shadow-soft backdrop-blur-xl sm:p-4">
+          <div className="grid gap-2">
+            <label className="relative block" htmlFor="menu-search">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground sm:size-5" />
+              <Input
+                id="menu-search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Cari kopi, makanan, dessert..."
+                className="h-11 rounded-2xl bg-background/70 pl-10 text-sm shadow-sm sm:h-12 sm:pl-11"
+              />
+            </label>
+            <div className="flex items-center justify-between gap-3 px-1 text-[11px] text-muted-foreground sm:text-xs">
+              <span className="truncate">Pesanan dari {tableLabel}</span>
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-success/20 bg-success/10 px-2.5 py-1 font-semibold text-success">
+                <ShieldCheck className="size-3.5" />
+                {accessExpired ? "Sesi expired" : "Sesi 30 menit"}
+              </span>
+            </div>
+          </div>
+          <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-1 sm:mt-4 sm:gap-2">
+            <CategoryChip active={activeCategory === "all"} label="Semua" onClick={() => setActiveCategory("all")} />
+            {categories.map((category) => (
+              <CategoryChip
+                key={category.id}
+                active={activeCategory === category.id}
+                label={getMenuCategoryLabel(category)}
+                onClick={() => setActiveCategory(category.id)}
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {featuredProducts.length ? (
+        <section className="mx-auto max-w-5xl px-3 py-4 sm:px-4 sm:py-6">
+          <div className="mb-2 flex items-end justify-between gap-3 sm:mb-3">
+            <div>
+              <p className="text-xs font-semibold uppercase text-primary">Pilihan hari ini</p>
+              <h2 className="mt-0.5 text-lg font-semibold sm:mt-1 sm:text-xl">Menu favorit pelanggan</h2>
+            </div>
+            <p className="rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground shadow-sm sm:text-sm">
+              {itemCount()} item
+            </p>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {featuredProducts.map((product) => (
+              <button
+                key={product.id}
+                className="premium-press group grid grid-cols-[112px_1fr] overflow-hidden rounded-[24px] border border-border/90 bg-card/96 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:grid-cols-[180px_1fr]"
+                onClick={() => handleProductAction(product)}
+                disabled={product.availability === "sold-out"}
+              >
+                <div className="relative min-h-[118px] bg-muted sm:aspect-auto">
+                  <Image
+                    src={product.image || menuFallbackImage}
+                    alt={product.name}
+                    fill
+                    sizes="(min-width: 1024px) 260px, 100vw"
+                    className="object-cover transition duration-300 group-hover:scale-[1.03]"
+                  />
+                </div>
+                <div className="flex flex-col justify-between gap-2 p-3 sm:gap-4 sm:p-4">
+                  <div>
+                    <Badge variant="warning" className="px-2 py-0.5 text-[11px]">
+                      <Star className="mr-1 size-3 fill-current" />
+                      Best Seller
+                    </Badge>
+                    <h3 className="mt-2 line-clamp-2 text-sm font-semibold sm:mt-3 sm:text-lg">{product.name}</h3>
+                    <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm font-semibold tabular-nums sm:text-base">{formatCurrency(product.price)}</p>
+                    <span className="inline-flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition group-hover:scale-105 sm:size-10 sm:rounded-2xl">
+                      <Plus className="size-4 sm:size-5" />
+                    </span>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <section className="mx-auto grid max-w-5xl gap-3 px-3 pb-5 sm:grid-cols-2 sm:px-4 xl:grid-cols-3">
+        {filteredProducts.map((product) => (
+          <article
+            key={product.id}
+            className="premium-press group grid grid-cols-[104px_1fr] overflow-hidden rounded-[22px] border border-border/90 bg-card/90 shadow-soft hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:block"
+          >
+            <div className="relative min-h-[122px] overflow-hidden bg-muted sm:aspect-[4/3]">
+              <Image
+                src={product.image || menuFallbackImage}
+                alt={product.name}
+                fill
+                sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
+                className="object-cover transition duration-300 group-hover:scale-[1.035]"
+                loading="lazy"
+              />
+              <div className="absolute left-2 top-2 flex flex-wrap gap-1.5 sm:left-3 sm:top-3 sm:gap-2">
+                {product.badges.slice(0, 2).map((badge) => (
+                  <Badge key={badge} className="bg-background/92 px-2 py-0.5 text-[10px] text-foreground shadow-sm backdrop-blur-sm sm:text-xs" variant="secondary">
+                    {badge === "best-seller" ? <Star className="mr-1 size-3 fill-current" /> : null}
+                    {badgeLabels[badge]}
+                  </Badge>
+                ))}
+              </div>
+              {product.availability === "sold-out" ? (
+                <div className="premium-dim absolute inset-0 flex items-center justify-center text-popover-foreground">
+                  <span className="rounded-full bg-popover/72 px-4 py-2 text-sm font-semibold backdrop-blur-sm">
+                    Sold Out
+                  </span>
+                </div>
+              ) : null}
+            </div>
+            <div className="flex min-w-0 flex-col justify-between gap-2 p-3 sm:space-y-4 sm:p-4">
+              <div>
+                <h2 className="line-clamp-2 text-sm font-semibold sm:text-base">{product.name}</h2>
+                <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-semibold tabular-nums sm:text-base">{formatCurrency(product.price)}</p>
+                <Button
+                  size="iconSm"
+                  className="size-9 rounded-full shadow-sm sm:size-10"
+                  disabled={product.availability === "sold-out"}
+                  onClick={() => handleProductAction(product)}
+                  aria-label={`Tambah ${product.name}`}
+                >
+                  <Plus className="size-4" />
+                </Button>
+              </div>
+            </div>
+          </article>
+        ))}
+        {!filteredProducts.length ? (
+          <div className="rounded-[24px] border border-dashed border-border bg-card/90 p-6 text-center shadow-soft sm:col-span-2 xl:col-span-3">
+            <p className="font-semibold">Menu tidak ditemukan</p>
+            <p className="mt-1 text-sm text-muted-foreground">Coba kata kunci lain atau pilih kategori berbeda.</p>
+          </div>
+        ) : null}
+      </section>
+
+      {items.length ? (
+        <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 sm:bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:w-[calc(100%-2rem)]">
+          <AnimatedSection key={`${itemCount()}-${cartSubtotal}`} y={10}>
+            <button
+              className="premium-press flex w-full items-center justify-between rounded-[22px] border border-primary/20 bg-card/92 px-3 py-2 text-left text-foreground shadow-panel backdrop-blur-xl transition hover:bg-card sm:px-4 sm:py-2.5"
+              onClick={() => setCartOpen(true)}
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground sm:size-10 sm:rounded-2xl">
+                  <ShoppingBag className="size-4 sm:size-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-semibold sm:text-sm">{itemCount()} item di keranjang</span>
+                  <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">
+                    Lanjut bayar
+                  </span>
+                </span>
+              </span>
+              <span className="ml-3 shrink-0 text-sm font-semibold tabular-nums sm:text-base">{formatCurrency(totals.subtotal)}</span>
+            </button>
+          </AnimatedSection>
+        </div>
+      ) : null}
+
+      {cartOpen ? (
+        <div className="premium-dim fixed inset-0 z-40 flex items-end backdrop-blur-[2px]">
+          <AnimatedSection className="max-h-[calc(92dvh-env(safe-area-inset-bottom))] w-full overflow-auto rounded-t-[28px] border border-border bg-popover shadow-panel" y={18}>
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-popover/96 p-5">
+              <div>
+                <p className="text-xs font-semibold uppercase text-primary">Pesanan {tableLabel}</p>
+                <h2 className="mt-1 text-lg font-semibold">Keranjang {tableLabel}</h2>
+                <p className="text-sm text-muted-foreground">Review pilihan sebelum lanjut bayar.</p>
+              </div>
+              <Button variant="ghost" size="icon" aria-label="Tutup keranjang" onClick={() => setCartOpen(false)}>
+                <X className="size-5" />
+              </Button>
+            </div>
+
+            <div className="space-y-4 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-5">
+              {items.map((item) => (
+                <div key={item.id} className="flex gap-3 rounded-[22px] border border-border bg-card/72 p-3 shadow-sm">
+                  {item.image ? (
+                    <Image src={item.image} alt={item.productName} width={64} height={64} className="size-16 rounded-xl object-cover" loading="lazy" />
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{item.productName}</p>
+                    {item.modifiers.length ? (
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                        {formatModifiers(item)}
+                      </p>
+                    ) : null}
+                    {item.note ? <p className="mt-1 text-xs text-muted-foreground">Catatan: {item.note}</p> : null}
+                    <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                      {formatCurrency(item.totalPrice)} / item
+                    </p>
+                    <button className="mt-2 text-xs font-semibold text-destructive" onClick={() => removeItem(item.id)}>
+                      Hapus
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" size="icon" aria-label="Kurangi item" onClick={() => decreaseItem(item.id)}>
+                      <Minus className="size-4" />
+                    </Button>
+                    <span className="w-6 text-center font-semibold tabular-nums">{item.quantity}</span>
+                    <Button variant="outline" size="icon" aria-label="Tambah item" onClick={() => increaseItem(item.id)}>
+                      <Plus className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+
+              <div className="rounded-[22px] border border-border bg-secondary/80 p-4 text-sm">
+                <PriceRow label="Subtotal" value={totals.subtotal} />
+                <PriceRow label={`Service ${outlet.serviceChargePercent}%`} value={totals.serviceCharge} />
+                <PriceRow label={`Pajak ${outlet.taxPercent}%`} value={totals.tax} />
+                <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-base font-semibold">
+                  <span>Total</span>
+                  <span className="tabular-nums">{formatCurrency(totals.total)}</span>
+                </div>
+              </div>
+
+              <Button className="w-full" size="lg" disabled={!items.length} onClick={() => setCheckoutOpen(true)}>
+                {accessExpired ? "Scan ulang QR meja" : "Lanjut checkout"}
+              </Button>
+            </div>
+          </AnimatedSection>
+        </div>
+      ) : null}
+
+      <Modal
+        open={checkoutOpen}
+        title="Konfirmasi pesanan"
+        description="Pastikan nama dan pesanan sudah benar sebelum dikirim ke kasir."
+        onClose={() => setCheckoutOpen(false)}
+      >
+        <div className="space-y-4 p-4 sm:p-5">
+          <div className="rounded-2xl bg-secondary p-4">
+            <div className="flex items-start gap-3">
+              <ReceiptText className="mt-0.5 size-5 text-primary" />
+              <div>
+                <p className="font-semibold">Pesanan dari {tableLabel}</p>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  Pesanan dibuat sebagai pending demo. Order baru masuk kitchen setelah QRIS Demo discan.
+                </p>
+                <p className="mt-2 text-xs font-semibold text-muted-foreground">
+                  {accessExpired
+                    ? "Sesi meja kedaluwarsa. Scan ulang QR di meja untuk membuat sesi baru."
+                    : `Sesi meja berlaku 30 menit${menuAccessExpiresAt ? `, sampai ${formatAccessExpiry(menuAccessExpiresAt)}` : "."}`}
+                </p>
+              </div>
+            </div>
+          </div>
+          <label className="block space-y-2" htmlFor="customer-name">
+            <span className="text-sm font-medium">
+              Nama pelanggan <span className="text-destructive">*</span>
+            </span>
+            <Input
+              id="customer-name"
+              value={customerName}
+              onChange={(event) => {
+                setCustomerName(event.target.value);
+                if (checkoutError) setCheckoutError("");
+              }}
+              placeholder="Contoh: Raka"
+              autoComplete="name"
+            />
+          </label>
+          {checkoutError ? (
+            <div className="rounded-2xl bg-destructive/10 p-3 text-sm leading-6 text-destructive">
+              <div className="flex items-start gap-2">
+                <CircleAlert className="mt-0.5 size-4 shrink-0" />
+                <span>{checkoutError}</span>
+              </div>
+              {isStaleCartError(checkoutError) ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-3 border-destructive/30 bg-background text-destructive hover:bg-destructive/10"
+                  onClick={() => {
+                    clearCart();
+                    setCheckoutError("");
+                    setCheckoutOpen(false);
+                    setCartOpen(false);
+                  }}
+                >
+                  Perbarui keranjang
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          <label className="block space-y-2" htmlFor="order-notes">
+            <span className="text-sm font-medium">Catatan order opsional</span>
+            <Input
+              id="order-notes"
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              placeholder="Less ice, tidak pedas, dsb."
+            />
+          </label>
+          <div className="rounded-2xl border border-border p-4 dark:border-white/10">
+            <div className="mb-3 rounded-2xl bg-secondary/70 p-3 text-sm">
+              <div className="flex justify-between gap-3">
+                <span className="text-muted-foreground">Nama</span>
+                <span className="font-semibold">{customerName.trim() || "Belum diisi"}</span>
+              </div>
+            </div>
+            <div className="mb-3 rounded-2xl bg-secondary/70 p-3 text-sm">
+              <div className="flex justify-between gap-3">
+                <span className="text-muted-foreground">Meja</span>
+                <span className="font-semibold">{tableLabel}</span>
+              </div>
+            </div>
+            <div className="mb-3 max-h-40 space-y-2 overflow-y-auto rounded-2xl bg-secondary/70 p-3 text-sm">
+              {items.map((item) => (
+                <div key={item.id} className="flex justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{item.quantity}x {item.productName}</span>
+                    {item.modifiers.length ? (
+                      <span className="block truncate text-xs text-muted-foreground">{formatModifiers(item)}</span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 font-medium tabular-nums">{formatCurrency(item.totalPrice * item.quantity)}</span>
+                </div>
+              ))}
+            </div>
+            <PriceRow label="Total QRIS Demo" value={totals.total} strong />
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              Ini bukan pembayaran asli. Scan QRIS Demo diperlukan untuk melanjutkan pesanan.
+            </p>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button variant="outline" size="lg" onClick={() => setCheckoutOpen(false)} disabled={checkoutLoading}>
+              Kembali
+            </Button>
+            <Button size="lg" onClick={handleCheckout} disabled={!items.length || checkoutLoading || accessExpired || isStaleCartError(checkoutError)}>
+              {accessExpired ? "Scan ulang QR meja" : checkoutLoading ? "Menyiapkan QR..." : "Bayar QRIS Demo"}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={paymentOpen}
+        title="QRIS Demo"
+        description="Scan QR demo untuk melanjutkan pesanan."
+        onClose={closePayment}
+      >
+        <div className="space-y-5 p-4 sm:p-5">
+          <div className={cn("rounded-2xl border p-4", paymentCopy.panelClass)}>
+            <div className="flex items-start gap-3">
+              <PaymentStatusIcon className={cn("mt-0.5 size-6", paymentCopy.iconClass)} />
+              <div>
+                <p className="font-semibold">{paymentCopy.title}</p>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  {lastOrder?.code ? `Order ${lastOrder.code} · ` : ""}
+                  Nama: {lastOrder?.customerName} · {tableLabel}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mx-auto max-w-[276px] rounded-[28px] border border-border bg-white p-4 shadow-soft">
+            {mockPayment?.qrDataUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={mockPayment.qrDataUrl}
+                alt="QRIS Demo untuk konfirmasi order"
+                className="aspect-square w-full rounded-[18px] object-contain"
+              />
+            ) : (
+              <div className="flex aspect-square w-full items-center justify-center rounded-[18px] bg-secondary text-primary">
+                <QrCode className="size-14" />
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl bg-secondary p-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2 text-sm font-semibold">
+                <WalletCards className="size-5 text-primary" />
+                Total QRIS Demo
+              </span>
+              <span className="font-semibold tabular-nums">{formatCurrency(lastOrder?.total ?? 0)}</span>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              Scan QR demo untuk melanjutkan pesanan.
+            </p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              Pesanan otomatis dibatalkan jika tidak dikonfirmasi dalam 10 menit.
+            </p>
+            {mockPayment?.status === "waiting" ? (
+              <div className="mt-3 flex items-center justify-between rounded-xl bg-background/70 px-3 py-2 text-xs font-semibold">
+                <span className="text-muted-foreground">Waktu tersisa</span>
+                <span className="font-mono text-base tabular-nums text-foreground">{formatPaymentCountdown(paymentSecondsLeft)}</span>
+              </div>
+            ) : null}
+            {mockPayment?.expiresAt ? (
+              <p className="mt-2 text-xs font-semibold text-muted-foreground">
+                Kedaluwarsa: {formatMockPaymentExpiry(mockPayment.expiresAt)}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="grid gap-2">
+            {mockPayment?.status === "expired" ? (
+              <Button
+                className="w-full"
+                onClick={() => {
+                  setPaymentOpen(false);
+                  setCheckoutOpen(true);
+                }}
+              >
+                Buat pesanan ulang
+              </Button>
+            ) : (
+              <Button className="w-full" onClick={closePayment}>
+                {mockPayment?.status === "confirmed" ? "Selesai" : "Kembali ke menu"}
+              </Button>
+            )}
+          </div>
+        </div>
+      </Modal>
+
+      <ProductOptionSheet
+        product={selectedProduct}
+        open={Boolean(selectedProduct)}
+        contextLabel="Menu pelanggan"
+        onClose={() => setSelectedProduct(null)}
+        onAdd={handleConfiguredAdd}
+      />
+    </main>
+  );
+}
+
+function sanitizeMenuProduct(product: Product): Product {
+  const replacement = blockedDemoProductNames.get(product.name.trim().toLowerCase());
+
+  if (!replacement) {
+    return product;
+  }
+
+  return {
+    ...product,
+    name: replacement.name,
+    description: replacement.description
+  };
+}
+
+function getMenuCategoryLabel(category: Category) {
+  const key = `${category.slug} ${category.name}`.toLowerCase();
+
+  if (key.includes("coffee-milk") || key.includes("coffee milk") || key.includes("kopi susu")) {
+    return "Kopi Susu";
+  }
+
+  if (key.includes("black-coffee") || key.includes("black coffee") || key.includes("kopi hitam")) {
+    return "Kopi Hitam";
+  }
+
+  if (key.includes("tea") || key.includes("fresh") || key.includes("non coffee")) {
+    return "Non Coffee";
+  }
+
+  if (key.includes("main") || key.includes("food") || key.includes("makanan")) {
+    return "Makanan";
+  }
+
+  if (key.includes("dessert")) {
+    return "Dessert";
+  }
+
+  if (key.includes("bundle") || key.includes("paket")) {
+    return "Paket";
+  }
+
+  return category.name;
+}
+
+function getCustomerTableLabel(table: Table) {
+  const match = table.name.match(/^Meja\s+\d+/i)?.[0];
+  if (match) return match.replace(/^meja/i, "Meja");
+  return `Meja ${table.number}`;
+}
+
+function HeroMetric({
+  icon: Icon,
+  label,
+  value
+}: {
+  icon: typeof Clock3;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div data-metric-item className="premium-glass premium-press rounded-xl p-2.5 backdrop-blur-sm hover:-translate-y-0.5 hover:border-primary/25 sm:rounded-2xl sm:p-3">
+      <Icon className="size-3.5 text-muted-foreground sm:size-4" />
+      <p className="mt-1.5 text-[10px] font-medium uppercase text-muted-foreground sm:mt-2 sm:text-[11px]">{label}</p>
+      <p className="mt-0.5 truncate text-xs font-semibold capitalize sm:mt-1 sm:text-sm">{value}</p>
+    </div>
+  );
+}
+
+function CategoryChip({
+  active,
+  label,
+  onClick
+}: {
+  active: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className={cn(
+        "premium-press h-8 shrink-0 rounded-full border px-3 text-xs font-semibold transition sm:h-10 sm:px-4 sm:text-sm",
+        active
+          ? "-translate-y-0.5 border-primary bg-primary text-primary-foreground shadow-soft"
+          : "border-border bg-background/86 text-muted-foreground hover:-translate-y-0.5 hover:border-primary/25 hover:bg-secondary hover:text-foreground"
+      )}
+      onClick={onClick}
+    >
+      {label}
+    </button>
+  );
+}
+
+function PriceRow({ label, value, strong = false }: { label: string; value: number; strong?: boolean }) {
+  return (
+    <div className={`flex items-center justify-between py-1 ${strong ? "font-semibold" : "text-muted-foreground"}`}>
+      <span>{label}</span>
+      <span className="tabular-nums text-foreground">{formatCurrency(value)}</span>
+    </div>
+  );
+}
+
+function formatModifiers(item: CartItem) {
+  return item.modifiers.map((modifier) => modifier.valueName).join(" · ");
+}
+
+function formatApiError(data: { message?: string; error?: string; details?: unknown }, fallback: string) {
+  const detail = Array.isArray(data.details) && data.details[0] && typeof data.details[0] === "object"
+    ? "message" in data.details[0]
+      ? String((data.details[0] as { message?: unknown }).message)
+      : ""
+    : "";
+
+  return detail ? `${data.message ?? data.error ?? fallback}: ${detail}` : data.message ?? data.error ?? fallback;
+}
+
+function isStaleCartError(message: string) {
+  const normalized = message.toLowerCase();
+  return (
+    normalized.includes("perbarui keranjang") ||
+    normalized.includes("menu berubah") ||
+    normalized.includes("keranjang diperbarui") ||
+    normalized.includes("keranjang sudah tidak valid")
+  );
+}
+
+function isInvalidCartResponse(data: { code?: string; message?: string; error?: string }) {
+  const message = `${data.message ?? data.error ?? ""}`.toLowerCase();
+  return (
+    data.code === invalidCartItemCode ||
+    message.includes("produk tidak valid") ||
+    message.includes("keranjang sudah tidak valid") ||
+    message.includes("menu berubah")
+  );
+}
+
+function getInvalidProductIds(data: { invalidProductIds?: unknown }) {
+  return Array.isArray(data.invalidProductIds)
+    ? data.invalidProductIds.filter((productId): productId is string => typeof productId === "string" && productId.length > 0)
+    : [];
+}
+
+function getMockPaymentCopy(status: MockPaymentState["status"], message?: string) {
+  if (status === "confirmed") {
+    return {
+      icon: CheckCircle2,
+      title: "Order berhasil dikirim ke kitchen",
+      panelClass: "border-success/25 bg-success/10",
+      iconClass: "text-success"
+    };
+  }
+
+  if (status === "expired") {
+    return {
+      icon: CircleAlert,
+      title: message ?? paymentExpiredMessage,
+      panelClass: "border-destructive/25 bg-destructive/10",
+      iconClass: "text-destructive"
+    };
+  }
+
+  if (status === "error") {
+    return {
+      icon: CircleAlert,
+      title: message ?? "Status QR demo belum bisa dicek",
+      panelClass: "border-destructive/25 bg-destructive/10",
+      iconClass: "text-destructive"
+    };
+  }
+
+  return {
+    icon: QrCode,
+    title: "Menunggu scan QR demo...",
+    panelClass: "border-warning/25 bg-warning/10",
+    iconClass: "text-amber-700 dark:text-amber-200"
+  };
+}
+
+function formatMockPaymentExpiry(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "10 menit setelah checkout";
+
+  return new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(date);
+}
+
+function formatPaymentCountdown(seconds: number) {
+  const safeSeconds = Math.max(0, seconds);
+  const minutesPart = Math.floor(safeSeconds / 60);
+  const secondsPart = safeSeconds % 60;
+  return `${minutesPart}:${secondsPart.toString().padStart(2, "0")}`;
+}
+
+function formatAccessExpiry(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "30 menit setelah scan";
+
+  return new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(date);
+}

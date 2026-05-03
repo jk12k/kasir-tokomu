@@ -1,0 +1,289 @@
+import { OrderStatus, PaymentMethod, PaymentStatus, Role } from "@prisma/client";
+import { z } from "zod";
+
+export const tableAreaValues = ["Indoor", "Outdoor", "Lantai 1", "Lantai 2", "Lantai 3", "Lantai 4", "Lantai 5"] as const;
+
+const trimmedString = z.string().trim();
+const optionalText = z
+  .preprocess((value) => (value === null || value === "" ? undefined : value), trimmedString.optional())
+  .optional();
+const optionalNote = z
+  .preprocess((value) => (value === null || value === "" ? undefined : value), trimmedString.max(240).optional())
+  .optional();
+const nonNegativeInt = z.coerce.number().int().min(0);
+const positiveInt = z.coerce.number().int().min(1);
+const optionalUrlLike = z
+  .preprocess(
+    (value) => (value === null || value === "" ? undefined : value),
+    z
+      .string()
+      .trim()
+      .max(2048, "URL gambar terlalu besar.")
+      .refine(
+        (value) => !value || value.startsWith("http://") || value.startsWith("https://"),
+        "Gunakan URL gambar valid."
+      )
+      .optional()
+  )
+  .optional();
+
+const modifierSchema = z.object({
+  optionId: trimmedString.max(128).optional(),
+  valueId: trimmedString.max(128).optional(),
+  optionName: trimmedString.max(80).optional(),
+  valueName: trimmedString.max(80).optional()
+});
+
+const selectedOptionSchema = z.object({
+  optionId: trimmedString.max(128).optional(),
+  optionName: trimmedString.max(80).optional(),
+  choiceId: trimmedString.max(128).optional(),
+  choiceName: trimmedString.max(80).optional(),
+  valueId: trimmedString.max(128).optional(),
+  valueName: trimmedString.max(80).optional(),
+  priceDelta: z.coerce.number().int().optional()
+});
+
+export const orderItemSchema = z
+  .object({
+    productId: trimmedString.min(1, "Product wajib dipilih.").max(128),
+    quantity: positiveInt,
+    note: optionalNote,
+    modifiers: z.array(modifierSchema).optional().default([]),
+    selectedOptions: z.array(selectedOptionSchema).optional().default([])
+  })
+  .transform((item) => ({
+    productId: item.productId,
+    quantity: item.quantity,
+    note: item.note,
+    modifiers: normalizeIncomingModifiers(item.modifiers, item.selectedOptions)
+  }));
+
+export const productCreateSchema = z.object({
+  name: trimmedString.min(1, "Nama produk wajib diisi.").max(120),
+  categoryId: trimmedString.min(1, "Kategori wajib dipilih.").max(128),
+  sku: z
+    .preprocess((value) => (value === null || value === "" ? undefined : value), trimmedString.max(64).optional())
+    .optional(),
+  description: trimmedString.max(1000).optional().default(""),
+  price: nonNegativeInt,
+  cost: nonNegativeInt.optional().default(0),
+  costPrice: nonNegativeInt.optional(),
+  image: optionalUrlLike,
+  imageUrl: optionalUrlLike,
+  stock: nonNegativeInt.optional().default(0),
+  lowStockThreshold: nonNegativeInt.optional().default(5),
+  isActive: z.boolean().optional().default(true),
+  soldOut: z.boolean().optional().default(false),
+  bestSeller: z.boolean().optional().default(false),
+  newBadge: z.boolean().optional().default(false),
+  badges: z.array(trimmedString.max(40)).max(12).optional().default([]),
+  optionPresets: z.array(trimmedString.max(80)).max(12).optional().default([])
+});
+
+export const productPatchSchema = productCreateSchema.partial().extend({
+  description: trimmedString.max(1000).optional(),
+  cost: nonNegativeInt.optional(),
+  costPrice: nonNegativeInt.optional(),
+  stock: nonNegativeInt.optional(),
+  lowStockThreshold: nonNegativeInt.optional(),
+  isActive: z.boolean().optional(),
+  soldOut: z.boolean().optional(),
+  bestSeller: z.boolean().optional(),
+  newBadge: z.boolean().optional(),
+  badges: z.array(trimmedString.max(40)).max(12).optional(),
+  optionPresets: z.array(trimmedString.max(80)).max(12).optional(),
+  availability: z.enum(["AVAILABLE", "SOLD_OUT", "HIDDEN", "available", "sold-out", "hidden"]).optional()
+});
+
+export const tableCreateSchema = z.object({
+  number: trimmedString.min(1, "Nomor meja wajib diisi.").max(24),
+  name: trimmedString.min(1, "Nama meja wajib diisi.").max(64),
+  area: z.enum(tableAreaValues).default("Indoor"),
+  capacity: positiveInt.max(99).default(2),
+  isActive: z.boolean().optional().default(true)
+});
+
+export const tablePatchSchema = tableCreateSchema.partial();
+
+export const qrOrderSchema = z.object({
+  outletSlug: trimmedString.min(1, "Outlet wajib diisi.").max(80),
+  tableToken: trimmedString.min(1, "Token meja wajib diisi.").max(64),
+  menuAccessToken: trimmedString.min(64, "Sesi meja tidak valid.").max(2048),
+  customerName: trimmedString.min(1, "Nama pelanggan wajib diisi.").max(80),
+  note: optionalNote,
+  items: z.array(orderItemSchema).min(1, "Items wajib diisi.")
+});
+
+export const mockPaymentConfirmSchema = z.object({
+  token: trimmedString.min(32, "Token QR demo tidak valid.").max(160, "Token QR demo terlalu panjang.")
+});
+
+const posOrderBaseSchema = z.object({
+  source: z.enum(["POS", "WALK_IN", "TAKEAWAY", "pos", "walk-in", "takeaway"]).optional(),
+  channel: z.enum(["POS", "WALK_IN", "TAKEAWAY", "pos", "walk-in", "takeaway"]).optional(),
+  paymentMethod: z.preprocess(normalizePaymentMethodInput, z.nativeEnum(PaymentMethod)).default(PaymentMethod.QRIS),
+  paymentStatus: z.preprocess(normalizePaymentStatusInput, z.nativeEnum(PaymentStatus)).default(PaymentStatus.UNPAID),
+  customerName: z
+    .preprocess((value) => (value === null || value === "" ? undefined : value), trimmedString.max(80).optional())
+    .optional(),
+  tableId: z
+    .preprocess((value) => (value === null || value === "" ? undefined : value), trimmedString.max(128).optional())
+    .optional(),
+  discount: nonNegativeInt.optional().default(0),
+  items: z.array(orderItemSchema).optional().default([])
+});
+
+export const posOrderSchema = posOrderBaseSchema.extend({
+  items: z.array(orderItemSchema).min(1, "Items wajib diisi.")
+});
+
+export const posCheckoutSchema = posOrderBaseSchema
+  .extend({
+    mode: z.preprocess(normalizeCheckoutModeInput, z.enum(["PAY_NOW", "FINALIZE_ORDER"])).default("PAY_NOW"),
+    orderId: optionalText
+  })
+  .superRefine((value, context) => {
+    if (value.mode === "FINALIZE_ORDER") {
+      if (!value.orderId) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["orderId"],
+          message: "Order wajib dipilih untuk finalize."
+        });
+      }
+      return;
+    }
+
+    if (!value.items.length) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["items"],
+        message: "Items wajib diisi."
+      });
+    }
+  });
+
+export const stockOpnameSchema = z.object({
+  productId: trimmedString.min(1, "Produk wajib dipilih.").max(128),
+  physicalStock: nonNegativeInt,
+  note: trimmedString.min(1, "Alasan atau keterangan wajib diisi.").max(240)
+});
+
+export const inventoryRestockSchema = z.object({
+  productId: trimmedString.min(1, "Produk wajib dipilih.").max(128),
+  quantity: positiveInt.max(99999),
+  note: optionalNote,
+  supplier: optionalText
+});
+
+export const inventoryWasteSchema = z.object({
+  productId: trimmedString.min(1, "Produk wajib dipilih.").max(128),
+  quantity: positiveInt.max(99999),
+  note: trimmedString.min(1, "Alasan waste wajib diisi.").max(240)
+});
+
+export const transactionVoidSchema = z.object({
+  reason: trimmedString.min(5, "Alasan void minimal 5 karakter.").max(240)
+});
+
+export const staffCreateSchema = z.object({
+  name: trimmedString.min(1, "Nama staff wajib diisi.").max(120),
+  email: trimmedString.email("Email staff tidak valid.").max(160).transform((value) => value.toLowerCase()),
+  role: z.nativeEnum(Role).default(Role.STAFF),
+  password: trimmedString.min(8, "Password sementara minimal 8 karakter.").max(128).optional()
+});
+
+export const staffPatchSchema = staffCreateSchema.partial().extend({
+  isActive: z.boolean().optional()
+});
+
+export const outletSettingsSchema = z.object({
+  name: trimmedString.min(1, "Nama outlet wajib diisi.").max(120).optional(),
+  logoUrl: optionalUrlLike,
+  coverUrl: optionalUrlLike,
+  address: trimmedString.min(1, "Alamat outlet wajib diisi.").max(240).optional(),
+  city: trimmedString.min(1, "Kota outlet wajib diisi.").max(80).optional(),
+  whatsapp: z
+    .preprocess((value) => (value === null || value === "" ? undefined : value), trimmedString.max(32).optional())
+    .optional(),
+  phone: z
+    .preprocess((value) => (value === null || value === "" ? undefined : value), trimmedString.max(32).optional())
+    .optional(),
+  openHours: trimmedString.min(1, "Jam operasional wajib diisi.").max(80).optional(),
+  averagePrepTimeMinutes: positiveInt.max(240).optional(),
+  taxRate: z.coerce.number().min(0).max(100).optional(),
+  serviceRate: z.coerce.number().min(0).max(100).optional(),
+  qrisEnabled: z.boolean().optional(),
+  isOpen: z.boolean().optional(),
+  receiptPaperSize: z.enum(["58mm", "80mm"]).optional(),
+  receiptAutoPrint: z.boolean().optional(),
+  timezone: trimmedString.optional()
+});
+
+export const orderStatusPatchSchema = z
+  .object({
+    status: z.preprocess(normalizeOrderStatusInput, z.nativeEnum(OrderStatus)).optional(),
+    paymentStatus: z.preprocess(normalizePaymentStatusInput, z.nativeEnum(PaymentStatus)).optional(),
+    paymentMethod: z.preprocess(normalizePaymentMethodInput, z.nativeEnum(PaymentMethod)).optional()
+  })
+  .refine((value) => value.status || value.paymentStatus, {
+    message: "Status order atau payment status wajib diisi.",
+    path: ["status"]
+  });
+
+function normalizePaymentMethodInput(value: unknown) {
+  if (typeof value !== "string") return value;
+  const normalized = value.trim().replaceAll("-", "_").toUpperCase();
+  if (normalized === "DEBIT") return PaymentMethod.CARD;
+  if (normalized === "OTHER") return PaymentMethod.CASH;
+  return normalized;
+}
+
+function normalizePaymentStatusInput(value: unknown) {
+  if (typeof value !== "string") return value;
+  const normalized = value.trim().replaceAll("-", "_").toUpperCase();
+  if (normalized === "PENDING" || normalized === "FAILED") return PaymentStatus.UNPAID;
+  return normalized;
+}
+
+function normalizeOrderStatusInput(value: unknown) {
+  if (typeof value !== "string") return value;
+  const normalized = value.trim().replaceAll("-", "_").toUpperCase();
+  if (normalized === "ACCEPTED") return OrderStatus.PROCESSING;
+  if (normalized === "CANCELED") return OrderStatus.CANCELLED;
+  return normalized;
+}
+
+function normalizeCheckoutModeInput(value: unknown) {
+  if (typeof value !== "string") return value;
+  const normalized = value.trim().replaceAll("-", "_").toUpperCase();
+  if (normalized === "PAY" || normalized === "PAID") return "PAY_NOW";
+  if (normalized === "FINALIZE" || normalized === "SETTLE") return "FINALIZE_ORDER";
+  return normalized;
+}
+
+function normalizeIncomingModifiers(
+  modifiers: Array<{ optionId?: string; valueId?: string; optionName?: string; valueName?: string }>,
+  selectedOptions: Array<{ optionId?: string; optionName?: string; choiceId?: string; choiceName?: string; valueId?: string; valueName?: string }>
+) {
+  const normalized = modifiers
+    .map((modifier) => ({
+      optionId: modifier.optionId,
+      valueId: modifier.valueId,
+      optionName: modifier.optionName,
+      valueName: modifier.valueName
+    }))
+    .filter((modifier) => (modifier.optionId && modifier.valueId) || (modifier.optionName && modifier.valueName));
+
+  if (normalized.length) return normalized;
+
+  return selectedOptions
+    .map((option) => ({
+      optionId: option.optionId,
+      valueId: option.valueId ?? option.choiceId,
+      optionName: option.optionName,
+      valueName: option.valueName ?? option.choiceName
+    }))
+    .filter((modifier) => (modifier.optionId && modifier.valueId) || (modifier.optionName && modifier.valueName));
+}

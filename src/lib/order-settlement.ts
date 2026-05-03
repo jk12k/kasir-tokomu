@@ -1,0 +1,119 @@
+import { OrderStatus, PaymentMethod, PaymentStatus, Prisma, StockLogType, TransactionStatus } from "@prisma/client";
+
+const settledOrderInclude = {
+  transaction: true,
+  table: true,
+  items: {
+    orderBy: { createdAt: "asc" as const },
+    include: { modifiers: true }
+  }
+};
+
+export class OrderSettlementError extends Error {
+  constructor(
+    public readonly code: "ORDER_NOT_FOUND" | "PRODUCT_NOT_FOUND" | "ORDER_CANCELLED",
+    message: string
+  ) {
+    super(message);
+  }
+}
+
+export async function settlePaidOrder(
+  tx: Prisma.TransactionClient,
+  {
+    orderId,
+    outletId,
+    cashierId,
+    paymentMethod,
+    nextStatus = OrderStatus.COMPLETED
+  }: {
+    orderId: string;
+    outletId: string;
+    cashierId?: string;
+    paymentMethod: PaymentMethod;
+    nextStatus?: OrderStatus;
+  }
+) {
+  const order = await tx.order.findFirst({
+    where: { id: orderId, outletId },
+    include: {
+      items: true,
+      transaction: true
+    }
+  });
+
+  if (!order) {
+    throw new OrderSettlementError("ORDER_NOT_FOUND", "Order tidak ditemukan.");
+  }
+
+  if (order.status === OrderStatus.CANCELLED) {
+    throw new OrderSettlementError("ORDER_CANCELLED", "Order dibatalkan tidak bisa dibayar.");
+  }
+
+  if (!order.transaction) {
+    await tx.transaction.create({
+      data: {
+        outletId,
+        orderId: order.id,
+        amount: order.total,
+        method: paymentMethod,
+        status: TransactionStatus.SUCCESS,
+        cashierId
+      }
+    });
+
+    for (const item of order.items) {
+      if (!item.productId) continue;
+
+      const product = await tx.product.findFirst({
+        where: { id: item.productId, outletId },
+        select: { id: true, stock: true, cost: true }
+      });
+
+      if (!product) {
+        throw new OrderSettlementError("PRODUCT_NOT_FOUND", "Produk order tidak ditemukan.");
+      }
+
+      const unitCost = Math.max(0, product.cost ?? 0);
+      await tx.orderItem.update({
+        where: { id: item.id },
+        data: {
+          unitCost,
+          totalCost: unitCost * item.quantity
+        }
+      });
+
+      const newStock = Math.max(0, product.stock - item.quantity);
+
+      await tx.product.update({
+        where: { id: product.id },
+        data: { stock: newStock }
+      });
+
+      await tx.stockLog.create({
+        data: {
+          outletId,
+          productId: product.id,
+          type: StockLogType.OUT,
+          quantity: -item.quantity,
+          previousStock: product.stock,
+          newStock,
+          note: `SALE ${order.code}`,
+          createdById: cashierId
+        }
+      });
+    }
+  }
+
+  return tx.order.update({
+    where: { id: order.id },
+    data: {
+      status: nextStatus,
+      paymentStatus: PaymentStatus.PAID,
+      paymentMethod
+    },
+    include: settledOrderInclude
+  });
+}
+
+export { settledOrderInclude };
