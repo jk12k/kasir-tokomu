@@ -27,13 +27,15 @@ const defaultMenuUrl = "/";
 
 export function LoginForm() {
   const searchParams = useSearchParams();
+  const rawCallbackUrl = searchParams.get("callbackUrl");
+  const expired = searchParams.get("expired") === "1";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(expired ? "Sesi login berakhir. Silakan login ulang." : "");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  const callbackUrl = searchParams.get("callbackUrl") ?? "/dashboard";
+  const callbackUrl = getSafeInternalPath(rawCallbackUrl, "/dashboard");
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -73,7 +75,7 @@ export function LoginForm() {
       }
 
       const defaultTarget = roleHome[session.user.role] ?? "/dashboard";
-      window.location.href = defaultTarget;
+      window.location.href = getSafeInternalPath(rawCallbackUrl, defaultTarget);
     } catch {
       setError("Login gagal diproses. Silakan coba lagi.");
     } finally {
@@ -196,4 +198,19 @@ export function LoginForm() {
       </section>
     </main>
   );
+}
+
+function getSafeInternalPath(value: string | null, fallback: string) {
+  if (!value) return fallback;
+
+  try {
+    const decoded = decodeURIComponent(value);
+    if (!decoded.startsWith("/") || decoded.startsWith("//") || decoded.includes("\\") || decoded.startsWith("/api/")) {
+      return fallback;
+    }
+
+    return decoded;
+  } catch {
+    return fallback;
+  }
 }

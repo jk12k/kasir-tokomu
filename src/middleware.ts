@@ -7,6 +7,7 @@ import {
   isAccessRole,
   roleHome
 } from "@/lib/route-access";
+import { isInternalSessionExpired, SESSION_EXPIRED_MESSAGE } from "@/lib/internal-session";
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -21,9 +22,31 @@ export async function middleware(request: NextRequest) {
     req: request,
     secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET
   });
-  const role = token?.role;
 
-  if (!token || !isAccessRole(role)) {
+  if (!token) {
+    if (isApiRoute) {
+      return NextResponse.json({ message: SESSION_EXPIRED_MESSAGE }, { status: 401 });
+    }
+
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("callbackUrl", `${request.nextUrl.pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  if (token.sessionExpired === true || isInternalSessionExpired(token.sessionExpiresAt)) {
+    if (isApiRoute) {
+      return NextResponse.json({ message: SESSION_EXPIRED_MESSAGE }, { status: 401 });
+    }
+
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("callbackUrl", `${request.nextUrl.pathname}${request.nextUrl.search}`);
+    loginUrl.searchParams.set("expired", "1");
+    return NextResponse.redirect(loginUrl);
+  }
+
+  const role = token.role;
+
+  if (!isAccessRole(role)) {
     if (isApiRoute) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }

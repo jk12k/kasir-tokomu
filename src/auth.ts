@@ -2,6 +2,12 @@ import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { writeAuditLog } from "@/lib/audit-log";
+import {
+  createInternalSessionWindow,
+  formatSessionTimestamp,
+  INTERNAL_SESSION_MAX_AGE_SECONDS,
+  isInternalSessionExpired
+} from "@/lib/internal-session";
 import { prisma } from "@/lib/prisma";
 
 const authSecret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
@@ -13,7 +19,11 @@ if (process.env.NODE_ENV === "production" && (!authSecret || authSecret.length <
 export const authOptions: NextAuthOptions = {
   secret: authSecret,
   session: {
-    strategy: "jwt"
+    strategy: "jwt",
+    maxAge: INTERNAL_SESSION_MAX_AGE_SECONDS
+  },
+  jwt: {
+    maxAge: INTERNAL_SESSION_MAX_AGE_SECONDS
   },
   pages: {
     signIn: "/login"
@@ -87,15 +97,29 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
+        const sessionWindow = createInternalSessionWindow();
         token.userId = user.id;
         token.role = user.role;
         token.isSystemAdmin = user.isSystemAdmin;
         token.outletId = user.outletId;
         token.outletSlug = user.outletSlug;
+        token.sessionStartedAt = sessionWindow.sessionStartedAt;
+        token.sessionExpiresAt = sessionWindow.sessionExpiresAt;
+        token.sessionExpired = false;
+        return token;
       }
+
+      if (isInternalSessionExpired(token.sessionExpiresAt)) {
+        token.sessionExpired = true;
+      }
+
       return token;
     },
     async session({ session, token }) {
+      session.sessionStartedAt = formatSessionTimestamp(token.sessionStartedAt);
+      session.sessionExpiresAt = formatSessionTimestamp(token.sessionExpiresAt);
+      session.sessionExpired = Boolean(token.sessionExpired) || isInternalSessionExpired(token.sessionExpiresAt);
+
       if (session.user && token.userId && token.outletId && token.outletSlug && token.role) {
         session.user.id = String(token.userId);
         session.user.role = token.role;

@@ -62,17 +62,49 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let expiryTimeout: number | undefined;
+
+    const redirectToLogin = () => {
+      const callbackUrl = pathname || "/dashboard";
+      window.location.href = `/login?callbackUrl=${encodeURIComponent(callbackUrl)}&expired=1`;
+    };
+
     fetch("/api/auth/session", { cache: "no-store" })
-      .then((response) => response.json() as Promise<{ user?: { role?: DashboardRole } }>)
+      .then(
+        (response) =>
+          response.json() as Promise<{
+            sessionExpired?: boolean;
+            sessionExpiresAt?: string;
+            user?: { role?: DashboardRole };
+          }>
+      )
       .then((data) => {
-        if (active) setRole(data.user?.role ?? null);
+        if (!active) return;
+
+        if (data.sessionExpired) {
+          redirectToLogin();
+          return;
+        }
+
+        if (data.sessionExpiresAt) {
+          const msUntilExpiry = new Date(data.sessionExpiresAt).getTime() - Date.now();
+          if (msUntilExpiry <= 0) {
+            redirectToLogin();
+            return;
+          }
+
+          expiryTimeout = window.setTimeout(redirectToLogin, msUntilExpiry);
+        }
+
+        setRole(data.user?.role ?? null);
       })
       .catch(() => undefined);
 
     return () => {
       active = false;
+      if (expiryTimeout) window.clearTimeout(expiryTimeout);
     };
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     const idleMs = 15 * 60 * 1000;

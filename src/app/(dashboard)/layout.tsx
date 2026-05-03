@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/auth";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { isInternalSessionMarkedExpired } from "@/lib/internal-session";
 import { canAccessRoute, findProtectedPageRoute, isAccessRole } from "@/lib/route-access";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -12,6 +13,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   if (!session?.user?.id || !isAccessRole(session.user.role)) {
     const suffix = callbackUrl ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : "";
+    redirect(`/login${suffix}`);
+  }
+
+  if (isInternalSessionMarkedExpired(session)) {
+    const suffix = callbackUrl
+      ? `?callbackUrl=${encodeURIComponent(callbackUrl)}&expired=1`
+      : "?expired=1";
     redirect(`/login${suffix}`);
   }
 

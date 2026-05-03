@@ -2,12 +2,14 @@ import { getServerSession } from "next-auth";
 import { Role } from "@prisma/client";
 import { authOptions } from "@/auth";
 import { apiError } from "@/lib/api-utils";
+import { isInternalSessionMarkedExpired, SESSION_EXPIRED_MESSAGE } from "@/lib/internal-session";
 
 export type ApiSessionUser = {
   id: string;
   outletId: string;
   outletSlug: string;
   role: Role;
+  isSystemAdmin: boolean;
   name?: string | null;
   email?: string | null;
 };
@@ -22,7 +24,14 @@ export async function requireSession() {
   if (!session?.user?.id || !session.user.outletId || !session.user.role) {
     return {
       ok: false as const,
-      response: apiError("Unauthorized", 401)
+      response: apiError(SESSION_EXPIRED_MESSAGE, 401)
+    };
+  }
+
+  if (isInternalSessionMarkedExpired(session)) {
+    return {
+      ok: false as const,
+      response: apiError(SESSION_EXPIRED_MESSAGE, 401)
     };
   }
 
@@ -31,6 +40,7 @@ export async function requireSession() {
     outletId: session.user.outletId,
     outletSlug: session.user.outletSlug,
     role: session.user.role,
+    isSystemAdmin: session.user.isSystemAdmin,
     name: session.user.name,
     email: session.user.email
   };
