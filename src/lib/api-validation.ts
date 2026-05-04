@@ -109,8 +109,23 @@ export const tablePatchSchema = tableCreateSchema.partial();
 export const qrOrderSchema = z.object({
   outletSlug: trimmedString.min(1, "Outlet wajib diisi.").max(80),
   customerName: trimmedString.min(1, "Nama pelanggan wajib diisi.").max(80),
+  customerMemberId: optionalText,
   note: optionalNote,
   items: z.array(orderItemSchema).min(1, "Items wajib diisi.")
+});
+
+export const menuMemberRegisterSchema = z.object({
+  outletSlug: trimmedString.min(1, "Outlet wajib diisi.").max(80),
+  name: trimmedString.min(1, "Nama pelanggan wajib diisi.").max(120),
+  phone: trimmedString
+    .min(8, "Nomor WhatsApp minimal 8 digit.")
+    .max(32, "Nomor WhatsApp terlalu panjang.")
+    .transform(normalizePhoneNumber)
+    .refine((value) => value.length >= 8 && value.length <= 18, "Nomor WhatsApp tidak valid."),
+  email: z
+    .preprocess((value) => (value === null || value === "" ? undefined : value), trimmedString.email("Email tidak valid.").max(160).optional())
+    .optional()
+    .transform((value) => value?.toLowerCase())
 });
 
 export const mockPaymentConfirmSchema = z.object({
@@ -185,10 +200,12 @@ export const transactionVoidSchema = z.object({
   reason: trimmedString.min(5, "Alasan void minimal 5 karakter.").max(240)
 });
 
+const staffRoleSchema = z.enum(["ADMIN", "OWNER", "MANAGER", "CASHIER", "KITCHEN", "STAFF"]).transform((role) => role as Role);
+
 export const staffCreateSchema = z.object({
   name: trimmedString.min(1, "Nama staff wajib diisi.").max(120),
   email: trimmedString.email("Email staff tidak valid.").max(160).transform((value) => value.toLowerCase()),
-  role: z.nativeEnum(Role).default(Role.STAFF),
+  role: staffRoleSchema.default(Role.STAFF),
   password: trimmedString.min(8, "Password sementara minimal 8 karakter.").max(128).optional()
 });
 
@@ -259,6 +276,12 @@ function normalizeCheckoutModeInput(value: unknown) {
   if (normalized === "PAY" || normalized === "PAID") return "PAY_NOW";
   if (normalized === "FINALIZE" || normalized === "SETTLE") return "FINALIZE_ORDER";
   return normalized;
+}
+
+function normalizePhoneNumber(value: string) {
+  const digits = value.replace(/\D/g, "");
+  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
+  return digits;
 }
 
 function normalizeIncomingModifiers(

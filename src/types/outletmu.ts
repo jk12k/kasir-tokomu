@@ -122,6 +122,7 @@ export type OrderItem = CartItem;
 export type Order = {
   id: string;
   outletId: string;
+  customerMemberId?: string;
   code: string;
   source: "qr" | "pos";
   channel?: "qr-table" | "walk-in" | "takeaway" | "manual-pos";

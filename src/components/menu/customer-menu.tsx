@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   CheckCircle2,
   CircleAlert,
@@ -20,6 +20,8 @@ import {
   Star,
   Store,
   Utensils,
+  UserCheck,
+  UserPlus,
   WalletCards,
   X
 } from "lucide-react";
@@ -52,6 +54,14 @@ type MockPaymentState = {
   message?: string;
 };
 
+type RegisteredMember = {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  role: "MEMBER";
+};
+
 const badgeLabels: Record<Product["badges"][number], string> = {
   "best-seller": "Best Seller",
   new: "New",
@@ -80,7 +90,12 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
   const [activeCategory, setActiveCategory] = useState("all");
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [memberRegisterOpen, setMemberRegisterOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [registeredMember, setRegisteredMember] = useState<RegisteredMember | null>(null);
+  const [memberForm, setMemberForm] = useState({ name: "", phone: "", email: "" });
+  const [memberRegisterError, setMemberRegisterError] = useState("");
+  const [memberRegisterLoading, setMemberRegisterLoading] = useState(false);
   const [customerName, setCustomerName] = useState("");
   const [notes, setNotes] = useState("");
   const [checkoutError, setCheckoutError] = useState("");
@@ -109,6 +124,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
     useCartStore();
   const addOrder = useOrderStore((state) => state.addOrder);
   const tableLabel = getCustomerTableLabel(table);
+  const memberStorageKey = `poskasir-member:${outlet.id}`;
 
   useEffect(() => {
     const reset = syncCartScope({
@@ -128,6 +144,32 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       token: table.token
     });
   }, [outlet.id, setTable, syncCartScope, table.id, table.name, table.number, table.token, toast]);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(memberStorageKey);
+      if (!stored) return;
+
+      const parsed = JSON.parse(stored) as Partial<RegisteredMember>;
+      if (!parsed.id || !parsed.name || !parsed.phone) return;
+
+      setRegisteredMember({
+        id: parsed.id,
+        name: parsed.name,
+        phone: parsed.phone,
+        email: typeof parsed.email === "string" ? parsed.email : undefined,
+        role: "MEMBER"
+      });
+    } catch {
+      window.localStorage.removeItem(memberStorageKey);
+    }
+  }, [memberStorageKey]);
+
+  useEffect(() => {
+    if (registeredMember && !customerName.trim()) {
+      setCustomerName(registeredMember.name);
+    }
+  }, [customerName, registeredMember]);
 
   useEffect(() => {
     if (!menuSessionExpiresAt) return;
@@ -291,6 +333,74 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
   const paymentCopy = getMockPaymentCopy(mockPayment?.status ?? "waiting", mockPayment?.message);
   const PaymentStatusIcon = paymentCopy.icon;
 
+  const handleMemberRegister = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (memberRegisterLoading) return;
+
+    const name = memberForm.name.trim();
+    const phone = memberForm.phone.trim();
+    const email = memberForm.email.trim().toLowerCase();
+
+    if (!name || !phone) {
+      setMemberRegisterError("Nama dan nomor WhatsApp wajib diisi.");
+      return;
+    }
+
+    if (accessExpired) {
+      setMemberRegisterError("Silakan scan QR di meja/outlet untuk daftar member.");
+      return;
+    }
+
+    setMemberRegisterLoading(true);
+    setMemberRegisterError("");
+
+    try {
+      const response = await fetch("/api/menu/member/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          outletSlug: outlet.slug,
+          name,
+          phone,
+          email: email || undefined
+        })
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        code?: string;
+        message?: string;
+        error?: string;
+        details?: unknown;
+        member?: RegisteredMember;
+        data?: { member?: RegisteredMember };
+      };
+      const member = data.member ?? data.data?.member;
+
+      if (!response.ok || !member) {
+        if (isInvalidMenuSessionResponse(data)) {
+          setAccessExpired(true);
+          setMemberRegisterError(data.message ?? "Silakan scan QR di meja/outlet untuk daftar member.");
+          return;
+        }
+
+        setMemberRegisterError(formatApiError(data, "Pendaftaran member belum bisa diproses."));
+        return;
+      }
+
+      setRegisteredMember(member);
+      window.localStorage.setItem(memberStorageKey, JSON.stringify(member));
+      if (!customerName.trim()) {
+        setCustomerName(member.name);
+      }
+      setMemberRegisterOpen(false);
+      setMemberForm({ name: "", phone: "", email: "" });
+      toast.success("Berhasil daftar member.", `Halo, ${member.name}.`);
+    } catch {
+      setMemberRegisterError("Pendaftaran member belum bisa diproses. Silakan coba lagi.");
+    } finally {
+      setMemberRegisterLoading(false);
+    }
+  };
+
   const handleCheckout = async () => {
     const trimmedName = customerName.trim();
 
@@ -323,6 +433,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         body: JSON.stringify({
           outletSlug: outlet.slug,
           customerName: trimmedName,
+          customerMemberId: registeredMember?.id,
           note: notes.trim() || undefined,
           items: items.map((item) => ({
             productId: item.productId,
@@ -518,6 +629,40 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                 <ShieldCheck className="size-3.5" />
                 {accessExpired ? "Sesi expired" : "Sesi 2 jam"}
               </span>
+            </div>
+            <div className="rounded-2xl border border-border bg-background/68 p-3 shadow-sm">
+              {registeredMember ? (
+                <div className="flex items-center gap-2.5">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-success/10 text-success">
+                    <UserCheck className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">Halo, {registeredMember.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">Member {outlet.name}</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">Daftar member</p>
+                    <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                      Daftar member untuk menyimpan riwayat pesanan dan promo.
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="w-full shrink-0 sm:w-auto"
+                    onClick={() => {
+                      setMemberRegisterError("");
+                      setMemberRegisterOpen(true);
+                    }}
+                    disabled={accessExpired}
+                  >
+                    <UserPlus className="size-4" />
+                    Daftar Member
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
           <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-1 sm:mt-4 sm:gap-2">
@@ -731,6 +876,89 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
           </AnimatedSection>
         </div>
       ) : null}
+
+      <Modal
+        open={memberRegisterOpen}
+        title="Daftar Member"
+        description="Daftar member untuk menyimpan riwayat pesanan dan promo."
+        onClose={() => {
+          setMemberRegisterOpen(false);
+          setMemberRegisterError("");
+        }}
+      >
+        <form className="space-y-4 p-4 sm:p-5" onSubmit={handleMemberRegister}>
+          <div className="rounded-2xl bg-secondary p-4 text-sm leading-6 text-muted-foreground">
+            Register member hanya aktif dari sesi QR meja ini. Anda tetap bisa pesan sebagai guest tanpa daftar.
+          </div>
+          <label className="block space-y-2" htmlFor="member-name">
+            <span className="text-sm font-medium">
+              Nama <span className="text-destructive">*</span>
+            </span>
+            <Input
+              id="member-name"
+              value={memberForm.name}
+              onChange={(event) => {
+                setMemberForm((current) => ({ ...current, name: event.target.value }));
+                if (memberRegisterError) setMemberRegisterError("");
+              }}
+              placeholder="Contoh: Raka"
+              autoComplete="name"
+            />
+          </label>
+          <label className="block space-y-2" htmlFor="member-phone">
+            <span className="text-sm font-medium">
+              Nomor WhatsApp <span className="text-destructive">*</span>
+            </span>
+            <Input
+              id="member-phone"
+              value={memberForm.phone}
+              onChange={(event) => {
+                setMemberForm((current) => ({ ...current, phone: event.target.value }));
+                if (memberRegisterError) setMemberRegisterError("");
+              }}
+              placeholder="Contoh: 081234567890"
+              inputMode="tel"
+              autoComplete="tel"
+            />
+          </label>
+          <label className="block space-y-2" htmlFor="member-email">
+            <span className="text-sm font-medium">Email opsional</span>
+            <Input
+              id="member-email"
+              value={memberForm.email}
+              onChange={(event) => {
+                setMemberForm((current) => ({ ...current, email: event.target.value }));
+                if (memberRegisterError) setMemberRegisterError("");
+              }}
+              placeholder="nama@email.com"
+              type="email"
+              autoComplete="email"
+            />
+          </label>
+          {memberRegisterError ? (
+            <div className="rounded-2xl bg-destructive/10 p-3 text-sm leading-6 text-destructive">
+              <div className="flex items-start gap-2">
+                <CircleAlert className="mt-0.5 size-4 shrink-0" />
+                <span>{memberRegisterError}</span>
+              </div>
+            </div>
+          ) : null}
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={() => setMemberRegisterOpen(false)}
+              disabled={memberRegisterLoading}
+            >
+              Nanti saja
+            </Button>
+            <Button type="submit" size="lg" disabled={memberRegisterLoading || accessExpired}>
+              {memberRegisterLoading ? "Mendaftarkan..." : "Daftar Member"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal
         open={checkoutOpen}

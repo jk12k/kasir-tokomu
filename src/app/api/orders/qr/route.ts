@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   const parsed = await validateJsonBody(request, qrOrderSchema);
   if (!parsed.ok) return parsed.response;
 
-  const { outletSlug, customerName, note, items } = parsed.data;
+  const { outletSlug, customerName, customerMemberId, note, items } = parsed.data;
   const sessionToken = getMenuSessionTokenFromRequest(request);
 
   try {
@@ -65,6 +65,21 @@ export async function POST(request: Request) {
 
     const { outlet, table } = sessionResult.session;
     if (!table) return menuSessionJsonError(INVALID_MENU_SESSION_CODE);
+
+    const customerMember = customerMemberId
+      ? await prisma.customerMember.findFirst({
+          where: {
+            id: customerMemberId,
+            outletId: outlet.id,
+            isActive: true
+          },
+          select: { id: true }
+        })
+      : null;
+
+    if (customerMemberId && !customerMember) {
+      return jsonError("Member tidak valid untuk outlet ini.", 403);
+    }
 
     const calculatedItems = await calculateOrderItems(outlet.id, items);
     const totals = calculateTotals({
@@ -82,6 +97,7 @@ export async function POST(request: Request) {
       data: {
         outlet: { connect: { id: outlet.id } },
         table: { connect: { id: table.id } },
+        ...(customerMember ? { customerMember: { connect: { id: customerMember.id } } } : {}),
         code: makeBackendOrderCode("QR"),
         source: "QR_TABLE",
         customerName,

@@ -14,6 +14,7 @@ enum Role {
   CASHIER
   KITCHEN
   STAFF
+  MEMBER
 }
 
 enum Plan {
@@ -120,29 +121,30 @@ model TwoFactorRecoveryCode {
 }
 
 model Outlet {
-  id                     String         @id @default(cuid())
-  slug                   String         @unique
+  id                     String           @id @default(cuid())
+  slug                   String           @unique
   name                   String
-  brandName              String         @default("Outletmu")
-  type                   String         @default("cafe")
+  brandName              String           @default("Outletmu")
+  type                   String           @default("cafe")
   logoUrl                String?
   coverUrl               String?
   address                String
   city                   String
   whatsapp               String?
   phone                  String?
-  isOpen                 Boolean        @default(true)
-  openHours              String         @default("08.00 - 22.00")
-  timezone               String         @default("Asia/Jakarta")
-  averagePrepTimeMinutes Int            @default(18)
-  taxRate                Float          @default(10)
-  serviceRate            Float          @default(5)
-  qrisEnabled            Boolean        @default(true)
-  receiptPaperSize       String         @default("58mm")
-  receiptAutoPrint       Boolean        @default(false)
+  isOpen                 Boolean          @default(true)
+  openHours              String           @default("08.00 - 22.00")
+  timezone               String           @default("Asia/Jakarta")
+  averagePrepTimeMinutes Int              @default(18)
+  taxRate                Float            @default(10)
+  serviceRate            Float            @default(5)
+  qrisEnabled            Boolean          @default(true)
+  receiptPaperSize       String           @default("58mm")
+  receiptAutoPrint       Boolean          @default(false)
   members                OutletMember[]
   tables                 OutletTable[]
   menuSessions           MenuSession[]
+  customerMembers        CustomerMember[]
   categories             Category[]
   products               Product[]
   orders                 Order[]
@@ -150,8 +152,8 @@ model Outlet {
   stockLogs              StockLog[]
   auditLogs              AuditLog[]
   subscription           Subscription?
-  createdAt              DateTime       @default(now())
-  updatedAt              DateTime       @updatedAt
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
 }
 
 model OutletMember {
@@ -203,6 +205,24 @@ model MenuSession {
   @@index([outletId])
   @@index([tableId])
   @@index([expiresAt])
+}
+
+model CustomerMember {
+  id        String   @id @default(cuid())
+  outletId  String
+  name      String
+  phone     String
+  email     String?
+  role      Role     @default(MEMBER)
+  isActive  Boolean  @default(true)
+  outlet    Outlet   @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  orders    Order[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([outletId, phone])
+  @@index([outletId, email])
+  @@index([outletId, isActive])
 }
 
 model Category {
@@ -283,11 +303,12 @@ model ProductOptionValue {
 }
 
 model Order {
-  id                   String         @id @default(cuid())
+  id                   String          @id @default(cuid())
   outletId             String
   tableId              String?
   cashierId            String?
-  code                 String         @unique
+  customerMemberId     String?
+  code                 String          @unique
   source               OrderSource
   customerName         String?
   notes                String?
@@ -295,23 +316,25 @@ model Order {
   serviceCharge        Int
   tax                  Int
   total                Int
-  status               OrderStatus    @default(WAITING)
-  paymentStatus        PaymentStatus  @default(UNPAID)
+  status               OrderStatus     @default(WAITING)
+  paymentStatus        PaymentStatus   @default(UNPAID)
   paymentMethod        PaymentMethod?
-  mockPaymentToken     String?        @unique
+  mockPaymentToken     String?         @unique
   mockPaymentExpiresAt DateTime?
   mockPaymentScannedAt DateTime?
   estimatedReadyAt     DateTime?
-  outlet               Outlet         @relation(fields: [outletId], references: [id], onDelete: Cascade)
-  table                OutletTable?   @relation(fields: [tableId], references: [id], onDelete: SetNull)
-  cashier              User?          @relation("CashierOrders", fields: [cashierId], references: [id], onDelete: SetNull)
+  outlet               Outlet          @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  table                OutletTable?    @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  cashier              User?           @relation("CashierOrders", fields: [cashierId], references: [id], onDelete: SetNull)
+  customerMember       CustomerMember? @relation(fields: [customerMemberId], references: [id], onDelete: SetNull)
   items                OrderItem[]
   transaction          Transaction?
-  createdAt            DateTime       @default(now())
-  updatedAt            DateTime       @updatedAt
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
 
   @@index([outletId, status, createdAt])
   @@index([outletId, source])
+  @@index([customerMemberId])
   @@index([mockPaymentScannedAt])
 }
 

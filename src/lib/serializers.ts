@@ -162,6 +162,7 @@ export function serializeOrder(order: OrderWithItems) {
   return {
     id: order.id,
     outletId: order.outletId,
+    customerMemberId: order.customerMemberId ?? undefined,
     code: order.code,
     source: order.source === "QR_TABLE" ? "qr" : "pos",
     channel: sourceChannel(order.source),
