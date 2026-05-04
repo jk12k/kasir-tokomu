@@ -191,7 +191,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </span>
             <span>
               <span className="block text-base font-semibold leading-tight">POSKASIR</span>
-              <span className="block text-xs font-medium text-muted-foreground">Outletmu Business</span>
+              <span className="block text-xs font-medium text-muted-foreground">POS Basic</span>
             </span>
           </Link>
           <Button className="xl:hidden" variant="ghost" size="icon" aria-label="Tutup navigasi" onClick={() => setOpen(false)}>
@@ -230,7 +230,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">Kopi Senja</p>
               <span className="mt-1 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                Business Custom
+                POS Basic
               </span>
             </div>
             <ThemeToggle size="iconSm" />

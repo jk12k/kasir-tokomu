@@ -100,7 +100,7 @@ export function DashboardOverview() {
   return (
     <>
       <PageHeader
-        eyebrow="Business Custom Demo"
+        eyebrow="POS Basic"
         title="Dashboard POSKASIR"
         description="Pantau operasional outlet, order meja QR, kasir manual, dapur, stok, dan laporan dalam satu workspace."
         action={

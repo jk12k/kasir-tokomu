@@ -136,18 +136,18 @@ export function ReportCharts() {
   const liveChannelMix = useMemo(() => buildPaymentMix(paymentRows, summary.sourceMix), [paymentRows, summary.sourceMix]);
 
   return (
-    <section className="space-y-4">
+    <section className="min-w-0 space-y-4">
       <Card className="overflow-hidden">
-        <CardContent className="flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-primary">Business Custom insights</p>
+        <CardContent className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-primary">POS Basic insights</p>
             <p className="mt-1 text-sm text-muted-foreground">
               Ringkasan performa outlet, order, dan beban operasional kasir.
             </p>
           </div>
-          <div className="flex min-w-0 flex-col gap-2 md:items-end">
-            <SegmentedChoice value={range} options={rangeOptions} onChange={setRange} className="w-full shrink-0 sm:w-auto" />
-            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          <div className="min-w-0 space-y-2 lg:w-auto lg:min-w-[360px]">
+            <SegmentedChoice value={range} options={rangeOptions} onChange={setRange} className="w-full justify-start lg:justify-end" />
+            <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
               <a href={`/api/export/transactions?range=${encodeURIComponent(range)}`}>
                 <Button variant="outline" size="sm" className="w-full sm:w-auto">
                   <FileDown className="size-4" />
@@ -165,7 +165,7 @@ export function ReportCharts() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         {summary.canViewProfit ? (
           <>
             <KpiCard
@@ -257,7 +257,7 @@ export function ReportCharts() {
         )}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.75fr)]">
         <ChartCard
           title="Revenue trend"
           subtitle="Omzet dan transaksi tujuh hari terakhir."
@@ -324,7 +324,7 @@ export function ReportCharts() {
         </ChartCard>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-3">
         <ChartCard title="Order per jam" subtitle="Jam ramai untuk kasir dan dapur." className="xl:col-span-2">
           <div className="h-[220px] sm:h-[260px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -375,7 +375,7 @@ export function ReportCharts() {
       >
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {statusRows.map((item) => (
-            <div key={item.name} className="rounded-2xl border border-border bg-background/62 p-4">
+            <div key={item.name} className="min-w-0 rounded-2xl border border-border bg-background/62 p-4">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-semibold">{item.name}</p>
                 <span className="size-2.5 rounded-full" style={{ backgroundColor: item.fill }} />
@@ -412,21 +412,21 @@ function KpiCard({
   const maxValue = Math.max(1, ...sparkline);
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="min-w-0 overflow-hidden">
       <CardContent className="p-4">
         <div className="flex items-start justify-between gap-3">
           <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">{icon}</span>
           <span
             className={cn(
-              "rounded-full px-2.5 py-1 text-xs font-semibold",
+              "max-w-[60%] truncate rounded-full px-2.5 py-1 text-xs font-semibold",
               positive ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"
             )}
           >
             {delta}
           </span>
         </div>
-        <p className="mt-4 text-sm font-semibold text-muted-foreground">{label}</p>
-        <p className="mt-1 break-words text-2xl font-semibold tracking-tight text-foreground">{value}</p>
+        <p className="mt-4 text-sm font-semibold leading-5 text-muted-foreground">{label}</p>
+        <p className="mt-1 break-words text-xl font-semibold tracking-normal text-foreground sm:text-2xl">{value}</p>
         {helper ? <p className="mt-2 text-xs leading-5 text-muted-foreground">{helper}</p> : null}
         <div className="mt-4 flex h-10 items-end gap-1">
           {sparkline.map((point, index) => (
@@ -456,13 +456,13 @@ function ChartCard({
   children: ReactNode;
 }) {
   return (
-    <Card className={cn("overflow-hidden", className)}>
-      <CardHeader className="flex flex-row items-start justify-between gap-3">
-        <div>
+    <Card className={cn("min-w-0 overflow-hidden", className)}>
+      <CardHeader className="flex flex-col items-start justify-between gap-3 sm:flex-row">
+        <div className="min-w-0">
           <CardTitle>{title}</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
         </div>
-        {action}
+        {action ? <div className="shrink-0">{action}</div> : null}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>

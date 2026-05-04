@@ -529,8 +529,8 @@ export function TablesPage() {
         </div>
       ) : null}
 
-      <section className="grid gap-5 xl:grid-cols-[360px_1fr]">
-        <div className="hidden space-y-5 xl:block">
+      <section className="grid min-w-0 gap-5 xl:grid-cols-[minmax(340px,390px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(360px,400px)_minmax(0,1fr)]">
+        <div className="hidden space-y-5 self-start xl:sticky xl:top-8 xl:block">
           <Card className="premium-surface">
             <CardHeader className="p-0">
               <button
@@ -574,8 +574,8 @@ export function TablesPage() {
           </Card>
         </div>
 
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
+        <div className="min-w-0 space-y-4">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-3">
             <MetricCard label="Total meja" value={`${tables.length}`} />
             <MetricCard label="Aktif" value={`${activeCount}`} />
             <MetricCard label="Mode data" value={source === "api" ? "Database" : "Demo"} />
@@ -601,7 +601,7 @@ export function TablesPage() {
             </div>
           ) : null}
 
-          <section className="grid gap-4 xl:grid-cols-2 2xl:grid-cols-3">
+          <section className="grid min-w-0 items-start gap-4 xl:grid-cols-2 2xl:grid-cols-3">
             {tables.map((table) => (
               <TableCard
                 key={`${table.id}-${table.token}`}
@@ -653,7 +653,7 @@ function TableCard({
   return (
     <Card
       className={cn(
-        "premium-press hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel",
+        "premium-press min-w-0 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel",
         !table.isActive ? "opacity-70" : undefined
       )}
     >
@@ -673,7 +673,7 @@ function TableCard({
           </div>
         </div>
 
-        <div className="grid grid-cols-[96px_1fr] gap-3">
+        <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-3 sm:grid-cols-[96px_minmax(0,1fr)]">
           <QrPreview url={table.qrLink} label={`QR ${table.name}`} />
 
           <div className="min-w-0 space-y-2">
@@ -688,19 +688,19 @@ function TableCard({
           </div>
         </div>
 
-        <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_44px] gap-2">
           <a
             href={table.qrLink}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
+            className="inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
           >
-            <ExternalLink className="size-4" />
-            Buka
+            <ExternalLink className="size-4 shrink-0" />
+            <span className="truncate">Buka</span>
           </a>
-          <Button variant="outline" size="sm" className="h-10 rounded-xl" onClick={() => onCopy(table.qrLink)}>
-            <Copy className="size-4" />
-            Salin
+          <Button variant="outline" size="sm" className="h-10 min-w-0 rounded-xl px-2" onClick={() => onCopy(table.qrLink)}>
+            <Copy className="size-4 shrink-0" />
+            <span className="truncate">Salin</span>
           </Button>
           <TableActionMenu
             table={table}
@@ -733,7 +733,7 @@ function TableActionMenu({
     <div className="relative">
       <button
         type="button"
-        className="premium-press flex h-10 items-center justify-center rounded-xl border border-border bg-background px-3 transition hover:border-primary/25 hover:bg-secondary"
+        className="premium-press flex h-10 w-11 items-center justify-center rounded-xl border border-border bg-background transition hover:border-primary/25 hover:bg-secondary"
         aria-label={`Action lanjutan ${table.name}`}
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
@@ -921,9 +921,9 @@ function PrintTip({ children }: { children: ReactNode }) {
 
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-soft dark:border-white/10">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold">{value}</p>
+    <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-soft dark:border-white/10">
+      <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
     </div>
   );
 }

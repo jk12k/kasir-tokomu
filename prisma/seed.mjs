@@ -194,21 +194,21 @@ async function main() {
   await prisma.subscription.upsert({
     where: { outletId: outlet.id },
     update: {
-      currentPlan: Plan.BUSINESS_CUSTOM,
+      currentPlan: Plan.POS_BASIC,
       status: SubscriptionStatus.ACTIVE,
       renewalDate: new Date("2026-05-29T00:00:00.000Z"),
       outletActiveCount: 1,
-      addOns: ["Custom domain", "QR Table advanced", "Kitchen Display", "Custom workflow demo"],
-      features: ["POS Kasir", "QR Table", "Order Center", "Kitchen Display", "Inventory", "Reports", "Staff Role", "Custom Workflow"]
+      addOns: [],
+      features: ["POS Kasir", "QR Table", "Order Center", "Kitchen Display", "Inventory", "Reports", "Staff Role"]
     },
     create: {
       outletId: outlet.id,
-      currentPlan: Plan.BUSINESS_CUSTOM,
+      currentPlan: Plan.POS_BASIC,
       status: SubscriptionStatus.ACTIVE,
       renewalDate: new Date("2026-05-29T00:00:00.000Z"),
       outletActiveCount: 1,
-      addOns: ["Custom domain", "QR Table advanced", "Kitchen Display", "Custom workflow demo"],
-      features: ["POS Kasir", "QR Table", "Order Center", "Kitchen Display", "Inventory", "Reports", "Staff Role", "Custom Workflow"]
+      addOns: [],
+      features: ["POS Kasir", "QR Table", "Order Center", "Kitchen Display", "Inventory", "Reports", "Staff Role"]
     }
   });
 

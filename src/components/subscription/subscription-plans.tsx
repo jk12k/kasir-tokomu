@@ -14,11 +14,10 @@ const activeFeatures = [
   "Kitchen Display",
   "Inventory",
   "Reports",
-  "Staff Role",
-  "Custom Workflow"
+  "Staff Role"
 ];
 
-const activeAddOns = ["Custom domain", "QR Table advanced", "Kitchen Display", "Custom workflow demo"];
+const activeAddOns: string[] = [];
 
 const compactPlans = ["Starter", "POS Basic", "Pro Automation", "Business Custom", "Enterprise"];
 
@@ -46,10 +45,10 @@ export function SubscriptionPlans() {
               <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                 <div>
                   <Badge className="bg-white/15 text-white shadow-none">Paket aktif outlet</Badge>
-                  <h2 className="mt-4 text-3xl font-semibold">Business Custom</h2>
+                  <h2 className="mt-4 text-3xl font-semibold">POS Basic</h2>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-primary-foreground/78">
-                    Paket untuk resto/cafe serius, workflow custom, QR Table advanced, dapur, laporan,
-                    dan kebutuhan operasional yang lebih spesifik.
+                    Paket operasional inti untuk kasir, QR menu, order center, dapur, inventory,
+                    dan laporan dasar outlet.
                   </p>
                 </div>
                 <Badge className="w-fit bg-white text-primary shadow-none">Aktif</Badge>
@@ -117,12 +116,18 @@ export function SubscriptionPlans() {
             <p className="text-sm text-muted-foreground">Tambahan layanan yang terpasang pada outlet ini.</p>
           </CardHeader>
           <CardContent className="space-y-3">
-            {activeAddOns.map((addon) => (
-              <div key={addon} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-background p-4 dark:border-white/10">
-                <span className="text-sm font-semibold">{addon}</span>
-                <Badge variant="success">Aktif</Badge>
+            {activeAddOns.length ? (
+              activeAddOns.map((addon) => (
+                <div key={addon} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-background p-4 dark:border-white/10">
+                  <span className="text-sm font-semibold">{addon}</span>
+                  <Badge variant="success">Aktif</Badge>
+                </div>
+              ))
+            ) : (
+              <div className="rounded-2xl border border-dashed border-border bg-background p-4 text-sm leading-6 text-muted-foreground dark:border-white/10">
+                Belum ada add-ons aktif pada paket POS Basic.
               </div>
-            ))}
+            )}
           </CardContent>
         </Card>
       </section>
@@ -138,7 +143,7 @@ export function SubscriptionPlans() {
           </div>
           <div className="flex flex-wrap gap-2">
             {compactPlans.map((plan) => (
-              <Badge key={plan} variant={plan === "Business Custom" ? "default" : "secondary"}>
+              <Badge key={plan} variant={plan === "POS Basic" ? "default" : "secondary"}>
                 {plan}
               </Badge>
             ))}

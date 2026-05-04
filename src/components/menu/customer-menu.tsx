@@ -818,7 +818,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
 
           <AnimatedSection className="min-w-0 max-w-[calc(100vw-2rem)] text-foreground sm:max-w-2xl" itemSelector="[data-hero-item]">
             <Badge data-hero-item className="bg-primary/90 px-2.5 py-1 text-[11px] text-primary-foreground shadow-soft">
-              Demo Business Custom
+              Demo POS Basic
             </Badge>
             <h1 data-hero-item className="mt-3 break-words text-2xl font-semibold leading-tight sm:mt-4 sm:text-5xl">
               {outlet.name}
