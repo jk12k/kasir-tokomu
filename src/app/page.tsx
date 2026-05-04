@@ -17,7 +17,7 @@ export default function HomePage() {
           className="mt-7 inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-soft transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <LogIn className="size-4" />
-          Login staff
+          Masuk
         </Link>
       </div>
     </main>

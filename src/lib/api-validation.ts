@@ -114,19 +114,31 @@ export const qrOrderSchema = z.object({
   items: z.array(orderItemSchema).min(1, "Items wajib diisi.")
 });
 
-export const menuMemberRegisterSchema = z.object({
+const customerEmailSchema = trimmedString.email("Email tidak valid.").max(160).transform((value) => value.toLowerCase());
+const optionalCustomerPhoneSchema = z
+  .preprocess(
+    (value) => (value === null || value === "" ? undefined : value),
+    trimmedString
+      .min(8, "Nomor WhatsApp minimal 8 digit.")
+      .max(32, "Nomor WhatsApp terlalu panjang.")
+      .transform(normalizePhoneNumber)
+      .refine((value) => value.length >= 8 && value.length <= 18, "Nomor WhatsApp tidak valid.")
+      .optional()
+  )
+  .optional();
+
+export const menuMemberSendOtpSchema = z.object({
   outletSlug: trimmedString.min(1, "Outlet wajib diisi.").max(80),
   name: trimmedString.min(1, "Nama pelanggan wajib diisi.").max(120),
-  phone: trimmedString
-    .min(8, "Nomor WhatsApp minimal 8 digit.")
-    .max(32, "Nomor WhatsApp terlalu panjang.")
-    .transform(normalizePhoneNumber)
-    .refine((value) => value.length >= 8 && value.length <= 18, "Nomor WhatsApp tidak valid."),
-  email: z
-    .preprocess((value) => (value === null || value === "" ? undefined : value), trimmedString.email("Email tidak valid.").max(160).optional())
-    .optional()
-    .transform((value) => value?.toLowerCase())
+  email: customerEmailSchema,
+  phone: optionalCustomerPhoneSchema
 });
+
+export const menuMemberVerifyOtpSchema = menuMemberSendOtpSchema.extend({
+  code: trimmedString.regex(/^\d{6}$/, "Kode OTP harus 6 digit.")
+});
+
+export const menuMemberRegisterSchema = menuMemberVerifyOtpSchema;
 
 export const mockPaymentConfirmSchema = z.object({
   token: trimmedString.min(32, "Token QR demo tidak valid.").max(160, "Token QR demo terlalu panjang.")

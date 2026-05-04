@@ -208,21 +208,39 @@ model MenuSession {
 }
 
 model CustomerMember {
-  id        String   @id @default(cuid())
-  outletId  String
-  name      String
-  phone     String
-  email     String?
-  role      Role     @default(MEMBER)
-  isActive  Boolean  @default(true)
-  outlet    Outlet   @relation(fields: [outletId], references: [id], onDelete: Cascade)
-  orders    Order[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String    @id @default(cuid())
+  outletId        String
+  name            String
+  phone           String?
+  email           String?
+  emailVerifiedAt DateTime?
+  role            Role      @default(MEMBER)
+  isActive        Boolean   @default(true)
+  outlet          Outlet    @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  orders          Order[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@unique([outletId, phone])
-  @@index([outletId, email])
+  @@unique([outletId, email])
   @@index([outletId, isActive])
+}
+
+model CustomerEmailOtp {
+  id            String    @id @default(cuid())
+  email         String
+  codeHash      String
+  purpose       String    @default("MEMBER_REGISTER")
+  outletId      String
+  menuSessionId String?
+  expiresAt     DateTime
+  consumedAt    DateTime?
+  attempts      Int       @default(0)
+  createdAt     DateTime  @default(now())
+
+  @@index([email])
+  @@index([outletId])
+  @@index([expiresAt])
 }
 
 model Category {

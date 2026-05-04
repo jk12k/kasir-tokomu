@@ -84,7 +84,7 @@ function MenuSessionMessage({ title, description }: { title: string; description
               className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <LogIn className="size-4" />
-              Login staff
+              Masuk
             </Link>
           </div>
         </div>

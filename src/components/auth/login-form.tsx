@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useState, type FormEvent } from "react";
-import { ArrowLeft, BadgeCheck, ChefHat, Chrome, Eye, EyeOff, LockKeyhole, QrCode, Store, UserCog } from "lucide-react";
+import { ArrowLeft, Chrome, Eye, EyeOff, LockKeyhole, ShieldCheck, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PremiumInput } from "@/components/ui/form";
 import { AnimatedSection } from "@/components/ui/animated-section";
@@ -21,9 +21,9 @@ const roleHome: Record<string, string> = {
 };
 
 const highlights = [
-  { title: "Owner, kasir, dapur", icon: UserCog },
-  { title: "Role akses dashboard", icon: BadgeCheck },
-  { title: "QR order ke kasir", icon: QrCode }
+  { title: "Akses aman", icon: ShieldCheck },
+  { title: "Verifikasi tambahan", icon: LockKeyhole },
+  { title: "Akun terdaftar", icon: Store }
 ];
 const defaultMenuUrl = "/";
 
@@ -114,20 +114,18 @@ export function LoginForm() {
               <Store className="size-5" />
             </span>
             <span>
-              <span className="block text-lg font-semibold leading-tight">POSKASIR</span>
-              <span className="block text-xs text-muted-foreground">Outletmu Business</span>
+              <span className="block text-lg font-semibold leading-tight">Outletmu</span>
+              <span className="block text-xs text-muted-foreground">Akses akun</span>
             </span>
           </Link>
 
           <div data-animate-item className="max-w-lg">
             <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background/72 px-3 py-1 text-xs font-semibold text-muted-foreground">
-              <ChefHat className="size-3.5 text-primary" />
-              Dashboard operasional
+              <ShieldCheck className="size-3.5 text-primary" />
+              Akses aman
             </span>
-            <h1 className="mt-5 text-4xl font-semibold leading-tight">Masuk sesuai peran outlet.</h1>
-            <p className="mt-4 text-sm leading-7 text-muted-foreground">
-              Owner memantau bisnis, kasir memproses transaksi, dan dapur melihat antrian pesanan.
-            </p>
+            <h1 className="mt-5 text-4xl font-semibold leading-tight">Masuk akun</h1>
+            <p className="mt-4 text-sm leading-7 text-muted-foreground">Masuk untuk melanjutkan.</p>
           </div>
 
           <div data-animate-item className="grid gap-3">
@@ -161,8 +159,8 @@ export function LoginForm() {
                 <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <LockKeyhole className="size-5" />
                 </div>
-                <h1 className="mt-5 text-2xl font-semibold">Masuk dashboard</h1>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">Masuk menggunakan akun outlet Anda.</p>
+                <h1 className="mt-5 text-2xl font-semibold">Masuk akun</h1>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">Masuk untuk melanjutkan.</p>
               </div>
             </div>
 
@@ -231,7 +229,7 @@ export function LoginForm() {
             </Button>
 
             <div className="mt-5 rounded-2xl bg-secondary p-3 text-center text-xs leading-5 text-muted-foreground">
-              Belum punya akun staff? Hubungi owner outlet untuk dibuatkan akses.
+              Butuh akses? Hubungi pengelola akun.
             </div>
           </form>
         </AnimatedSection>
@@ -245,15 +243,15 @@ function getLoginErrorMessage(error: string | null, expired: boolean) {
 
   switch (error) {
     case "GoogleAccountNotRegistered":
-      return "Akun Google ini belum terdaftar sebagai staff outlet.";
+      return "Akun Google ini belum terdaftar.";
     case "GoogleEmailNotVerified":
       return "Email Google belum terverifikasi.";
     case "GoogleAccountInactive":
-      return "Akun staff tidak aktif. Hubungi admin.";
+      return "Akun tidak aktif. Hubungi pengelola akun.";
     case "GoogleNoEmail":
       return "Akun Google tidak mengirimkan email. Gunakan akun Google lain.";
     case "AccessDenied":
-      return "Login Google ditolak. Pastikan akun Google sudah terdaftar sebagai staff outlet.";
+      return "Login Google ditolak. Pastikan akun sudah terdaftar.";
     default:
       return "";
   }

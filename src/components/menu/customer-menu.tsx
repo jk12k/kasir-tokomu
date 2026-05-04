@@ -1,14 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   CheckCircle2,
   CircleAlert,
   Clock3,
   Coffee,
-  LayoutDashboard,
   MapPin,
   Minus,
   Plus,
@@ -57,7 +55,7 @@ type MockPaymentState = {
 type RegisteredMember = {
   id: string;
   name: string;
-  phone: string;
+  phone?: string;
   email?: string;
   role: "MEMBER";
 };
@@ -91,6 +89,9 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [memberRegisterOpen, setMemberRegisterOpen] = useState(false);
+  const [memberAuthTab, setMemberAuthTab] = useState<"register" | "login">("register");
+  const [memberOtpSent, setMemberOtpSent] = useState(false);
+  const [memberOtpCode, setMemberOtpCode] = useState("");
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [registeredMember, setRegisteredMember] = useState<RegisteredMember | null>(null);
   const [memberForm, setMemberForm] = useState({ name: "", phone: "", email: "" });
@@ -151,12 +152,12 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       if (!stored) return;
 
       const parsed = JSON.parse(stored) as Partial<RegisteredMember>;
-      if (!parsed.id || !parsed.name || !parsed.phone) return;
+      if (!parsed.id || !parsed.name) return;
 
       setRegisteredMember({
         id: parsed.id,
         name: parsed.name,
-        phone: parsed.phone,
+        phone: typeof parsed.phone === "string" ? parsed.phone : undefined,
         email: typeof parsed.email === "string" ? parsed.email : undefined,
         role: "MEMBER"
       });
@@ -333,16 +334,33 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
   const paymentCopy = getMockPaymentCopy(mockPayment?.status ?? "waiting", mockPayment?.message);
   const PaymentStatusIcon = paymentCopy.icon;
 
-  const handleMemberRegister = async (event: FormEvent<HTMLFormElement>) => {
+  const handleMemberOtpSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (memberAuthTab !== "register") return;
+    if (memberRegisterLoading) return;
+
+    if (memberOtpSent) {
+      await verifyMemberOtp();
+      return;
+    }
+
+    await sendMemberOtp();
+  };
+
+  const sendMemberOtp = async () => {
     if (memberRegisterLoading) return;
 
     const name = memberForm.name.trim();
-    const phone = memberForm.phone.trim();
     const email = memberForm.email.trim().toLowerCase();
+    const phone = memberForm.phone.trim();
 
-    if (!name || !phone) {
-      setMemberRegisterError("Nama dan nomor WhatsApp wajib diisi.");
+    if (!name || !email) {
+      setMemberRegisterError("Nama dan email wajib diisi.");
+      return;
+    }
+
+    if (!isValidEmail(email)) {
+      setMemberRegisterError("Email tidak valid.");
       return;
     }
 
@@ -355,14 +373,80 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
     setMemberRegisterError("");
 
     try {
-      const response = await fetch("/api/menu/member/register", {
+      const response = await fetch("/api/menu/member/send-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           outletSlug: outlet.slug,
           name,
-          phone,
-          email: email || undefined
+          email,
+          phone: phone || undefined
+        })
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        code?: string;
+        message?: string;
+        error?: string;
+        details?: unknown;
+        success?: boolean;
+        data?: { success?: boolean; expiresInSeconds?: number };
+      };
+
+      if (!response.ok || !(data.success ?? data.data?.success)) {
+        if (isInvalidMenuSessionResponse(data)) {
+          setAccessExpired(true);
+          setMemberRegisterError(data.message ?? "Silakan scan QR di meja/outlet untuk daftar member.");
+          return;
+        }
+
+        setMemberRegisterError(formatApiError(data, "Kode OTP belum bisa dikirim."));
+        return;
+      }
+
+      setMemberOtpSent(true);
+      setMemberOtpCode("");
+      toast.success("Kode OTP dikirim ke email.", "Masukkan kode 6 digit untuk menyelesaikan pendaftaran.");
+    } catch {
+      setMemberRegisterError("Kode OTP belum bisa dikirim. Silakan coba lagi.");
+    } finally {
+      setMemberRegisterLoading(false);
+    }
+  };
+
+  const verifyMemberOtp = async () => {
+    const name = memberForm.name.trim();
+    const email = memberForm.email.trim().toLowerCase();
+    const phone = memberForm.phone.trim();
+    const code = memberOtpCode.trim();
+
+    if (!name || !email) {
+      setMemberRegisterError("Nama dan email wajib diisi.");
+      return;
+    }
+
+    if (!/^\d{6}$/.test(code)) {
+      setMemberRegisterError("Masukkan kode OTP 6 digit.");
+      return;
+    }
+
+    if (accessExpired) {
+      setMemberRegisterError("Silakan scan QR di meja/outlet untuk daftar member.");
+      return;
+    }
+
+    setMemberRegisterLoading(true);
+    setMemberRegisterError("");
+
+    try {
+      const response = await fetch("/api/menu/member/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          outletSlug: outlet.slug,
+          name,
+          email,
+          phone: phone || undefined,
+          code
         })
       });
       const data = (await response.json().catch(() => ({}))) as {
@@ -382,7 +466,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
           return;
         }
 
-        setMemberRegisterError(formatApiError(data, "Pendaftaran member belum bisa diproses."));
+        setMemberRegisterError(formatApiError(data, "Verifikasi OTP belum bisa diproses."));
         return;
       }
 
@@ -392,13 +476,20 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         setCustomerName(member.name);
       }
       setMemberRegisterOpen(false);
-      setMemberForm({ name: "", phone: "", email: "" });
+      resetMemberRegistrationForm();
       toast.success("Berhasil daftar member.", `Halo, ${member.name}.`);
     } catch {
-      setMemberRegisterError("Pendaftaran member belum bisa diproses. Silakan coba lagi.");
+      setMemberRegisterError("Verifikasi OTP belum bisa diproses. Silakan coba lagi.");
     } finally {
       setMemberRegisterLoading(false);
     }
+  };
+
+  const resetMemberRegistrationForm = () => {
+    setMemberForm({ name: "", phone: "", email: "" });
+    setMemberOtpCode("");
+    setMemberOtpSent(false);
+    setMemberAuthTab("register");
   };
 
   const handleCheckout = async () => {
@@ -571,13 +662,19 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                 <span className={cn("size-1.5 rounded-full", outlet.isOpen ? "bg-success" : "bg-muted-foreground")} />
                 {outlet.isOpen ? "Buka" : "Tutup"}
               </Badge>
-              <Link
-                href="/login"
-                className="premium-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card/72 px-2.5 text-xs font-semibold text-muted-foreground backdrop-blur-md transition hover:bg-secondary hover:text-foreground sm:h-10 sm:gap-2 sm:rounded-2xl sm:px-3"
+              <button
+                type="button"
+                className="premium-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card/72 px-2.5 text-xs font-semibold text-muted-foreground backdrop-blur-md transition hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:gap-2 sm:rounded-2xl sm:px-3"
+                onClick={() => {
+                  setMemberRegisterError("");
+                  setMemberAuthTab("register");
+                  setMemberRegisterOpen(true);
+                }}
+                disabled={accessExpired}
               >
-                <LayoutDashboard className="size-4" />
-                <span>Login</span>
-              </Link>
+                <UserPlus className="size-4" />
+                <span>Masuk / Daftar</span>
+              </button>
             </div>
           </div>
 
@@ -644,7 +741,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               ) : (
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold">Daftar member</p>
+                    <p className="text-sm font-semibold">Member</p>
                     <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
                       Daftar member untuk menyimpan riwayat pesanan dan promo.
                     </p>
@@ -654,12 +751,13 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                     className="w-full shrink-0 sm:w-auto"
                     onClick={() => {
                       setMemberRegisterError("");
+                      setMemberAuthTab("register");
                       setMemberRegisterOpen(true);
                     }}
                     disabled={accessExpired}
                   >
                     <UserPlus className="size-4" />
-                    Daftar Member
+                    Masuk / Daftar
                   </Button>
                 </div>
               )}
@@ -879,14 +977,49 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
 
       <Modal
         open={memberRegisterOpen}
-        title="Daftar Member"
+        title="Masuk / Daftar"
         description="Daftar member untuk menyimpan riwayat pesanan dan promo."
         onClose={() => {
           setMemberRegisterOpen(false);
           setMemberRegisterError("");
         }}
       >
-        <form className="space-y-4 p-4 sm:p-5" onSubmit={handleMemberRegister}>
+        <div className="space-y-4 p-4 sm:p-5">
+          <div className="grid grid-cols-2 rounded-2xl bg-secondary p-1">
+            <button
+              type="button"
+              className={cn(
+                "h-10 rounded-xl text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                memberAuthTab === "register" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              )}
+              onClick={() => {
+                setMemberAuthTab("register");
+                setMemberRegisterError("");
+              }}
+            >
+              Daftar
+            </button>
+            <button
+              type="button"
+              className={cn(
+                "h-10 rounded-xl text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                memberAuthTab === "login" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              )}
+              onClick={() => {
+                setMemberAuthTab("login");
+                setMemberRegisterError("");
+              }}
+            >
+              Masuk
+            </button>
+          </div>
+
+          {memberAuthTab === "login" ? (
+            <div className="rounded-2xl bg-secondary p-4 text-sm leading-6 text-muted-foreground">
+              Masuk member belum tersedia. Anda tetap bisa pesan sebagai guest tanpa membuat akun.
+            </div>
+          ) : (
+            <form className="space-y-4" onSubmit={handleMemberOtpSubmit}>
           <div className="rounded-2xl bg-secondary p-4 text-sm leading-6 text-muted-foreground">
             Register member hanya aktif dari sesi QR meja ini. Anda tetap bisa pesan sebagai guest tanpa daftar.
           </div>
@@ -905,10 +1038,25 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               autoComplete="name"
             />
           </label>
-          <label className="block space-y-2" htmlFor="member-phone">
+          <label className="block space-y-2" htmlFor="member-email">
             <span className="text-sm font-medium">
-              Nomor WhatsApp <span className="text-destructive">*</span>
+              Email <span className="text-destructive">*</span>
             </span>
+            <Input
+              id="member-email"
+              value={memberForm.email}
+              onChange={(event) => {
+                setMemberForm((current) => ({ ...current, email: event.target.value }));
+                if (memberRegisterError) setMemberRegisterError("");
+              }}
+              placeholder="nama@email.com"
+              type="email"
+              autoComplete="email"
+              disabled={memberOtpSent}
+            />
+          </label>
+          <label className="block space-y-2" htmlFor="member-phone">
+            <span className="text-sm font-medium">Nomor WhatsApp opsional</span>
             <Input
               id="member-phone"
               value={memberForm.phone}
@@ -921,20 +1069,35 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               autoComplete="tel"
             />
           </label>
-          <label className="block space-y-2" htmlFor="member-email">
-            <span className="text-sm font-medium">Email opsional</span>
-            <Input
-              id="member-email"
-              value={memberForm.email}
-              onChange={(event) => {
-                setMemberForm((current) => ({ ...current, email: event.target.value }));
-                if (memberRegisterError) setMemberRegisterError("");
-              }}
-              placeholder="nama@email.com"
-              type="email"
-              autoComplete="email"
-            />
-          </label>
+          {/* TODO: WhatsApp OTP resmi memerlukan WhatsApp Business Platform/BSP dan biasanya berbayar per authentication template message. */}
+          {memberOtpSent ? (
+            <div className="space-y-3 rounded-2xl border border-border bg-background p-3">
+              <label className="block space-y-2" htmlFor="member-otp-code">
+                <span className="text-sm font-medium">
+                  Kode OTP <span className="text-destructive">*</span>
+                </span>
+                <Input
+                  id="member-otp-code"
+                  value={memberOtpCode}
+                  onChange={(event) => {
+                    setMemberOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+                    if (memberRegisterError) setMemberRegisterError("");
+                  }}
+                  placeholder="6 digit"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                />
+              </label>
+              <button
+                type="button"
+                className="text-xs font-semibold text-primary transition hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={sendMemberOtp}
+                disabled={memberRegisterLoading}
+              >
+                Kirim ulang kode
+              </button>
+            </div>
+          ) : null}
           {memberRegisterError ? (
             <div className="rounded-2xl bg-destructive/10 p-3 text-sm leading-6 text-destructive">
               <div className="flex items-start gap-2">
@@ -954,10 +1117,12 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               Nanti saja
             </Button>
             <Button type="submit" size="lg" disabled={memberRegisterLoading || accessExpired}>
-              {memberRegisterLoading ? "Mendaftarkan..." : "Daftar Member"}
+              {memberRegisterLoading ? "Memproses..." : memberOtpSent ? "Verifikasi OTP" : "Kirim kode OTP"}
             </Button>
           </div>
         </form>
+          )}
+        </div>
       </Modal>
 
       <Modal
@@ -1289,6 +1454,10 @@ function isStaleCartError(message: string) {
     normalized.includes("keranjang diperbarui") ||
     normalized.includes("keranjang sudah tidak valid")
   );
+}
+
+function isValidEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
 function isInvalidCartResponse(data: { code?: string; message?: string; error?: string }) {

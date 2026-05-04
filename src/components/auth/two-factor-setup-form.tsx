@@ -116,7 +116,7 @@ export function TwoFactorSetupForm({ callbackUrl }: { callbackUrl: string }) {
               <ShieldCheck className="size-6" />
             </span>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Wajib untuk staff</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Wajib untuk akun</p>
               <h1 className="mt-2 text-2xl font-semibold">Setup 2FA</h1>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 Scan QR ini dengan Google Authenticator atau aplikasi authenticator lain.
