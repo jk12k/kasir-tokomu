@@ -30,6 +30,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { mockOutlet } from "@/data/mock-outlet";
+import { handleInternalApiUnauthorized } from "@/lib/internal-api-client";
 import { buildTableMenuUrl, generateQrPngDataUrl } from "@/lib/qr";
 import { cn } from "@/lib/utils";
 import type { Table } from "@/types/outletmu";
@@ -128,10 +129,7 @@ export function TablesPage() {
         tables?: TableRecord[];
       };
 
-      if (response.status === 401) {
-        window.location.href = "/login?callbackUrl=/tables";
-        return;
-      }
+      if (handleInternalApiUnauthorized(response, "/tables")) return;
 
       if (response.status === 403) {
         setError("Akses hanya untuk owner/manager.");
@@ -194,10 +192,7 @@ export function TablesPage() {
         });
         const data = (await response.json().catch(() => ({}))) as { error?: string; table?: TableRecord };
 
-        if (response.status === 401) {
-          window.location.href = "/login?callbackUrl=/tables";
-          return;
-        }
+        if (handleInternalApiUnauthorized(response, "/tables")) return;
 
         if (response.status === 403) {
           setError("Akses hanya untuk owner/manager.");
@@ -266,6 +261,8 @@ export function TablesPage() {
       });
       const data = (await response.json().catch(() => ({}))) as { error?: string };
 
+      if (handleInternalApiUnauthorized(response, "/tables")) return;
+
       if (response.status === 403) {
         setError("Akses hanya untuk owner/manager.");
         return;
@@ -292,6 +289,8 @@ export function TablesPage() {
       const response = await fetch(`/api/tables/${table.id}/regenerate-token`, { method: "POST" });
       const data = (await response.json().catch(() => ({}))) as { error?: string };
 
+      if (handleInternalApiUnauthorized(response, "/tables")) return;
+
       if (response.status === 403) {
         setError("Akses hanya untuk owner/manager.");
         return;
@@ -317,6 +316,8 @@ export function TablesPage() {
     try {
       const response = await fetch(`/api/tables/${table.id}`, { method: "DELETE" });
       const data = (await response.json().catch(() => ({}))) as { error?: string };
+
+      if (handleInternalApiUnauthorized(response, "/tables")) return;
 
       if (response.status === 403) {
         setError("Akses hanya untuk owner/manager.");
