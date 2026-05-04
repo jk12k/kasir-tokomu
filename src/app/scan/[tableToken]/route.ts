@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import {
   appendClearMenuSessionCookies,
   appendMenuSessionCookies,
@@ -19,8 +18,12 @@ export async function GET(request: Request, { params }: RouteContext) {
     const result = await createMenuSessionForTableToken(decodeURIComponent(tableToken));
 
     if (result.ok) {
-      const menuUrl = new URL(`/menu/${encodeURIComponent(result.outletSlug)}`, request.url);
-      const response = NextResponse.redirect(menuUrl);
+      const response = new Response(null, {
+        status: 307,
+        headers: {
+          Location: `/menu/${encodeURIComponent(result.outletSlug)}`
+        }
+      });
       return appendMenuSessionCookies(response, result.token, result.expiresAt);
     }
   } catch {
