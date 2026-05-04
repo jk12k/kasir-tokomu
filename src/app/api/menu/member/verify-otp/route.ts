@@ -13,6 +13,7 @@ import {
   verifyMemberOtpCode
 } from "@/lib/member-otp";
 import { getMenuSessionTokenFromRequest, menuSessionJsonError, validateMenuSession } from "@/lib/menu-session";
+import { appendMemberSessionCookies, createMemberSessionToken } from "@/lib/member-session";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
 
@@ -135,7 +136,7 @@ export async function POST(request: Request) {
       });
     });
 
-    return apiSuccess(
+    const response = apiSuccess(
       {
         success: true,
         member: {
@@ -148,6 +149,15 @@ export async function POST(request: Request) {
       },
       201
     );
+    const memberSessionToken = createMemberSessionToken({
+      memberId: member.id,
+      outletId: outlet.id,
+      menuSessionId: sessionResult.session.id,
+      expiresAt: sessionResult.session.expiresAt
+    });
+
+    appendMemberSessionCookies(response, memberSessionToken, sessionResult.session.expiresAt);
+    return response;
   } catch (error) {
     if (error instanceof MemberRegistrationConflictError) {
       return jsonError(error.message, 409);

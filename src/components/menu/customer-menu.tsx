@@ -7,6 +7,7 @@ import {
   CircleAlert,
   Clock3,
   Coffee,
+  LogOut,
   MapPin,
   Minus,
   Plus,
@@ -147,24 +148,60 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
   }, [outlet.id, setTable, syncCartScope, table.id, table.name, table.number, table.token, toast]);
 
   useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(memberStorageKey);
-      if (!stored) return;
+    let active = true;
 
-      const parsed = JSON.parse(stored) as Partial<RegisteredMember>;
-      if (!parsed.id || !parsed.name) return;
-
-      setRegisteredMember({
-        id: parsed.id,
-        name: parsed.name,
-        phone: typeof parsed.phone === "string" ? parsed.phone : undefined,
-        email: typeof parsed.email === "string" ? parsed.email : undefined,
+    const applyMember = (member: RegisteredMember) => {
+      const normalizedMember: RegisteredMember = {
+        id: member.id,
+        name: member.name,
+        phone: typeof member.phone === "string" ? member.phone : undefined,
+        email: typeof member.email === "string" ? member.email : undefined,
         role: "MEMBER"
-      });
-    } catch {
-      window.localStorage.removeItem(memberStorageKey);
-    }
-  }, [memberStorageKey]);
+      };
+
+      setRegisteredMember(normalizedMember);
+      window.localStorage.setItem(memberStorageKey, JSON.stringify(normalizedMember));
+    };
+
+    const syncMemberSession = async () => {
+      try {
+        const response = await fetch(`/api/menu/member/me?outletSlug=${encodeURIComponent(outlet.slug)}`, {
+          cache: "no-store"
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+          code?: string;
+          message?: string;
+          member?: RegisteredMember | null;
+          data?: { member?: RegisteredMember | null };
+        };
+
+        if (!active) return;
+
+        if (!response.ok) {
+          if (isInvalidMenuSessionResponse(data)) {
+            setAccessExpired(true);
+          }
+          return;
+        }
+
+        const member = data.member ?? data.data?.member ?? null;
+        if (member) {
+          applyMember(member);
+        } else {
+          setRegisteredMember(null);
+          window.localStorage.removeItem(memberStorageKey);
+        }
+      } catch {
+        // Local member display is best effort; checkout remains available as guest.
+      }
+    };
+
+    void syncMemberSession();
+
+    return () => {
+      active = false;
+    };
+  }, [memberStorageKey, outlet.slug]);
 
   useEffect(() => {
     if (registeredMember && !customerName.trim()) {
@@ -485,6 +522,21 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
     }
   };
 
+  const handleMemberLogout = async () => {
+    try {
+      await fetch("/api/menu/member/logout", { method: "POST" });
+    } catch {
+      // Logout member is UI-local if the network is unavailable; menu session is not touched.
+    } finally {
+      window.localStorage.removeItem(memberStorageKey);
+      setRegisteredMember(null);
+      setMemberRegisterOpen(false);
+      setMemberRegisterError("");
+      resetMemberRegistrationForm();
+      toast.success("Berhasil keluar dari akun member.");
+    }
+  };
+
   const resetMemberRegistrationForm = () => {
     setMemberForm({ name: "", phone: "", email: "" });
     setMemberOtpCode("");
@@ -662,19 +714,34 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                 <span className={cn("size-1.5 rounded-full", outlet.isOpen ? "bg-success" : "bg-muted-foreground")} />
                 {outlet.isOpen ? "Buka" : "Tutup"}
               </Badge>
-              <button
-                type="button"
-                className="premium-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card/72 px-2.5 text-xs font-semibold text-muted-foreground backdrop-blur-md transition hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:gap-2 sm:rounded-2xl sm:px-3"
-                onClick={() => {
-                  setMemberRegisterError("");
-                  setMemberAuthTab("register");
-                  setMemberRegisterOpen(true);
-                }}
-                disabled={accessExpired}
-              >
-                <UserPlus className="size-4" />
-                <span>Masuk / Daftar</span>
-              </button>
+              {registeredMember ? (
+                <div className="premium-glass flex h-9 items-center gap-1.5 rounded-xl px-2 text-xs font-semibold sm:h-10 sm:rounded-2xl sm:px-2.5">
+                  <UserCheck className="size-4 shrink-0 text-success" />
+                  <span className="hidden max-w-28 truncate text-foreground sm:block">Halo, {registeredMember.name}</span>
+                  <button
+                    type="button"
+                    className="premium-press inline-flex h-8 items-center gap-1 rounded-lg px-2 text-muted-foreground transition hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={handleMemberLogout}
+                  >
+                    <LogOut className="size-3.5" />
+                    <span>Keluar</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="premium-press inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card/72 px-2.5 text-xs font-semibold text-muted-foreground backdrop-blur-md transition hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:gap-2 sm:rounded-2xl sm:px-3"
+                  onClick={() => {
+                    setMemberRegisterError("");
+                    setMemberAuthTab("register");
+                    setMemberRegisterOpen(true);
+                  }}
+                  disabled={accessExpired}
+                >
+                  <UserPlus className="size-4" />
+                  <span>Masuk / Daftar</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -729,14 +796,20 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             </div>
             <div className="rounded-2xl border border-border bg-background/68 p-3 shadow-sm">
               {registeredMember ? (
-                <div className="flex items-center gap-2.5">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-success/10 text-success">
-                    <UserCheck className="size-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">Halo, {registeredMember.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">Member {outlet.name}</p>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-success/10 text-success">
+                      <UserCheck className="size-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">Halo, {registeredMember.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">Member {outlet.name}</p>
+                    </div>
                   </div>
+                  <Button variant="outline" size="sm" className="w-full shrink-0 sm:w-auto" onClick={handleMemberLogout}>
+                    <LogOut className="size-4" />
+                    Keluar
+                  </Button>
                 </div>
               ) : (
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -977,14 +1050,43 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
 
       <Modal
         open={memberRegisterOpen}
-        title="Masuk / Daftar"
-        description="Daftar member untuk menyimpan riwayat pesanan dan promo."
+        title={registeredMember ? "Akun member" : "Masuk / Daftar"}
+        description={
+          registeredMember
+            ? "Status member aktif untuk sesi QR meja ini."
+            : "Daftar member untuk menyimpan riwayat pesanan dan promo."
+        }
         onClose={() => {
           setMemberRegisterOpen(false);
           setMemberRegisterError("");
         }}
       >
         <div className="space-y-4 p-4 sm:p-5">
+          {registeredMember ? (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-success/20 bg-success/10 p-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success">
+                    <UserCheck className="size-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">Halo, {registeredMember.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{registeredMember.email ?? "Member Outletmu"}</p>
+                  </div>
+                </div>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button type="button" variant="outline" size="lg" onClick={() => setMemberRegisterOpen(false)}>
+                  Tutup
+                </Button>
+                <Button type="button" size="lg" onClick={handleMemberLogout}>
+                  <LogOut className="size-4" />
+                  Keluar
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
           <div className="grid grid-cols-2 rounded-2xl bg-secondary p-1">
             <button
               type="button"
@@ -1121,6 +1223,8 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             </Button>
           </div>
         </form>
+          )}
+            </>
           )}
         </div>
       </Modal>
