@@ -1,7 +1,5 @@
 import bcrypt from "bcryptjs";
-import { existsSync } from "node:fs";
 import { randomInt } from "node:crypto";
-import path from "node:path";
 
 export const MEMBER_REGISTER_OTP_PURPOSE = "MEMBER_REGISTER";
 export const MEMBER_REGISTER_OTP_TTL_MS = 10 * 60 * 1000;
@@ -32,6 +30,9 @@ type EmailLogoVariant = {
   alt: string;
   width: number;
 };
+
+const MEMBER_OTP_EMAIL_LOGO_FILE = "outletmu-full-dark.png";
+const MEMBER_OTP_EMAIL_LOGO_WIDTH = 168;
 
 export function buildMemberOtpEmail({
   code,
@@ -125,13 +126,10 @@ export function chooseEmailLogoVariant(): EmailLogoVariant | null {
   const baseUrl = getEmailAssetBaseUrl();
   if (!baseUrl) return null;
 
-  const logoAsset = chooseEmailLogoAsset();
-  if (!logoAsset) return null;
-
   return {
-    src: `${baseUrl}/email-assets/${logoAsset.fileName}`,
+    src: `${baseUrl}/email-assets/${MEMBER_OTP_EMAIL_LOGO_FILE}`,
     alt: "Outletmu",
-    width: logoAsset.width
+    width: MEMBER_OTP_EMAIL_LOGO_WIDTH
   };
 }
 
@@ -140,21 +138,7 @@ function buildEmailLogoMarkup(logo: EmailLogoVariant | null) {
     return `<div style="display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:18px;line-height:24px;font-weight:800;color:#0b2f47;letter-spacing:0;">Outlet<span style="color:#16885f;">mu</span></div>`;
   }
 
-  return `<img src="${escapeHtml(logo.src)}" width="${logo.width}" alt="${escapeHtml(logo.alt)}" style="display:block;border:0;outline:none;text-decoration:none;max-width:${logo.width}px;width:${logo.width}px;height:auto;color:#16885f;font-family:Arial,Helvetica,sans-serif;font-size:18px;line-height:24px;font-weight:800;">`;
-}
-
-function chooseEmailLogoAsset() {
-  const fullLogo = { fileName: "outletmu-full-dark.png", width: 140 };
-  const iconLogo = { fileName: "outletmu-icon-dark.png", width: 48 };
-
-  if (emailAssetExists(fullLogo.fileName)) return fullLogo;
-  if (emailAssetExists(iconLogo.fileName)) return iconLogo;
-
-  return null;
-}
-
-function emailAssetExists(fileName: string) {
-  return existsSync(path.join(process.cwd(), "public", "email-assets", fileName));
+  return `<img src="${escapeHtml(logo.src)}" width="${logo.width}" alt="${escapeHtml(logo.alt)}" style="display:block;width:${logo.width}px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;color:#16885f;font-family:Arial,Helvetica,sans-serif;font-size:18px;line-height:24px;font-weight:800;">`;
 }
 
 function normalizePublicAssetBaseUrl(value?: string) {
@@ -164,6 +148,8 @@ function normalizePublicAssetBaseUrl(value?: string) {
     const url = new URL(value);
     if (!["http:", "https:"].includes(url.protocol)) return null;
     if (isLocalhostAssetUrl(url)) return null;
+    url.search = "";
+    url.hash = "";
     return url.toString().replace(/\/$/, "");
   } catch {
     return null;
