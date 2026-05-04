@@ -19,7 +19,7 @@ import { Clock3, CreditCard, FileDown, ReceiptText, ShoppingBag, TrendingUp } fr
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SegmentedChoice } from "@/components/ui/form";
-import { dailyRevenue, hourlyOrders, topProducts } from "@/data/mock-reports";
+import { dailyRevenue, hourlyOrders } from "@/data/mock-reports";
 import { cn, formatCurrency } from "@/lib/utils";
 
 const rangeOptions = [
@@ -73,7 +73,7 @@ export function ReportCharts() {
   const [range, setRange] = useState("7d");
   const [summary, setSummary] = useState(() => buildReportSummary(dailyRevenue, hourlyOrders));
   const [dailyRows, setDailyRows] = useState<DailyRow[]>(dailyRevenue);
-  const [topProductRows, setTopProductRows] = useState<TopProductRow[]>(topProducts);
+  const [topProductRows, setTopProductRows] = useState<TopProductRow[]>([]);
   const [hourlyRows, setHourlyRows] = useState<HourlyRow[]>(hourlyOrders);
   const [paymentRows, setPaymentRows] = useState<Array<{ method: string; amount: number; count: number }>>([]);
   const [statusRows, setStatusRows] = useState(statusSummary);
@@ -117,7 +117,7 @@ export function ReportCharts() {
         const nextPayments = paymentData.rows ?? liveSummary.paymentMethods ?? [];
 
         setDailyRows(nextDailyRows.length ? nextDailyRows : dailyRevenue);
-        setTopProductRows(nextTopRows.length ? nextTopRows : topProducts);
+        setTopProductRows(nextTopRows);
         setHourlyRows(nextHourlyRows.length ? nextHourlyRows : hourlyOrders);
         setPaymentRows(nextPayments);
         setStatusRows(buildStatusRows(liveSummary.statusCounts));
@@ -291,25 +291,36 @@ export function ReportCharts() {
         </ChartCard>
 
         <ChartCard title="Produk terlaris" subtitle="Menu yang paling sering dipesan.">
-          <div className="h-[280px] sm:h-[340px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={topProductRows} layout="vertical" margin={{ left: 8, right: 8, top: 8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="4 4" stroke="hsl(var(--border))" horizontal={false} />
-                <XAxis type="number" stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  width={88}
-                  stroke="hsl(var(--muted-foreground))"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={{ fontSize: 11 }}
-                />
-                <Tooltip content={<ReportTooltip labelMap={{ qty: "Terjual", revenue: "Omzet" }} />} />
-                <Bar dataKey="qty" radius={[0, 12, 12, 0]} fill="hsl(var(--primary))" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {topProductRows.length ? (
+            <div className="h-[280px] sm:h-[340px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={topProductRows} layout="vertical" margin={{ left: 8, right: 8, top: 8, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="4 4" stroke="hsl(var(--border))" horizontal={false} />
+                  <XAxis type="number" stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} />
+                  <YAxis
+                    type="category"
+                    dataKey="name"
+                    width={88}
+                    stroke="hsl(var(--muted-foreground))"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 11 }}
+                  />
+                  <Tooltip content={<ReportTooltip labelMap={{ qty: "Terjual", revenue: "Omzet" }} />} />
+                  <Bar dataKey="qty" radius={[0, 12, 12, 0]} fill="hsl(var(--primary))" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="flex min-h-[220px] items-center justify-center rounded-2xl border border-dashed border-border p-6 text-center sm:min-h-[280px]">
+              <div>
+                <p className="text-sm font-semibold">Belum ada produk terlaris</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Data akan muncul setelah ada transaksi selesai.
+                </p>
+              </div>
+            </div>
+          )}
         </ChartCard>
       </div>
 

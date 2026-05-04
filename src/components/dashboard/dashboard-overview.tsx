@@ -8,7 +8,6 @@ import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { StatusBadge } from "@/components/orders/status-badge";
 import { mockProducts } from "@/data/mock-products";
-import { topProducts } from "@/data/mock-reports";
 import { formatCurrency, formatNumber } from "@/lib/utils";
 import { useOrderStore } from "@/stores/order-store";
 import type { Order } from "@/types/outletmu";
@@ -20,6 +19,7 @@ type DashboardSummary = {
   lowStockCount: number;
   averageTransaction: number;
   topProduct: { productName: string; quantity: number; revenue: number } | null;
+  topProducts?: Array<{ productName: string; quantity: number; revenue: number }>;
   recentOrders: Order[];
   recentTransactions: Array<{
     id: string;
@@ -82,18 +82,20 @@ export function DashboardOverview() {
   const displayLowStock = summary?.lowStockCount ?? lowStock;
   const recentOrders = summary?.recentOrders.length ? summary.recentOrders : orders.slice(0, 5);
   const liveTopProducts = useMemo(() => {
-    if (summary?.topProduct) {
-      return [
-        {
-          name: summary.topProduct.productName,
-          qty: summary.topProduct.quantity,
-          revenue: summary.topProduct.revenue
-        }
-      ];
-    }
+    const rows =
+      summary?.topProducts?.length
+        ? summary.topProducts
+        : summary?.topProduct
+          ? [summary.topProduct]
+          : [];
 
-    return topProducts;
+    return rows.map((product) => ({
+      name: product.productName,
+      qty: product.quantity,
+      revenue: product.revenue
+    }));
   }, [summary]);
+  const topProductMaxQty = Math.max(1, ...liveTopProducts.map((product) => product.qty));
 
   return (
     <>
@@ -172,69 +174,78 @@ export function DashboardOverview() {
         </Card>
 
         <div className="space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>Produk terlaris</CardTitle>
-            <p className="text-sm text-muted-foreground">Ringkasan performa menu minggu ini.</p>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {liveTopProducts.map((product, index) => (
-                <div key={product.name}>
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <span className="font-semibold">
-                      {index + 1}. {product.name}
-                    </span>
-                    <span className="text-muted-foreground tabular-nums">{product.qty} sold</span>
-                  </div>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
-                    <div
-                      className="h-full rounded-full bg-primary"
-                      style={{ width: `${Math.max(18, (product.qty / liveTopProducts[0].qty) * 100)}%` }}
-                    />
-                  </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Produk terlaris</CardTitle>
+              <p className="text-sm text-muted-foreground">Ringkasan performa menu hari ini.</p>
+            </CardHeader>
+            <CardContent>
+              {liveTopProducts.length ? (
+                <div className="space-y-4">
+                  {liveTopProducts.map((product, index) => (
+                    <div key={product.name}>
+                      <div className="flex items-center justify-between gap-3 text-sm">
+                        <span className="font-semibold">
+                          {index + 1}. {product.name}
+                        </span>
+                        <span className="text-muted-foreground tabular-nums">{product.qty} terjual</span>
+                      </div>
+                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
+                        <div
+                          className="h-full rounded-full bg-primary"
+                          style={{ width: `${Math.max(18, (product.qty / topProductMaxQty) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-border p-4 text-center">
+                  <p className="text-sm font-semibold">Belum ada produk terlaris</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    Produk terlaris akan muncul setelah ada transaksi selesai.
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Low stock alert</CardTitle>
-            <p className="text-sm text-muted-foreground">Produk habis atau mendekati batas minimum.</p>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {(summary?.lowStockItems ?? mockProducts
-                .filter((product) => product.stock <= product.lowStockThreshold)
-                .slice(0, 5)
-                .map((product) => ({
-                  id: product.id,
-                  name: product.name,
-                  sku: product.sku,
-                  stock: product.stock,
-                  lowStockThreshold: product.lowStockThreshold,
-                  status: product.stock <= 0 ? "habis" as const : "menipis" as const
-                }))).map((product) => (
-                <div key={product.id} className="flex items-center justify-between gap-3 rounded-2xl border border-border p-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{product.name}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{product.sku}</p>
+          <Card>
+            <CardHeader>
+              <CardTitle>Low stock alert</CardTitle>
+              <p className="text-sm text-muted-foreground">Produk habis atau mendekati batas minimum.</p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {(summary?.lowStockItems ?? mockProducts
+                  .filter((product) => product.stock <= product.lowStockThreshold)
+                  .slice(0, 5)
+                  .map((product) => ({
+                    id: product.id,
+                    name: product.name,
+                    sku: product.sku,
+                    stock: product.stock,
+                    lowStockThreshold: product.lowStockThreshold,
+                    status: product.stock <= 0 ? "habis" as const : "menipis" as const
+                  }))).map((product) => (
+                  <div key={product.id} className="flex items-center justify-between gap-3 rounded-2xl border border-border p-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{product.name}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{product.sku}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-warning/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                      {product.status === "habis" ? "Habis" : `${product.stock}/${product.lowStockThreshold}`}
+                    </span>
                   </div>
-                  <span className="shrink-0 rounded-full bg-warning/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
-                    {product.status === "habis" ? "Habis" : `${product.stock}/${product.lowStockThreshold}`}
-                  </span>
-                </div>
-              ))}
-              {displayLowStock === 0 ? (
-                <p className="rounded-2xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-                  Semua stok aman.
-                </p>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
+                ))}
+                {displayLowStock === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+                    Semua stok aman.
+                  </p>
+                ) : null}
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </section>
     </>

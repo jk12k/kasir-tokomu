@@ -113,6 +113,7 @@ export async function GET() {
       lowStockItems,
       averageTransaction: transactionsToday.length ? Math.round(revenueToday / transactionsToday.length) : 0,
       topProduct: sortedTopProducts[0] ?? null,
+      topProducts: sortedTopProducts.slice(0, 5),
       recentOrders: recentOrders.map(serializeOrder),
       recentTransactions: recentTransactions.map((transaction) => ({
         id: transaction.id,
