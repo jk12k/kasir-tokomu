@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   CheckCircle2,
   CircleAlert,
@@ -739,6 +739,12 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
     addItem(product);
   };
 
+  const handleProductCardKeyDown = (event: KeyboardEvent<HTMLElement>, product: Product) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    handleProductAction(product);
+  };
+
   const handleConfiguredAdd = (item: CartItem) => {
     addConfiguredItem(item);
   };
@@ -972,56 +978,72 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       ) : null}
 
       <section className="mx-auto grid max-w-5xl gap-3 px-3 pb-5 sm:grid-cols-2 sm:px-4 xl:grid-cols-3">
-        {filteredProducts.map((product) => (
-          <article
-            key={product.id}
-            className="premium-press group grid grid-cols-[104px_1fr] overflow-hidden rounded-[22px] border border-border/90 bg-card/90 shadow-soft hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:block"
-          >
-            <div className="relative min-h-[122px] overflow-hidden bg-muted sm:aspect-[4/3]">
-              <Image
-                src={product.image || menuFallbackImage}
-                alt={product.name}
-                fill
-                sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
-                className="object-cover transition duration-300 group-hover:scale-[1.035]"
-                loading="lazy"
-              />
-              <div className="absolute left-2 top-2 flex flex-wrap gap-1.5 sm:left-3 sm:top-3 sm:gap-2">
-                {product.badges.slice(0, 2).map((badge) => (
-                  <Badge key={badge} className="bg-background/92 px-2 py-0.5 text-[10px] text-foreground shadow-sm backdrop-blur-sm sm:text-xs" variant="secondary">
-                    {badge === "best-seller" ? <Star className="mr-1 size-3 fill-current" /> : null}
-                    {badgeLabels[badge]}
-                  </Badge>
-                ))}
-              </div>
-              {product.availability === "sold-out" ? (
-                <div className="premium-dim absolute inset-0 flex items-center justify-center text-popover-foreground">
-                  <span className="rounded-full bg-popover/72 px-4 py-2 text-sm font-semibold backdrop-blur-sm">
-                    Sold Out
-                  </span>
+        {filteredProducts.map((product) => {
+          const canAddProduct = product.availability !== "sold-out";
+
+          return (
+            <article
+              key={product.id}
+              className={cn(
+                "premium-press group grid grid-cols-[104px_1fr] overflow-hidden rounded-[22px] border border-border/90 bg-card/90 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:block",
+                canAddProduct ? "cursor-pointer select-none active:scale-[0.99]" : "cursor-not-allowed"
+              )}
+              role={canAddProduct ? "button" : undefined}
+              tabIndex={canAddProduct ? 0 : undefined}
+              aria-label={canAddProduct ? `Tambah ${product.name} ke keranjang` : undefined}
+              onClick={canAddProduct ? () => handleProductAction(product) : undefined}
+              onKeyDown={canAddProduct ? (event) => handleProductCardKeyDown(event, product) : undefined}
+            >
+              <div className="relative min-h-[122px] overflow-hidden bg-muted sm:aspect-[4/3]">
+                <Image
+                  src={product.image || menuFallbackImage}
+                  alt={product.name}
+                  fill
+                  sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
+                  className="object-cover transition duration-300 group-hover:scale-[1.035]"
+                  loading="lazy"
+                />
+                <div className="absolute left-2 top-2 flex flex-wrap gap-1.5 sm:left-3 sm:top-3 sm:gap-2">
+                  {product.badges.slice(0, 2).map((badge) => (
+                    <Badge key={badge} className="bg-background/92 px-2 py-0.5 text-[10px] text-foreground shadow-sm backdrop-blur-sm sm:text-xs" variant="secondary">
+                      {badge === "best-seller" ? <Star className="mr-1 size-3 fill-current" /> : null}
+                      {badgeLabels[badge]}
+                    </Badge>
+                  ))}
                 </div>
-              ) : null}
-            </div>
-            <div className="flex min-w-0 flex-col justify-between gap-2 p-3 sm:space-y-4 sm:p-4">
-              <div>
-                <h2 className="line-clamp-2 text-sm font-semibold sm:text-base">{product.name}</h2>
-                <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
+                {product.availability === "sold-out" ? (
+                  <div className="premium-dim absolute inset-0 flex items-center justify-center text-popover-foreground">
+                    <span className="rounded-full bg-popover/72 px-4 py-2 text-sm font-semibold backdrop-blur-sm">
+                      Sold Out
+                    </span>
+                  </div>
+                ) : null}
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-semibold tabular-nums sm:text-base">{formatCurrency(product.price)}</p>
-                <Button
-                  size="iconSm"
-                  className="size-9 rounded-full shadow-sm sm:size-10"
-                  disabled={product.availability === "sold-out"}
-                  onClick={() => handleProductAction(product)}
-                  aria-label={`Tambah ${product.name}`}
-                >
-                  <Plus className="size-4" />
-                </Button>
+              <div className="flex min-w-0 flex-col justify-between gap-2 p-3 sm:space-y-4 sm:p-4">
+                <div>
+                  <h2 className="line-clamp-2 text-sm font-semibold sm:text-base">{product.name}</h2>
+                  <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-semibold tabular-nums sm:text-base">{formatCurrency(product.price)}</p>
+                  <Button
+                    size="iconSm"
+                    className="size-9 rounded-full shadow-sm sm:size-10"
+                    disabled={product.availability === "sold-out"}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      handleProductAction(product);
+                    }}
+                    onKeyDown={(event) => event.stopPropagation()}
+                    aria-label={`Tambah ${product.name}`}
+                  >
+                    <Plus className="size-4" />
+                  </Button>
+                </div>
               </div>
-            </div>
-          </article>
-        ))}
+            </article>
+          );
+        })}
         {!filteredProducts.length ? (
           <div className="rounded-[24px] border border-dashed border-border bg-card/90 p-6 text-center shadow-soft sm:col-span-2 xl:col-span-3">
             <p className="font-semibold">Menu tidak ditemukan</p>
