@@ -23,14 +23,14 @@ const compactPlans = ["Starter", "POS Basic", "Pro Automation", "Business Custom
 
 export function SubscriptionPlans() {
   return (
-    <>
+    <div className="mx-auto w-full max-w-6xl">
       <PageHeader
         eyebrow="Status paket outlet"
         title="Subscription"
         description="Ringkasan paket POSKASIR yang sedang aktif untuk outlet ini. Perubahan paket bisa dibantu langsung oleh tim Outletmu."
         action={
-          <a href={whatsappUrl} target="_blank" rel="noreferrer">
-            <Button>
+          <a href={whatsappUrl} target="_blank" rel="noreferrer" className="block w-full sm:w-auto">
+            <Button className="w-full sm:w-auto">
               <MessageCircle className="size-4" />
               Hubungi Outletmu
             </Button>
@@ -38,15 +38,15 @@ export function SubscriptionPlans() {
         }
       />
 
-      <section className="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card className="overflow-hidden border-primary/25">
           <CardContent className="p-0">
-            <div className="bg-primary p-6 text-primary-foreground">
+            <div className="bg-primary p-5 text-primary-foreground sm:p-6">
               <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                 <div>
                   <Badge className="bg-white/15 text-white shadow-none">Paket aktif outlet</Badge>
-                  <h2 className="mt-4 text-3xl font-semibold">POS Basic</h2>
-                  <p className="mt-2 max-w-2xl text-sm leading-6 text-primary-foreground/78">
+                  <h2 className="mt-4 text-2xl font-semibold sm:text-[1.7rem]">POS Basic</h2>
+                  <p className="mt-2 max-w-xl text-sm leading-6 text-primary-foreground/78">
                     Paket operasional inti untuk kasir, QR menu, order center, dapur, inventory,
                     dan laporan dasar outlet.
                   </p>
@@ -54,7 +54,7 @@ export function SubscriptionPlans() {
                 <Badge className="w-fit bg-white text-primary shadow-none">Aktif</Badge>
               </div>
             </div>
-            <div className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
               <StatusTile icon={PackageCheck} label="Status langganan" value="Aktif" />
               <StatusTile icon={CalendarClock} label="Renewal" value="29 Mei 2026" />
               <StatusTile icon={Store} label="Outlet aktif" value="1 outlet" />
@@ -90,7 +90,7 @@ export function SubscriptionPlans() {
         </Card>
       </section>
 
-      <section className="mt-5 grid gap-5 lg:grid-cols-[1fr_0.85fr]">
+      <section className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <Card>
           <CardHeader>
             <CardTitle>Fitur aktif dalam paket ini</CardTitle>
@@ -132,7 +132,7 @@ export function SubscriptionPlans() {
         </Card>
       </section>
 
-      <section className="mt-5 rounded-2xl border border-border bg-card p-5 shadow-soft dark:border-white/10">
+      <section className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-soft dark:border-white/10">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-sm font-semibold text-primary">Pilihan paket lain</p>
@@ -150,7 +150,7 @@ export function SubscriptionPlans() {
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }
 
@@ -164,8 +164,8 @@ function StatusTile({
   value: string;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-background p-4 dark:border-white/10">
-      <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+    <div className="rounded-2xl border border-border bg-background p-3.5 dark:border-white/10">
+      <span className="flex size-9 items-center justify-center rounded-2xl bg-primary/10 text-primary">
         <Icon className="size-5" />
       </span>
       <p className="mt-3 text-xs font-medium text-muted-foreground">{label}</p>

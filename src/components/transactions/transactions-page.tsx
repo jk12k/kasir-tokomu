@@ -276,26 +276,33 @@ export function TransactionsPage() {
                         </TD>
                         <TD className="text-right font-semibold tabular-nums">{formatCurrency(transaction.amount)}</TD>
                         <TD>
-                          <div className="flex justify-end gap-2">
-                            <Button variant="outline" size="iconSm" aria-label="Detail transaksi" onClick={() => openDetail(transaction)}>
+                          <div className="flex justify-end gap-1.5">
+                            <Button
+                              variant="ghost"
+                              size="iconSm"
+                              className="text-muted-foreground hover:text-foreground"
+                              aria-label="Detail transaksi"
+                              onClick={() => openDetail(transaction)}
+                            >
                               <Eye className="size-4" />
                             </Button>
                             <Link href={`/transactions/${transaction.id}/receipt`} aria-label="Print ulang struk">
-                              <Button variant="outline" size="iconSm">
+                              <Button variant="ghost" size="iconSm" className="text-muted-foreground hover:text-foreground">
                                 <Printer className="size-4" />
                               </Button>
                             </Link>
                             {canVoid && transaction.status === "success" ? (
                               <Button
-                                variant="destructive"
+                                variant="ghost"
                                 size="iconSm"
+                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                                 aria-label="Void transaksi"
-                            onClick={() => {
-                              requestReauth(() => {
-                                setVoidTarget(transaction);
-                                setVoidReason("");
-                              });
-                            }}
+                                onClick={() => {
+                                  requestReauth(() => {
+                                    setVoidTarget(transaction);
+                                    setVoidReason("");
+                                  });
+                                }}
                               >
                                 <Ban className="size-4" />
                               </Button>

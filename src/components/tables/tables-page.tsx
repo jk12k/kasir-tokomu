@@ -529,7 +529,7 @@ export function TablesPage() {
         </div>
       ) : null}
 
-      <section className="grid min-w-0 gap-5 xl:grid-cols-[minmax(340px,390px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(360px,400px)_minmax(0,1fr)]">
+      <section className="grid min-w-0 gap-5 xl:grid-cols-[minmax(300px,360px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)]">
         <div className="hidden space-y-5 self-start xl:sticky xl:top-8 xl:block">
           <Card className="premium-surface">
             <CardHeader className="p-0">
@@ -601,7 +601,7 @@ export function TablesPage() {
             </div>
           ) : null}
 
-          <section className="grid min-w-0 items-start gap-4 xl:grid-cols-2 2xl:grid-cols-3">
+          <section className="grid min-w-0 items-start gap-4 lg:grid-cols-2 2xl:grid-cols-2">
             {tables.map((table) => (
               <TableCard
                 key={`${table.id}-${table.token}`}
@@ -657,15 +657,15 @@ function TableCard({
         !table.isActive ? "opacity-70" : undefined
       )}
     >
-      <CardContent className="space-y-3 p-4">
-        <div className="flex items-start justify-between gap-3">
+      <CardContent className="space-y-4 p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <p className="truncate text-base font-semibold">{table.name}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p className="break-words text-base font-semibold">{table.name}</p>
+            <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
               {table.number} · {normalizeArea(table.area)} · {formatCapacityLabel(table.capacity)}
             </p>
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <div className="flex shrink-0 flex-wrap gap-1.5 sm:flex-col sm:items-end">
             <Badge className="bg-secondary text-secondary-foreground">{table.number}</Badge>
             <Badge variant={table.isActive ? "success" : "secondary"}>
               {table.isActive ? "Aktif" : "Nonaktif"}
@@ -673,17 +673,17 @@ function TableCard({
           </div>
         </div>
 
-        <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-3 sm:grid-cols-[96px_minmax(0,1fr)]">
+        <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-3 sm:grid-cols-[96px_minmax(0,1fr)] sm:gap-4">
           <QrPreview url={table.qrLink} label={`QR ${table.name}`} />
 
           <div className="min-w-0 space-y-2">
-            <div className="rounded-xl bg-secondary p-2.5">
+            <div className="rounded-xl bg-secondary p-3">
               <p className="text-xs font-medium text-muted-foreground">Token meja</p>
-              <p className="mt-1 truncate text-sm font-semibold tracking-[0.14em]">{table.token}</p>
+              <p className="mt-1 break-all text-xs font-semibold leading-5 tracking-[0.12em] sm:text-sm">{table.token}</p>
             </div>
-            <div className="rounded-xl border border-border bg-background p-2.5 dark:border-white/10">
+            <div className="rounded-xl border border-border bg-background p-3 dark:border-white/10">
               <p className="text-xs font-medium text-muted-foreground">Operational</p>
-              <p className="mt-1 truncate text-sm font-semibold">{normalizeArea(table.area)} · {formatCapacityLabel(table.capacity)}</p>
+              <p className="mt-1 break-words text-sm font-semibold leading-5">{normalizeArea(table.area)} · {formatCapacityLabel(table.capacity)}</p>
             </div>
           </div>
         </div>
@@ -693,12 +693,12 @@ function TableCard({
             href={table.qrLink}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
+            className="inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
           >
             <ExternalLink className="size-4 shrink-0" />
             <span className="truncate">Buka</span>
           </a>
-          <Button variant="outline" size="sm" className="h-10 min-w-0 rounded-xl px-2" onClick={() => onCopy(table.qrLink)}>
+          <Button variant="outline" size="sm" className="h-11 min-w-0 rounded-xl px-2" onClick={() => onCopy(table.qrLink)}>
             <Copy className="size-4 shrink-0" />
             <span className="truncate">Salin</span>
           </Button>
@@ -733,7 +733,7 @@ function TableActionMenu({
     <div className="relative">
       <button
         type="button"
-        className="premium-press flex h-10 w-11 items-center justify-center rounded-xl border border-border bg-background transition hover:border-primary/25 hover:bg-secondary"
+        className="premium-press flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-background transition hover:border-primary/25 hover:bg-secondary"
         aria-label={`Action lanjutan ${table.name}`}
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
@@ -922,8 +922,8 @@ function PrintTip({ children }: { children: ReactNode }) {
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-soft dark:border-white/10">
-      <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+      <p className="text-xs font-medium leading-5 text-muted-foreground">{label}</p>
+      <p className="mt-1 break-words text-xl font-semibold tabular-nums">{value}</p>
     </div>
   );
 }
