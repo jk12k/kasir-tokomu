@@ -1,5 +1,4 @@
 -- Add optional QR menu customer/member registration.
-ALTER TYPE "Role" ADD VALUE 'MEMBER';
 
 CREATE TABLE "CustomerMember" (
     "id" TEXT NOT NULL,
