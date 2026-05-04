@@ -90,12 +90,14 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [memberRegisterOpen, setMemberRegisterOpen] = useState(false);
-  const [memberAuthTab, setMemberAuthTab] = useState<"register" | "login">("register");
+  const [memberAuthTab, setMemberAuthTab] = useState<"register" | "login">("login");
   const [memberOtpSent, setMemberOtpSent] = useState(false);
   const [memberOtpCode, setMemberOtpCode] = useState("");
+  const [memberOtpCooldownSeconds, setMemberOtpCooldownSeconds] = useState(0);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [registeredMember, setRegisteredMember] = useState<RegisteredMember | null>(null);
-  const [memberForm, setMemberForm] = useState({ name: "", phone: "", email: "" });
+  const [memberForm, setMemberForm] = useState({ name: "", phone: "", email: "", website: "" });
+  const [memberFormStartedAt, setMemberFormStartedAt] = useState(0);
   const [memberRegisterError, setMemberRegisterError] = useState("");
   const [memberRegisterLoading, setMemberRegisterLoading] = useState(false);
   const [customerName, setCustomerName] = useState("");
@@ -202,6 +204,22 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       active = false;
     };
   }, [memberStorageKey, outlet.slug]);
+
+  useEffect(() => {
+    if (!memberRegisterOpen || registeredMember) return;
+
+    setMemberFormStartedAt(Date.now());
+  }, [memberRegisterOpen, memberAuthTab, registeredMember]);
+
+  useEffect(() => {
+    if (!memberOtpCooldownSeconds) return;
+
+    const timeout = window.setTimeout(() => {
+      setMemberOtpCooldownSeconds((current) => Math.max(0, current - 1));
+    }, 1000);
+
+    return () => window.clearTimeout(timeout);
+  }, [memberOtpCooldownSeconds]);
 
   useEffect(() => {
     if (registeredMember && !customerName.trim()) {
@@ -373,7 +391,6 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
 
   const handleMemberOtpSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (memberAuthTab !== "register") return;
     if (memberRegisterLoading) return;
 
     if (memberOtpSent) {
@@ -390,8 +407,14 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
     const name = memberForm.name.trim();
     const email = memberForm.email.trim().toLowerCase();
     const phone = memberForm.phone.trim();
+    const website = memberForm.website.trim();
 
-    if (!name || !email) {
+    if (!email) {
+      setMemberRegisterError("Email wajib diisi.");
+      return;
+    }
+
+    if (!name && memberAuthTab === "register") {
       setMemberRegisterError("Nama dan email wajib diisi.");
       return;
     }
@@ -406,6 +429,11 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       return;
     }
 
+    if (memberFormStartedAt && Date.now() - memberFormStartedAt < 2 * 1000) {
+      setMemberRegisterError("Terlalu banyak percobaan. Coba lagi nanti.");
+      return;
+    }
+
     setMemberRegisterLoading(true);
     setMemberRegisterError("");
 
@@ -415,9 +443,12 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           outletSlug: outlet.slug,
-          name,
+          mode: memberAuthTab,
+          name: name || undefined,
           email,
-          phone: phone || undefined
+          phone: phone || undefined,
+          website,
+          formStartedAt: memberFormStartedAt || undefined
         })
       });
       const data = (await response.json().catch(() => ({}))) as {
@@ -436,12 +467,27 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
           return;
         }
 
+        if (data.code === "MEMBER_ALREADY_EXISTS") {
+          setMemberAuthTab("login");
+          setMemberOtpSent(false);
+          setMemberOtpCode("");
+          setMemberFormStartedAt(Date.now());
+          setMemberRegisterError(data.message ?? "Email ini sudah terdaftar. Silakan masuk dengan OTP.");
+          return;
+        }
+
+        if (data.code === "MEMBER_NOT_FOUND") {
+          setMemberRegisterError(data.message ?? "Email belum terdaftar. Silakan daftar member terlebih dahulu.");
+          return;
+        }
+
         setMemberRegisterError(formatApiError(data, "Kode OTP belum bisa dikirim."));
         return;
       }
 
       setMemberOtpSent(true);
       setMemberOtpCode("");
+      setMemberOtpCooldownSeconds(60);
       toast.success("Kode OTP dikirim ke email.", "Masukkan kode 6 digit untuk menyelesaikan pendaftaran.");
     } catch {
       setMemberRegisterError("Kode OTP belum bisa dikirim. Silakan coba lagi.");
@@ -454,9 +500,15 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
     const name = memberForm.name.trim();
     const email = memberForm.email.trim().toLowerCase();
     const phone = memberForm.phone.trim();
+    const website = memberForm.website.trim();
     const code = memberOtpCode.trim();
 
-    if (!name || !email) {
+    if (!email) {
+      setMemberRegisterError("Email wajib diisi.");
+      return;
+    }
+
+    if (!name && memberAuthTab === "register") {
       setMemberRegisterError("Nama dan email wajib diisi.");
       return;
     }
@@ -480,9 +532,12 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           outletSlug: outlet.slug,
-          name,
+          mode: memberAuthTab,
+          name: name || undefined,
           email,
           phone: phone || undefined,
+          website,
+          formStartedAt: memberFormStartedAt || undefined,
           code
         })
       });
@@ -503,6 +558,20 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
           return;
         }
 
+        if (data.code === "MEMBER_ALREADY_EXISTS") {
+          setMemberAuthTab("login");
+          setMemberOtpSent(false);
+          setMemberOtpCode("");
+          setMemberFormStartedAt(Date.now());
+          setMemberRegisterError(data.message ?? "Email ini sudah terdaftar. Silakan masuk.");
+          return;
+        }
+
+        if (data.code === "MEMBER_NOT_FOUND") {
+          setMemberRegisterError(data.message ?? "Email belum terdaftar. Silakan daftar member terlebih dahulu.");
+          return;
+        }
+
         setMemberRegisterError(formatApiError(data, "Verifikasi OTP belum bisa diproses."));
         return;
       }
@@ -514,7 +583,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       }
       setMemberRegisterOpen(false);
       resetMemberRegistrationForm();
-      toast.success("Berhasil daftar member.", `Halo, ${member.name}.`);
+      toast.success(memberAuthTab === "login" ? "Berhasil masuk member." : "Berhasil daftar member.", `Halo, ${member.name}.`);
     } catch {
       setMemberRegisterError("Verifikasi OTP belum bisa diproses. Silakan coba lagi.");
     } finally {
@@ -538,10 +607,12 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
   };
 
   const resetMemberRegistrationForm = () => {
-    setMemberForm({ name: "", phone: "", email: "" });
+    setMemberForm({ name: "", phone: "", email: "", website: "" });
     setMemberOtpCode("");
     setMemberOtpSent(false);
-    setMemberAuthTab("register");
+    setMemberOtpCooldownSeconds(0);
+    setMemberFormStartedAt(Date.now());
+    setMemberAuthTab("login");
   };
 
   const handleCheckout = async () => {
@@ -1087,143 +1158,162 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             </div>
           ) : (
             <>
-          <div className="grid grid-cols-2 rounded-2xl bg-secondary p-1">
-            <button
-              type="button"
-              className={cn(
-                "h-10 rounded-xl text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                memberAuthTab === "register" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              )}
-              onClick={() => {
-                setMemberAuthTab("register");
-                setMemberRegisterError("");
-              }}
-            >
-              Daftar
-            </button>
-            <button
-              type="button"
-              className={cn(
-                "h-10 rounded-xl text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                memberAuthTab === "login" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              )}
-              onClick={() => {
-                setMemberAuthTab("login");
-                setMemberRegisterError("");
-              }}
-            >
-              Masuk
-            </button>
-          </div>
-
-          {memberAuthTab === "login" ? (
-            <div className="rounded-2xl bg-secondary p-4 text-sm leading-6 text-muted-foreground">
-              Masuk member belum tersedia. Anda tetap bisa pesan sebagai guest tanpa membuat akun.
-            </div>
-          ) : (
-            <form className="space-y-4" onSubmit={handleMemberOtpSubmit}>
-          <div className="rounded-2xl bg-secondary p-4 text-sm leading-6 text-muted-foreground">
-            Register member hanya aktif dari sesi QR meja ini. Anda tetap bisa pesan sebagai guest tanpa daftar.
-          </div>
-          <label className="block space-y-2" htmlFor="member-name">
-            <span className="text-sm font-medium">
-              Nama <span className="text-destructive">*</span>
-            </span>
-            <Input
-              id="member-name"
-              value={memberForm.name}
-              onChange={(event) => {
-                setMemberForm((current) => ({ ...current, name: event.target.value }));
-                if (memberRegisterError) setMemberRegisterError("");
-              }}
-              placeholder="Contoh: Raka"
-              autoComplete="name"
-            />
-          </label>
-          <label className="block space-y-2" htmlFor="member-email">
-            <span className="text-sm font-medium">
-              Email <span className="text-destructive">*</span>
-            </span>
-            <Input
-              id="member-email"
-              value={memberForm.email}
-              onChange={(event) => {
-                setMemberForm((current) => ({ ...current, email: event.target.value }));
-                if (memberRegisterError) setMemberRegisterError("");
-              }}
-              placeholder="nama@email.com"
-              type="email"
-              autoComplete="email"
-              disabled={memberOtpSent}
-            />
-          </label>
-          <label className="block space-y-2" htmlFor="member-phone">
-            <span className="text-sm font-medium">Nomor WhatsApp opsional</span>
-            <Input
-              id="member-phone"
-              value={memberForm.phone}
-              onChange={(event) => {
-                setMemberForm((current) => ({ ...current, phone: event.target.value }));
-                if (memberRegisterError) setMemberRegisterError("");
-              }}
-              placeholder="Contoh: 081234567890"
-              inputMode="tel"
-              autoComplete="tel"
-            />
-          </label>
-          {/* TODO: WhatsApp OTP resmi memerlukan WhatsApp Business Platform/BSP dan biasanya berbayar per authentication template message. */}
-          {memberOtpSent ? (
-            <div className="space-y-3 rounded-2xl border border-border bg-background p-3">
-              <label className="block space-y-2" htmlFor="member-otp-code">
-                <span className="text-sm font-medium">
-                  Kode OTP <span className="text-destructive">*</span>
-                </span>
-                <Input
-                  id="member-otp-code"
-                  value={memberOtpCode}
-                  onChange={(event) => {
-                    setMemberOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6));
-                    if (memberRegisterError) setMemberRegisterError("");
+              <div className="grid grid-cols-2 rounded-2xl bg-secondary p-1">
+                <button
+                  type="button"
+                  className={cn(
+                    "h-10 rounded-xl text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    memberAuthTab === "login" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  )}
+                  onClick={() => {
+                    setMemberAuthTab("login");
+                    setMemberOtpSent(false);
+                    setMemberOtpCode("");
+                    setMemberOtpCooldownSeconds(0);
+                    setMemberRegisterError("");
+                    setMemberFormStartedAt(Date.now());
                   }}
-                  placeholder="6 digit"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                />
-              </label>
-              <button
-                type="button"
-                className="text-xs font-semibold text-primary transition hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={sendMemberOtp}
-                disabled={memberRegisterLoading}
-              >
-                Kirim ulang kode
-              </button>
-            </div>
-          ) : null}
-          {memberRegisterError ? (
-            <div className="rounded-2xl bg-destructive/10 p-3 text-sm leading-6 text-destructive">
-              <div className="flex items-start gap-2">
-                <CircleAlert className="mt-0.5 size-4 shrink-0" />
-                <span>{memberRegisterError}</span>
+                >
+                  Masuk
+                </button>
+                <button
+                  type="button"
+                  className={cn(
+                    "h-10 rounded-xl text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    memberAuthTab === "register" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  )}
+                  onClick={() => {
+                    setMemberAuthTab("register");
+                    setMemberOtpSent(false);
+                    setMemberOtpCode("");
+                    setMemberOtpCooldownSeconds(0);
+                    setMemberRegisterError("");
+                    setMemberFormStartedAt(Date.now());
+                  }}
+                >
+                  Daftar
+                </button>
               </div>
-            </div>
-          ) : null}
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              onClick={() => setMemberRegisterOpen(false)}
-              disabled={memberRegisterLoading}
-            >
-              Nanti saja
-            </Button>
-            <Button type="submit" size="lg" disabled={memberRegisterLoading || accessExpired}>
-              {memberRegisterLoading ? "Memproses..." : memberOtpSent ? "Verifikasi OTP" : "Kirim kode OTP"}
-            </Button>
-          </div>
-        </form>
-          )}
+
+              <form className="space-y-4" onSubmit={handleMemberOtpSubmit}>
+                <div className="rounded-2xl bg-secondary p-4 text-sm leading-6 text-muted-foreground">
+                  {memberAuthTab === "login"
+                    ? "Masuk memakai OTP email yang terdaftar sebagai member outlet ini. Anda tetap bisa pesan sebagai guest tanpa masuk."
+                    : "Register member hanya aktif dari sesi QR meja ini. Anda tetap bisa pesan sebagai guest tanpa daftar."}
+                </div>
+                {memberAuthTab === "register" ? (
+                  <label className="block space-y-2" htmlFor="member-name">
+                    <span className="text-sm font-medium">
+                      Nama <span className="text-destructive">*</span>
+                    </span>
+                    <Input
+                      id="member-name"
+                      value={memberForm.name}
+                      onChange={(event) => {
+                        setMemberForm((current) => ({ ...current, name: event.target.value }));
+                        if (memberRegisterError) setMemberRegisterError("");
+                      }}
+                      placeholder="Contoh: Raka"
+                      autoComplete="name"
+                    />
+                  </label>
+                ) : null}
+                <label className="block space-y-2" htmlFor="member-email">
+                  <span className="text-sm font-medium">
+                    Email <span className="text-destructive">*</span>
+                  </span>
+                  <Input
+                    id="member-email"
+                    value={memberForm.email}
+                    onChange={(event) => {
+                      setMemberForm((current) => ({ ...current, email: event.target.value }));
+                      if (memberRegisterError) setMemberRegisterError("");
+                    }}
+                    placeholder="nama@email.com"
+                    type="email"
+                    autoComplete="email"
+                    disabled={memberOtpSent}
+                  />
+                </label>
+                {memberAuthTab === "register" ? (
+                  <label className="block space-y-2" htmlFor="member-phone">
+                    <span className="text-sm font-medium">Nomor WhatsApp opsional</span>
+                    <Input
+                      id="member-phone"
+                      value={memberForm.phone}
+                      onChange={(event) => {
+                        setMemberForm((current) => ({ ...current, phone: event.target.value }));
+                        if (memberRegisterError) setMemberRegisterError("");
+                      }}
+                      placeholder="Contoh: 081234567890"
+                      inputMode="tel"
+                      autoComplete="tel"
+                    />
+                  </label>
+                ) : null}
+                <input
+                  aria-hidden="true"
+                  className="hidden"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={memberForm.website}
+                  onChange={(event) => setMemberForm((current) => ({ ...current, website: event.target.value }))}
+                  name="website"
+                />
+                {/* TODO: WhatsApp OTP resmi memerlukan WhatsApp Business Platform/BSP dan biasanya berbayar per authentication template message. */}
+                {memberOtpSent ? (
+                  <div className="space-y-3 rounded-2xl border border-border bg-background p-3">
+                    <label className="block space-y-2" htmlFor="member-otp-code">
+                      <span className="text-sm font-medium">
+                        Kode OTP <span className="text-destructive">*</span>
+                      </span>
+                      <Input
+                        id="member-otp-code"
+                        value={memberOtpCode}
+                        onChange={(event) => {
+                          setMemberOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+                          if (memberRegisterError) setMemberRegisterError("");
+                        }}
+                        placeholder="6 digit"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-primary transition hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:text-muted-foreground"
+                      onClick={sendMemberOtp}
+                      disabled={memberRegisterLoading || memberOtpCooldownSeconds > 0}
+                    >
+                      {memberOtpCooldownSeconds > 0
+                        ? `Tunggu ${memberOtpCooldownSeconds} detik sebelum kirim ulang.`
+                        : "Kirim ulang kode"}
+                    </button>
+                  </div>
+                ) : null}
+                {memberRegisterError ? (
+                  <div className="rounded-2xl bg-destructive/10 p-3 text-sm leading-6 text-destructive">
+                    <div className="flex items-start gap-2">
+                      <CircleAlert className="mt-0.5 size-4 shrink-0" />
+                      <span>{memberRegisterError}</span>
+                    </div>
+                  </div>
+                ) : null}
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setMemberRegisterOpen(false)}
+                    disabled={memberRegisterLoading}
+                  >
+                    Nanti saja
+                  </Button>
+                  <Button type="submit" size="lg" disabled={memberRegisterLoading || accessExpired}>
+                    {memberRegisterLoading ? "Memproses..." : memberOtpSent ? "Verifikasi OTP" : "Kirim kode OTP"}
+                  </Button>
+                </div>
+              </form>
             </>
           )}
         </div>

@@ -7,6 +7,7 @@ import {
   validateJsonBody
 } from "@/lib/api-utils";
 import { menuMemberVerifyOtpSchema } from "@/lib/api-validation";
+import { writeAuditLog } from "@/lib/audit-log";
 import {
   MEMBER_REGISTER_OTP_MAX_ATTEMPTS,
   MEMBER_REGISTER_OTP_PURPOSE,
@@ -20,12 +21,18 @@ import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const rateLimitedCode = "RATE_LIMITED";
+const otpLockedCode = "OTP_LOCKED";
+const memberAlreadyExistsCode = "MEMBER_ALREADY_EXISTS";
+const memberNotFoundCode = "MEMBER_NOT_FOUND";
+
 export async function POST(request: Request) {
   const clientIp = getClientIp(request);
   const limited = checkRateLimit({
     key: rateLimitKey("menu-member-otp-verify", clientIp),
     limit: 20,
-    windowMs: 10 * 60 * 1000
+    windowMs: 10 * 60 * 1000,
+    code: rateLimitedCode
   });
   if (limited) return limited;
 
@@ -42,13 +49,22 @@ export async function POST(request: Request) {
     if (!sessionResult.ok) return menuSessionJsonError(sessionResult.code);
 
     const { outlet } = sessionResult.session;
-    const { name, email, code } = parsed.data;
+    const { email, code, mode } = parsed.data;
+    const name = parsed.data.name ?? "";
     const phone = parsed.data.phone ?? null;
+
+    if (parsed.data.website || parsed.data.company) {
+      return apiSuccess({
+        success: true,
+        member: null
+      });
+    }
 
     const emailLimited = checkRateLimit({
       key: rateLimitKey("menu-member-otp-verify-email", outlet.id, email),
       limit: 12,
-      windowMs: 10 * 60 * 1000
+      windowMs: 10 * 60 * 1000,
+      code: rateLimitedCode
     });
     if (emailLimited) return emailLimited;
 
@@ -63,37 +79,75 @@ export async function POST(request: Request) {
     });
 
     if (!otp) {
-      return jsonError("Kode OTP tidak valid.", 400);
+      await writeMemberAudit(outlet.id, "MEMBER_OTP_FAILED", "OTP member tidak ditemukan.", { mode });
+      return memberJsonError("OTP_INVALID", "Kode OTP tidak valid.", 400);
     }
 
     if (otp.expiresAt.getTime() <= Date.now()) {
-      return jsonError("Kode OTP sudah kedaluwarsa. Kirim ulang kode.", 400);
+      await writeMemberAudit(outlet.id, "MEMBER_OTP_FAILED", "OTP member kedaluwarsa.", { mode });
+      return memberJsonError("OTP_EXPIRED", "Kode OTP sudah kedaluwarsa. Kirim ulang kode.", 400);
     }
 
     if (otp.attempts >= MEMBER_REGISTER_OTP_MAX_ATTEMPTS) {
-      return jsonError("Terlalu banyak percobaan kode OTP. Kirim ulang kode.", 429);
+      await writeMemberAudit(outlet.id, "MEMBER_OTP_FAILED", "OTP member terkunci.", { mode });
+      return memberJsonError(otpLockedCode, "Terlalu banyak percobaan kode. Kirim ulang OTP.", 429);
     }
 
     const validCode = await verifyMemberOtpCode(code, otp.codeHash);
     if (!validCode) {
+      const nextAttempts = otp.attempts + 1;
       await prisma.customerEmailOtp.update({
         where: { id: otp.id },
         data: { attempts: { increment: 1 } }
       });
-      return jsonError("Kode OTP tidak valid.", 400);
+      await writeMemberAudit(outlet.id, "MEMBER_OTP_FAILED", "OTP member salah.", { mode, attempts: nextAttempts });
+
+      if (nextAttempts >= MEMBER_REGISTER_OTP_MAX_ATTEMPTS) {
+        return memberJsonError(otpLockedCode, "Terlalu banyak percobaan kode. Kirim ulang OTP.", 429);
+      }
+
+      return memberJsonError("OTP_INVALID", "Kode OTP tidak valid.", 400);
     }
 
     const member = await prisma.$transaction(async (tx) => {
       const existingByEmail = await tx.customerMember.findFirst({
         where: {
           outletId: outlet.id,
-          email
+          email,
+          isActive: true
         },
-        select: { id: true }
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          email: true,
+          role: true
+        }
       });
 
+      if (mode === "login") {
+        if (!existingByEmail) {
+          throw new MemberRegistrationConflictError(
+            "Email belum terdaftar. Silakan daftar member terlebih dahulu.",
+            memberNotFoundCode,
+            404
+          );
+        }
+
+        await tx.customerEmailOtp.update({
+          where: { id: otp.id },
+          data: { consumedAt: new Date() }
+        });
+
+        return existingByEmail;
+      }
+
       if (existingByEmail) {
-        throw new MemberRegistrationConflictError("Email sudah terdaftar sebagai member outlet ini.");
+        throw new MemberRegistrationConflictError(
+          "Email ini sudah terdaftar. Silakan masuk dengan OTP.",
+          memberAlreadyExistsCode,
+          409
+        );
       }
 
       if (phone) {
@@ -108,7 +162,11 @@ export async function POST(request: Request) {
         });
 
         if (existingByPhone) {
-          throw new MemberRegistrationConflictError("Nomor WhatsApp sudah terdaftar sebagai member outlet ini.");
+          throw new MemberRegistrationConflictError(
+            "Nomor WhatsApp sudah terdaftar sebagai member outlet ini.",
+            memberAlreadyExistsCode,
+            409
+          );
         }
       }
 
@@ -136,6 +194,11 @@ export async function POST(request: Request) {
       });
     });
 
+    await writeMemberAudit(outlet.id, mode === "login" ? "MEMBER_OTP_VERIFIED" : "MEMBER_REGISTERED", "OTP member terverifikasi.", {
+      mode,
+      memberId: member.id
+    });
+
     const response = apiSuccess(
       {
         success: true,
@@ -160,11 +223,11 @@ export async function POST(request: Request) {
     return response;
   } catch (error) {
     if (error instanceof MemberRegistrationConflictError) {
-      return jsonError(error.message, 409);
+      return memberJsonError(error.code, error.message, error.status);
     }
 
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return jsonError("Email atau nomor WhatsApp sudah terdaftar sebagai member outlet ini.", 409);
+      return memberJsonError(memberAlreadyExistsCode, "Email atau nomor WhatsApp sudah terdaftar sebagai member outlet ini.", 409);
     }
 
     if (isDatabaseUnavailableError(error)) {
@@ -179,4 +242,39 @@ export async function POST(request: Request) {
   }
 }
 
-class MemberRegistrationConflictError extends Error {}
+function memberJsonError(code: string, message: string, status = 400) {
+  return Response.json(
+    {
+      ok: false,
+      code,
+      message,
+      error: message
+    },
+    { status }
+  );
+}
+
+async function writeMemberAudit(
+  outletId: string,
+  action: string,
+  message: string,
+  metadata: Record<string, string | number | boolean | null>
+) {
+  await writeAuditLog({
+    outletId,
+    action,
+    entityType: "CustomerMember",
+    message,
+    metadata
+  });
+}
+
+class MemberRegistrationConflictError extends Error {
+  constructor(
+    message: string,
+    public code = memberAlreadyExistsCode,
+    public status = 409
+  ) {
+    super(message);
+  }
+}

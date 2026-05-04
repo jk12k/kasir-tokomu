@@ -1,4 +1,4 @@
-import { PaymentStatus } from "@prisma/client";
+import { PaymentStatus, Role } from "@prisma/client";
 import {
   apiSuccess,
   databaseInactiveMessage,
@@ -26,6 +26,7 @@ import {
   menuSessionJsonError,
   validateMenuSession
 } from "@/lib/menu-session";
+import { getMemberSessionTokenFromRequest, verifyMemberSessionToken } from "@/lib/member-session";
 import { prisma } from "@/lib/prisma";
 import { generateQrPngDataUrl } from "@/lib/qr";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
@@ -66,12 +67,25 @@ export async function POST(request: Request) {
     const { outlet, table } = sessionResult.session;
     if (!table) return menuSessionJsonError(INVALID_MENU_SESSION_CODE);
 
-    const customerMember = customerMemberId
+    const memberSession = customerMemberId ? verifyMemberSessionToken(getMemberSessionTokenFromRequest(request)) : null;
+
+    if (
+      customerMemberId &&
+      (!memberSession ||
+        memberSession.memberId !== customerMemberId ||
+        memberSession.outletId !== outlet.id ||
+        memberSession.menuSessionId !== sessionResult.session.id)
+    ) {
+      return jsonError("Member tidak valid untuk outlet ini.", 403);
+    }
+
+    const customerMember = memberSession
       ? await prisma.customerMember.findFirst({
           where: {
-            id: customerMemberId,
+            id: memberSession.memberId,
             outletId: outlet.id,
-            isActive: true
+            isActive: true,
+            role: Role.MEMBER
           },
           select: { id: true }
         })

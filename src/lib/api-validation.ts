@@ -127,12 +127,30 @@ const optionalCustomerPhoneSchema = z
   )
   .optional();
 
-export const menuMemberSendOtpSchema = z.object({
-  outletSlug: trimmedString.min(1, "Outlet wajib diisi.").max(80),
-  name: trimmedString.min(1, "Nama pelanggan wajib diisi.").max(120),
-  email: customerEmailSchema,
-  phone: optionalCustomerPhoneSchema
-});
+const memberAuthModeSchema = z.enum(["login", "register"]).default("register");
+
+export const menuMemberSendOtpSchema = z
+  .object({
+    outletSlug: trimmedString.min(1, "Outlet wajib diisi.").max(80),
+    mode: memberAuthModeSchema,
+    name: z
+      .preprocess((value) => (value === null || value === "" ? undefined : value), trimmedString.min(1).max(120).optional())
+      .optional(),
+    email: customerEmailSchema,
+    phone: optionalCustomerPhoneSchema,
+    website: z.preprocess((value) => (typeof value === "string" ? value.trim() : ""), z.string().max(160).optional()).optional(),
+    company: z.preprocess((value) => (typeof value === "string" ? value.trim() : ""), z.string().max(160).optional()).optional(),
+    formStartedAt: z.coerce.number().int().positive().optional()
+  })
+  .superRefine((data, context) => {
+    if (data.mode === "register" && !data.name) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["name"],
+        message: "Nama pelanggan wajib diisi."
+      });
+    }
+  });
 
 export const menuMemberVerifyOtpSchema = menuMemberSendOtpSchema.extend({
   code: trimmedString.regex(/^\d{6}$/, "Kode OTP harus 6 digit.")

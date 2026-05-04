@@ -10,6 +10,7 @@ type RateLimitOptions = {
   limit: number;
   windowMs: number;
   message?: string;
+  code?: string;
 };
 
 const globalForRateLimit = globalThis as typeof globalThis & {
@@ -19,7 +20,7 @@ const globalForRateLimit = globalThis as typeof globalThis & {
 const store = globalForRateLimit.__poskasirRateLimitStore ?? new Map<string, RateLimitBucket>();
 globalForRateLimit.__poskasirRateLimitStore = store;
 
-export function checkRateLimit({ key, limit, windowMs, message }: RateLimitOptions) {
+export function checkRateLimit({ key, limit, windowMs, message, code }: RateLimitOptions) {
   const now = Date.now();
   const bucket = store.get(key);
 
@@ -30,7 +31,20 @@ export function checkRateLimit({ key, limit, windowMs, message }: RateLimitOptio
   }
 
   if (bucket.count >= limit) {
-    return jsonError(message ?? "Terlalu banyak percobaan. Coba lagi nanti.", 429);
+    const finalMessage = message ?? "Terlalu banyak percobaan. Coba lagi nanti.";
+    if (code) {
+      return Response.json(
+        {
+          ok: false,
+          code,
+          message: finalMessage,
+          error: finalMessage
+        },
+        { status: 429 }
+      );
+    }
+
+    return jsonError(finalMessage, 429);
   }
 
   bucket.count += 1;
