@@ -152,6 +152,8 @@ export type Transaction = {
   orderCode?: string;
   customerName?: string;
   amount: number;
+  paidAmount?: number;
+  changeAmount?: number;
   method: "cash" | "qris" | "card" | "transfer";
   status: "success" | "pending" | "failed" | "refunded";
   paidAt: string;

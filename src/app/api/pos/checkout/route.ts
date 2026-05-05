@@ -1,4 +1,4 @@
-import { OrderStatus, PaymentStatus, Role } from "@prisma/client";
+import { OrderStatus, PaymentMethod, PaymentStatus, Role } from "@prisma/client";
 import {
   apiSuccess,
   databaseInactiveMessage,
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     if (body.mode === "FINALIZE_ORDER") {
       const existingOrder = await prisma.order.findFirst({
         where: { id: body.orderId!, outletId: outlet.id },
-        select: { status: true }
+        select: { status: true, total: true }
       });
 
       if (!existingOrder) {
@@ -69,13 +69,19 @@ export async function POST(request: Request) {
         return jsonError("Order hanya bisa dibayar setelah status Siap.", 400);
       }
 
+      const tender = resolveTenderedAmount(paymentMethod, existingOrder.total, getTenderedAmount(body));
+      if (!tender.ok) {
+        return jsonError("Nominal pembayaran kurang.", 400);
+      }
+
       const order = await prisma.$transaction((tx) =>
         settlePaidOrder(tx, {
           orderId: body.orderId!,
           outletId: outlet.id,
           cashierId: auth.user.id,
           paymentMethod,
-          nextStatus: OrderStatus.COMPLETED
+          nextStatus: OrderStatus.COMPLETED,
+          paidAmount: tender.paidAmount
         })
       );
 
@@ -85,7 +91,7 @@ export async function POST(request: Request) {
         action: "ORDER_FINALIZE_PAYMENT",
         entityType: "Order",
         entityId: order.id,
-        metadata: { code: order.code, total: order.total, paymentMethod }
+        metadata: { code: order.code, total: order.total, paymentMethod, paidAmount: tender.paidAmount, changeAmount: tender.changeAmount }
       });
 
       return apiSuccess({
@@ -104,6 +110,10 @@ export async function POST(request: Request) {
       taxRate: outlet.taxRate,
       serviceRate: outlet.serviceRate
     });
+    const tender = resolveTenderedAmount(paymentMethod, totals.total, getTenderedAmount(body));
+    if (!tender.ok) {
+      return jsonError("Nominal pembayaran kurang.", 400);
+    }
     const now = new Date();
 
     const order = await prisma.$transaction(async (tx) => {
@@ -152,7 +162,8 @@ export async function POST(request: Request) {
         outletId: outlet.id,
         cashierId: auth.user.id,
         paymentMethod,
-        nextStatus: OrderStatus.COMPLETED
+        nextStatus: OrderStatus.COMPLETED,
+        paidAmount: tender.paidAmount
       });
     });
 
@@ -162,7 +173,7 @@ export async function POST(request: Request) {
       action: "POS_PAY_NOW",
       entityType: "Order",
       entityId: order.id,
-      metadata: { code: order.code, total: order.total, paymentMethod }
+      metadata: { code: order.code, total: order.total, paymentMethod, paidAmount: tender.paidAmount, changeAmount: tender.changeAmount }
     });
 
     return apiSuccess(
@@ -184,6 +195,10 @@ export async function POST(request: Request) {
     if (error instanceof OrderSettlementError) {
       if (error.code === "PRODUCT_NOT_FOUND") {
         return jsonError("Produk order tidak ditemukan untuk outlet ini.", 404);
+      }
+
+      if (error.code === "PAYMENT_UNDERPAID") {
+        return jsonError("Nominal pembayaran kurang.", 400);
       }
 
       return jsonError(error.message, 400);
@@ -208,4 +223,21 @@ export async function POST(request: Request) {
     }
     return jsonError("Checkout POS tidak valid.");
   }
+}
+
+function getTenderedAmount(body: { paidAmount?: number; tenderedAmount?: number }) {
+  return body.paidAmount ?? body.tenderedAmount;
+}
+
+function resolveTenderedAmount(paymentMethod: PaymentMethod, total: number, tenderedAmount?: number) {
+  const paidAmount = Math.max(0, Math.trunc(tenderedAmount ?? total));
+  if (paymentMethod === PaymentMethod.CASH && paidAmount < total) {
+    return { ok: false as const };
+  }
+
+  return {
+    ok: true as const,
+    paidAmount,
+    changeAmount: Math.max(0, paidAmount - total)
+  };
 }

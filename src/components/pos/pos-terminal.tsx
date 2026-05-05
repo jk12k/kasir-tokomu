@@ -3,11 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CreditCard, Minus, PackageCheck, Plus, Printer, ShoppingCart, Store, Trash2, X } from "lucide-react";
+import { Banknote, CreditCard, Minus, PackageCheck, Plus, Printer, ShoppingCart, Store, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { SearchInput } from "@/components/ui/form";
+import { FormField, PremiumInput, SearchInput } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { ProductOptionSheet } from "@/components/menu/product-option-sheet";
@@ -25,6 +25,7 @@ import type { CartItem, Order, Product } from "@/types/outletmu";
 
 const productFallbackImage = "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80";
 const invalidCartItemCode = "INVALID_CART_ITEM";
+const cashQuickAmounts = [50000, 100000, 200000];
 type PosConfirmAction = "send" | "pay-now";
 type PosTerminalProps = {
   cartScope?: PosCartScope;
@@ -47,6 +48,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartHydrated, setCartHydrated] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "qris" | "card" | "transfer">("qris");
+  const [paidAmountInput, setPaidAmountInput] = useState("");
   const [orderMode, setOrderMode] = useState<"walk-in" | "takeaway">("walk-in");
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<PosConfirmAction | null>(null);
@@ -103,6 +105,10 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
   }, [cart, cartHydrated, cartScope]);
 
   useEffect(() => {
+    if (!cart.length) setPaidAmountInput("");
+  }, [cart.length]);
+
+  useEffect(() => {
     if (!cartHydrated || !productsSynced || !cart.length) return;
 
     const result = reconcileCartWithProducts(cart, products);
@@ -130,7 +136,11 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
   const serviceCharge = Math.round(subtotal * (mockOutlet.serviceChargePercent / 100));
   const tax = Math.round(subtotal * (mockOutlet.taxPercent / 100));
   const total = subtotal + serviceCharge + tax;
+  const paidAmount = useMemo(() => parseRupiahInput(paidAmountInput), [paidAmountInput]);
+  const changeAmount = paymentMethod === "cash" ? Math.max(0, paidAmount - total) : 0;
+  const cashPaymentInsufficient = paymentMethod === "cash" && cart.length > 0 && paidAmount < total;
   const actionLoading = pendingAction !== null;
+  const canPayNow = cart.length > 0 && !actionLoading && !cashPaymentInsufficient;
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const productCartQuantities = useMemo(() => {
     const quantities = new Map<string, number>();
@@ -193,6 +203,21 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
     });
   };
 
+  const selectPaymentMethod = (method: "cash" | "qris" | "card" | "transfer") => {
+    setPaymentMethod(method);
+    if (method !== "cash") {
+      setPaidAmountInput("");
+    }
+  };
+
+  const updatePaidAmount = (value: string) => {
+    setPaidAmountInput(formatRupiahInput(parseRupiahInput(value)));
+  };
+
+  const applyPaidAmount = (value: number) => {
+    setPaidAmountInput(formatRupiahInput(value));
+  };
+
   const sendToKitchen = async () => {
     if (!cart.length || pendingAction || actionLockRef.current) return;
 
@@ -241,6 +266,8 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
       setLastOrder(data.order);
       setLastTransactionId(null);
       setCart([]);
+      setPaymentMethod("qris");
+      setPaidAmountInput("");
       setMobileCartOpen(false);
       setConfirmAction(null);
       toast.success("Order dikirim ke kitchen.", `Order ${data.order.code} masuk antrean.`);
@@ -254,6 +281,10 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
 
   const payNow = async () => {
     if (!cart.length || pendingAction || actionLockRef.current) return;
+    if (cashPaymentInsufficient) {
+      toast.error("Nominal pembayaran kurang", "Uang dibayar pelanggan harus sama dengan atau lebih besar dari total belanja.");
+      return;
+    }
 
     actionLockRef.current = true;
     setPendingAction("pay-now");
@@ -266,6 +297,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           mode: "PAY_NOW",
           source: orderMode,
           paymentMethod,
+          paidAmount: paymentMethod === "cash" ? paidAmount : total,
           paymentStatus: "paid",
           items: cart.map((item) => ({
             productId: item.productId,
@@ -301,6 +333,8 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
       setLastOrder(data.order);
       setLastTransactionId(data.transactionId ?? null);
       setCart([]);
+      setPaymentMethod("qris");
+      setPaidAmountInput("");
       setMobileCartOpen(false);
       setConfirmAction(null);
       toast.success("Transaksi berhasil.", `Order ${data.order.code} sudah masuk omzet.`);
@@ -510,7 +544,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border hover:bg-secondary dark:border-white/10"
                   }`}
-                  onClick={() => setPaymentMethod(method)}
+                  onClick={() => selectPaymentMethod(method)}
                 >
                   {method}
                 </button>
@@ -520,6 +554,16 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
               <p className="rounded-xl bg-warning/10 px-3 py-2 text-xs leading-5 text-muted-foreground">
                 Pastikan pembayaran QRIS manual sudah masuk sebelum menyimpan transaksi.
               </p>
+            ) : null}
+            {paymentMethod === "cash" ? (
+              <CashPaymentPanel
+                total={total}
+                paidAmount={paidAmount}
+                paidAmountInput={paidAmountInput}
+                changeAmount={changeAmount}
+                onInputChange={updatePaidAmount}
+                onQuickAmount={applyPaidAmount}
+              />
             ) : null}
 
             <div className="rounded-xl bg-secondary p-3 text-sm">
@@ -570,7 +614,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                 <PackageCheck className="size-5" />
                 {pendingAction === "send" ? "Mengirim..." : "Kirim ke Kitchen"}
               </Button>
-              <Button size="lg" variant="outline" className="h-12 text-sm" disabled={!cart.length || actionLoading} onClick={() => setConfirmAction("pay-now")}>
+              <Button size="lg" variant="outline" className="h-12 text-sm" disabled={!canPayNow} onClick={() => setConfirmAction("pay-now")}>
                 <CreditCard className="size-5" />
                 {pendingAction === "pay-now" ? "Memproses..." : "Bayar Langsung"}
               </Button>
@@ -609,7 +653,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
               </button>
               <button
                 className="premium-press inline-flex h-11 items-center justify-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
-                disabled={actionLoading}
+                disabled={actionLoading || cashPaymentInsufficient}
                 onClick={() => setConfirmAction("pay-now")}
                 type="button"
               >
@@ -662,7 +706,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-background hover:bg-secondary"
                     }`}
-                    onClick={() => setPaymentMethod(method)}
+                    onClick={() => selectPaymentMethod(method)}
                   >
                     {method}
                   </button>
@@ -672,6 +716,16 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                 <p className="rounded-xl bg-warning/10 px-3 py-2 text-xs leading-5 text-muted-foreground">
                   Pastikan pembayaran QRIS manual sudah masuk sebelum menyimpan transaksi.
                 </p>
+              ) : null}
+              {paymentMethod === "cash" ? (
+                <CashPaymentPanel
+                  total={total}
+                  paidAmount={paidAmount}
+                  paidAmountInput={paidAmountInput}
+                  changeAmount={changeAmount}
+                  onInputChange={updatePaidAmount}
+                  onQuickAmount={applyPaidAmount}
+                />
               ) : null}
               <div className="rounded-2xl border border-border bg-secondary/78 p-4 text-sm">
                 <Row label="Subtotal" value={subtotal} />
@@ -690,7 +744,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                   <PackageCheck className="size-5" />
                   {pendingAction === "send" ? "Mengirim..." : "Kirim ke Kitchen"}
                 </Button>
-                <Button size="lg" variant="outline" className="h-12 w-full text-sm" disabled={!cart.length || actionLoading} onClick={() => setConfirmAction("pay-now")}>
+                <Button size="lg" variant="outline" className="h-12 w-full text-sm" disabled={!canPayNow} onClick={() => setConfirmAction("pay-now")}>
                   <CreditCard className="size-5" />
                   {pendingAction === "pay-now" ? "Memproses..." : "Bayar Langsung"}
                 </Button>
@@ -775,6 +829,8 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           tax={tax}
           total={total}
           paymentMethod={paymentMethod}
+          paidAmount={paymentMethod === "cash" ? paidAmount : undefined}
+          changeAmount={paymentMethod === "cash" ? changeAmount : undefined}
           note="Gunakan ini untuk item siap jual seperti pastry, minuman botol, atau produk display."
         />
       </ConfirmDialog>
@@ -786,6 +842,74 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
         onAdd={addConfiguredProduct}
       />
     </>
+  );
+}
+
+function CashPaymentPanel({
+  total,
+  paidAmount,
+  paidAmountInput,
+  changeAmount,
+  onInputChange,
+  onQuickAmount
+}: {
+  total: number;
+  paidAmount: number;
+  paidAmountInput: string;
+  changeAmount: number;
+  onInputChange: (value: string) => void;
+  onQuickAmount: (value: number) => void;
+}) {
+  const insufficient = paidAmount < total;
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-primary/15 bg-primary/5 p-3">
+      <FormField
+        label="Uang dibayar pelanggan"
+        error={insufficient ? "Nominal pembayaran kurang" : undefined}
+        helper={!insufficient ? "Masukkan nominal Rupiah penuh." : undefined}
+      >
+        <div className="relative">
+          <Banknote className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-primary" />
+          <PremiumInput
+            value={paidAmountInput}
+            onChange={(event) => onInputChange(event.target.value)}
+            placeholder="Rp 0"
+            inputMode="numeric"
+            className="pl-9 text-base font-semibold tabular-nums"
+          />
+        </div>
+      </FormField>
+
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          className="premium-press min-h-10 rounded-xl border border-primary/20 bg-background px-3 text-xs font-semibold text-primary transition hover:bg-primary/10"
+          onClick={() => onQuickAmount(total)}
+        >
+          Uang pas
+        </button>
+        {cashQuickAmounts.map((amount) => (
+          <button
+            key={amount}
+            type="button"
+            className="premium-press min-h-10 rounded-xl border border-border bg-background px-3 text-xs font-semibold text-foreground transition hover:bg-secondary"
+            onClick={() => onQuickAmount(amount)}
+          >
+            {formatCurrency(amount)}
+          </button>
+        ))}
+      </div>
+
+      <div className="rounded-xl bg-background/78 p-3 text-sm">
+        <Row label="Total belanja" value={total} />
+        <Row label="Uang dibayar" value={paidAmount} />
+        <div className="mt-2 flex items-center justify-between border-t border-border pt-2 font-semibold">
+          <span>Kembalian</span>
+          <span className="tabular-nums">{formatCurrency(changeAmount)}</span>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -822,6 +946,8 @@ function OrderConfirmDetails({
   tax,
   total,
   paymentMethod,
+  paidAmount,
+  changeAmount,
   note
 }: {
   items: CartItem[];
@@ -832,6 +958,8 @@ function OrderConfirmDetails({
   tax: number;
   total: number;
   paymentMethod?: "cash" | "qris" | "card" | "transfer";
+  paidAmount?: number;
+  changeAmount?: number;
   note?: string;
 }) {
   return (
@@ -841,6 +969,12 @@ function OrderConfirmDetails({
         <InfoPill label="Order type" value={orderMode === "takeaway" ? "Takeaway" : "Walk-in"} />
         {paymentMethod ? <InfoPill label="Metode bayar" value={paymentMethod.toUpperCase()} /> : null}
         <InfoPill label="Total estimasi" value={formatCurrency(total)} />
+        {paymentMethod === "cash" && typeof paidAmount === "number" ? (
+          <InfoPill label="Uang dibayar" value={formatCurrency(paidAmount)} />
+        ) : null}
+        {paymentMethod === "cash" && typeof changeAmount === "number" ? (
+          <InfoPill label="Kembalian" value={formatCurrency(changeAmount)} />
+        ) : null}
       </div>
       <div className="max-h-44 space-y-2 overflow-y-auto rounded-2xl border border-border bg-card/70 p-3">
         {items.map((item) => (
@@ -881,6 +1015,16 @@ function InfoPill({ label, value }: { label: string; value: string }) {
 
 function formatModifiers(item: CartItem) {
   return item.modifiers.map((modifier) => modifier.valueName).join(" · ");
+}
+
+function parseRupiahInput(value: string) {
+  const digits = value.replace(/\D/g, "");
+  if (!digits) return 0;
+  return Math.min(Number(digits), Number.MAX_SAFE_INTEGER);
+}
+
+function formatRupiahInput(value: number) {
+  return value > 0 ? formatCurrency(value) : "";
 }
 
 async function refreshCartAfterInvalidResponse(

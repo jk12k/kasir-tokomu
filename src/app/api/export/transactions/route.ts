@@ -53,6 +53,8 @@ export async function GET(request: Request) {
         tax: transaction.order.tax,
         service: transaction.order.serviceCharge,
         total: transaction.amount,
+        paidAmount: transaction.paidAmount ?? transaction.amount,
+        changeAmount: transaction.changeAmount,
         status: transaction.status
       }))
     );

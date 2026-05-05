@@ -394,20 +394,22 @@ model OrderItemModifier {
 }
 
 model Transaction {
-  id         String            @id @default(cuid())
-  outletId   String
-  orderId    String            @unique
-  amount     Int
-  method     PaymentMethod
-  status     TransactionStatus @default(SUCCESS)
-  paidAt     DateTime?         @default(now())
-  cashierId  String?
-  voidedAt   DateTime?
-  voidReason String?
-  voidedById String?
-  outlet     Outlet            @relation(fields: [outletId], references: [id], onDelete: Cascade)
-  order      Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  createdAt  DateTime          @default(now())
+  id           String            @id @default(cuid())
+  outletId     String
+  orderId      String            @unique
+  amount       Int
+  paidAmount   Int?
+  changeAmount Int               @default(0)
+  method       PaymentMethod
+  status       TransactionStatus @default(SUCCESS)
+  paidAt       DateTime?         @default(now())
+  cashierId    String?
+  voidedAt     DateTime?
+  voidReason   String?
+  voidedById   String?
+  outlet       Outlet            @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  order        Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdAt    DateTime          @default(now())
 
   @@index([outletId, paidAt])
 }

@@ -11,7 +11,7 @@ const settledOrderInclude = {
 
 export class OrderSettlementError extends Error {
   constructor(
-    public readonly code: "ORDER_NOT_FOUND" | "PRODUCT_NOT_FOUND" | "ORDER_CANCELLED",
+    public readonly code: "ORDER_NOT_FOUND" | "PRODUCT_NOT_FOUND" | "ORDER_CANCELLED" | "PAYMENT_UNDERPAID",
     message: string
   ) {
     super(message);
@@ -25,13 +25,15 @@ export async function settlePaidOrder(
     outletId,
     cashierId,
     paymentMethod,
-    nextStatus = OrderStatus.COMPLETED
+    nextStatus = OrderStatus.COMPLETED,
+    paidAmount
   }: {
     orderId: string;
     outletId: string;
     cashierId?: string;
     paymentMethod: PaymentMethod;
     nextStatus?: OrderStatus;
+    paidAmount?: number;
   }
 ) {
   const order = await tx.order.findFirst({
@@ -51,11 +53,18 @@ export async function settlePaidOrder(
   }
 
   if (!order.transaction) {
+    const normalizedPaidAmount = Math.max(0, Math.trunc(paidAmount ?? order.total));
+    if (paymentMethod === PaymentMethod.CASH && normalizedPaidAmount < order.total) {
+      throw new OrderSettlementError("PAYMENT_UNDERPAID", "Nominal pembayaran kurang.");
+    }
+
     await tx.transaction.create({
       data: {
         outletId,
         orderId: order.id,
         amount: order.total,
+        paidAmount: normalizedPaidAmount,
+        changeAmount: Math.max(0, normalizedPaidAmount - order.total),
         method: paymentMethod,
         status: TransactionStatus.SUCCESS,
         cashierId

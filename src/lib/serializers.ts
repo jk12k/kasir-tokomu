@@ -215,6 +215,8 @@ export function serializeTransaction(transaction: TransactionWithOrder, cashier?
     cashierId: transaction.cashierId ?? undefined,
     cashierName: cashier?.name ?? "System",
     amount: transaction.amount,
+    paidAmount: transaction.paidAmount ?? undefined,
+    changeAmount: transaction.changeAmount,
     method: transaction.method.toLowerCase(),
     status: transaction.status.toLowerCase(),
     paidAt: paidAt.toISOString(),

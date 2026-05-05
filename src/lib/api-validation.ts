@@ -11,6 +11,12 @@ const optionalNote = z
   .preprocess((value) => (value === null || value === "" ? undefined : value), trimmedString.max(240).optional())
   .optional();
 const nonNegativeInt = z.coerce.number().int().min(0);
+const optionalNonNegativeInt = z
+  .preprocess(
+    (value) => (value === null || value === "" || typeof value === "undefined" ? undefined : value),
+    z.coerce.number().int().min(0).optional()
+  )
+  .optional();
 const positiveInt = z.coerce.number().int().min(1);
 const optionalUrlLike = z
   .preprocess(
@@ -184,7 +190,9 @@ export const posOrderSchema = posOrderBaseSchema.extend({
 export const posCheckoutSchema = posOrderBaseSchema
   .extend({
     mode: z.preprocess(normalizeCheckoutModeInput, z.enum(["PAY_NOW", "FINALIZE_ORDER"])).default("PAY_NOW"),
-    orderId: optionalText
+    orderId: optionalText,
+    paidAmount: optionalNonNegativeInt,
+    tenderedAmount: optionalNonNegativeInt
   })
   .superRefine((value, context) => {
     if (value.mode === "FINALIZE_ORDER") {

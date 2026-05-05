@@ -34,6 +34,8 @@ export function ReceiptDocument({
   const order = transaction.order;
   const items = order?.items ?? [];
   const customerLabel = order?.table?.name ?? transaction.customerName ?? order?.customerName ?? "Walk-in / POS";
+  const paidAmount = transaction.paidAmount ?? transaction.amount;
+  const changeAmount = transaction.changeAmount ?? 0;
 
   useEffect(() => {
     if (!autoPrint || didAutoPrint.current) return;
@@ -131,6 +133,12 @@ export function ReceiptDocument({
             <span>Total</span>
             <span>{formatCurrency(transaction.total ?? order?.total ?? transaction.amount)}</span>
           </div>
+          {transaction.method === "cash" ? (
+            <>
+              <ReceiptRow label="Uang dibayar" value={formatCurrency(paidAmount)} />
+              <ReceiptRow label="Kembalian" value={formatCurrency(changeAmount)} />
+            </>
+          ) : null}
         </div>
 
         <footer className="pt-3 text-center text-[11px] leading-4 text-slate-600">

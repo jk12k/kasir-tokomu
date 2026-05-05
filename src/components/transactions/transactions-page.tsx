@@ -13,7 +13,7 @@ import { ReauthDialog } from "@/components/ui/reauth-dialog";
 import { DataTable, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { hasFreshReauth, withReauthHeader } from "@/lib/reauth-client";
-import { formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import type { Transaction } from "@/types/outletmu";
 
 const rangeOptions = [
@@ -173,42 +173,42 @@ export function TransactionsPage() {
 
   return (
     <>
-      <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <Card>
-          <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
-            <SegmentedChoice value={range} options={rangeOptions} onChange={setRange} />
-            <form className="flex min-w-0 flex-col gap-2 sm:flex-row lg:w-[420px]" onSubmit={submitSearch}>
+      <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <Card className="overflow-hidden">
+          <CardContent className="flex flex-col gap-3 p-3 sm:p-4 xl:flex-row xl:items-center xl:justify-between">
+            <SegmentedChoice value={range} options={rangeOptions} onChange={setRange} className="shrink-0" />
+            <form className="flex min-w-0 flex-col gap-2 sm:flex-row xl:w-[440px]" onSubmit={submitSearch}>
               <label className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <PremiumInput
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Cari nomor, customer, kasir"
-                  className="pl-9"
+                  className="h-11 pl-9"
                 />
               </label>
-              <Button type="submit" variant="outline">
+              <Button type="submit" variant="outline" className="h-11 px-5">
                 Cari
               </Button>
             </form>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="flex items-center justify-between gap-3 p-4">
+        <Card className="overflow-hidden">
+          <CardContent className="flex h-full items-center justify-between gap-3 p-4">
             <div>
-              <p className="text-sm font-semibold text-muted-foreground">Total paid</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums">{formatCurrency(paidTotal)}</p>
+              <p className="text-xs font-semibold uppercase text-muted-foreground">Total paid</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums tracking-normal">{formatCurrency(paidTotal)}</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex shrink-0 gap-2">
               {canExport ? (
                 <a href={`/api/export/transactions?range=${encodeURIComponent(range)}`}>
-                  <Button variant="outline" size="icon" aria-label="Export CSV transaksi">
+                  <Button variant="outline" size="icon" className="rounded-xl" aria-label="Export CSV transaksi">
                     <FileDown className="size-4" />
                   </Button>
                 </a>
               ) : null}
-              <Button variant="outline" size="icon" aria-label="Refresh transaksi" onClick={loadTransactions} disabled={loading}>
+              <Button variant="outline" size="icon" className="rounded-xl" aria-label="Refresh transaksi" onClick={loadTransactions} disabled={loading}>
                 <RefreshCcw className="size-4" />
               </Button>
             </div>
@@ -216,19 +216,24 @@ export function TransactionsPage() {
         </Card>
       </section>
 
-      <Card className="mt-4">
-        <CardHeader className="flex flex-row items-start justify-between gap-3">
+      <Card className="mt-4 overflow-hidden">
+        <CardHeader className="flex flex-col gap-3 border-b border-border/70 p-4 sm:p-5 md:flex-row md:items-start md:justify-between">
           <div>
-            <CardTitle>Riwayat transaksi</CardTitle>
+            <CardTitle className="text-lg">Riwayat transaksi</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">{totalCount} transaksi selesai untuk filter aktif.</p>
           </div>
+          <span className="inline-flex w-fit rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-muted-foreground">
+            {transactions.length} tampil
+          </span>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {loading ? (
-            <SkeletonRows />
+            <div className="p-4 sm:p-5">
+              <SkeletonRows />
+            </div>
           ) : transactions.length ? (
             <>
-              <div className="space-y-3 md:hidden">
+              <div className="space-y-3 p-3 sm:p-4 md:hidden">
                 {transactions.map((transaction) => (
                   <TransactionMobileCard
                     key={transaction.id}
@@ -246,9 +251,9 @@ export function TransactionsPage() {
                 ))}
               </div>
 
-              <div className="hidden md:block">
-                <DataTable>
-                  <THead>
+              <div className="hidden p-2 md:block">
+                <DataTable className="min-w-[880px]">
+                  <THead className="bg-secondary/55 text-xs uppercase">
                     <TR>
                       <TH>Nomor</TH>
                       <TH>Waktu</TH>
@@ -259,35 +264,35 @@ export function TransactionsPage() {
                       <TH className="text-right">Aksi</TH>
                     </TR>
                   </THead>
-                  <TBody>
+                  <TBody className="divide-y divide-border/70">
                     {transactions.map((transaction) => (
-                      <TR key={transaction.id}>
-                        <TD>
-                          <p className="font-semibold">{transaction.transactionNumber ?? transaction.orderCode ?? transaction.id.slice(0, 8)}</p>
-                          <p className="text-xs text-muted-foreground">{transaction.customerName ?? "Walk-in / POS"}</p>
+                      <TR key={transaction.id} className="transition hover:bg-secondary/45">
+                        <TD className="min-w-[180px]">
+                          <p className="font-semibold leading-5">{transaction.transactionNumber ?? transaction.orderCode ?? transaction.id.slice(0, 8)}</p>
+                          <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{transaction.customerName ?? "Walk-in / POS"}</p>
                         </TD>
-                        <TD className="text-sm">{formatDateTime(transaction.paidAt, outletTimezone)}</TD>
-                        <TD>{transaction.cashierName ?? "System"}</TD>
+                        <TD className="min-w-[150px] text-sm text-muted-foreground">{formatDateTime(transaction.paidAt, outletTimezone)}</TD>
+                        <TD className="min-w-[120px] font-medium">{transaction.cashierName ?? "System"}</TD>
                         <TD>
-                          <Badge variant="outline">{transaction.method.toUpperCase()}</Badge>
+                          <PaymentMethodBadge method={transaction.method} />
                         </TD>
                         <TD>
                           <TransactionStatusBadge status={transaction.status} />
                         </TD>
-                        <TD className="text-right font-semibold tabular-nums">{formatCurrency(transaction.amount)}</TD>
+                        <TD className="text-right text-base font-semibold tabular-nums">{formatCurrency(transaction.amount)}</TD>
                         <TD>
-                          <div className="flex justify-end gap-1.5">
+                          <div className="ml-auto inline-flex items-center justify-end gap-1 rounded-xl border border-border/70 bg-background/72 p-1">
                             <Button
                               variant="ghost"
                               size="iconSm"
-                              className="text-muted-foreground hover:text-foreground"
+                              className="size-9 rounded-lg text-muted-foreground hover:text-foreground"
                               aria-label="Detail transaksi"
                               onClick={() => openDetail(transaction)}
                             >
                               <Eye className="size-4" />
                             </Button>
                             <Link href={`/transactions/${transaction.id}/receipt`} aria-label="Print ulang struk">
-                              <Button variant="ghost" size="iconSm" className="text-muted-foreground hover:text-foreground">
+                              <Button variant="ghost" size="iconSm" className="size-9 rounded-lg text-muted-foreground hover:text-foreground">
                                 <Printer className="size-4" />
                               </Button>
                             </Link>
@@ -295,7 +300,7 @@ export function TransactionsPage() {
                               <Button
                                 variant="ghost"
                                 size="iconSm"
-                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                className="size-9 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive"
                                 aria-label="Void transaksi"
                                 onClick={() => {
                                   requestReauth(() => {
@@ -316,7 +321,9 @@ export function TransactionsPage() {
               </div>
             </>
           ) : (
-            <EmptyState title="Belum ada transaksi" description="Transaksi paid/final akan muncul di sini." />
+            <div className="p-4 sm:p-5">
+              <EmptyState title="Belum ada transaksi" description="Transaksi paid/final akan muncul di sini." />
+            </div>
           )}
         </CardContent>
       </Card>
@@ -365,6 +372,12 @@ export function TransactionsPage() {
                 <span>Total</span>
                 <span>{formatCurrency(selected.total ?? selected.order?.total ?? selected.amount)}</span>
               </div>
+              {selected.method === "cash" ? (
+                <>
+                  <SummaryRow label="Uang dibayar" value={selected.paidAmount ?? selected.amount} />
+                  <SummaryRow label="Kembalian" value={selected.changeAmount ?? 0} />
+                </>
+              ) : null}
             </div>
             {selected.status === "refunded" ? (
               <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
@@ -459,10 +472,33 @@ export function TransactionsPage() {
 }
 
 function TransactionStatusBadge({ status }: { status: Transaction["status"] }) {
-  if (status === "success") return <Badge variant="success">SUCCESS</Badge>;
-  if (status === "refunded") return <Badge variant="destructive">REFUNDED</Badge>;
-  if (status === "pending") return <Badge variant="warning">PENDING</Badge>;
-  return <Badge variant="secondary">{status.toUpperCase()}</Badge>;
+  const styles: Record<Transaction["status"], string> = {
+    success: "border-success/20 bg-success/10 text-success",
+    pending: "border-warning/25 bg-warning/15 text-amber-700 dark:text-amber-300",
+    failed: "border-border bg-secondary text-secondary-foreground",
+    refunded: "border-destructive/20 bg-destructive/10 text-destructive"
+  };
+
+  return (
+    <Badge variant="outline" className={cn("min-w-[84px] justify-center px-2.5 py-1", styles[status])}>
+      {status === "refunded" ? "VOID" : status.toUpperCase()}
+    </Badge>
+  );
+}
+
+function PaymentMethodBadge({ method }: { method: Transaction["method"] }) {
+  const styles: Record<Transaction["method"], string> = {
+    qris: "border-primary/20 bg-primary/10 text-primary",
+    cash: "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    card: "border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+    transfer: "border-violet-500/20 bg-violet-500/10 text-violet-700 dark:text-violet-300"
+  };
+
+  return (
+    <Badge variant="outline" className={cn("min-w-[76px] justify-center px-2.5 py-1", styles[method])}>
+      {method.toUpperCase()}
+    </Badge>
+  );
 }
 
 function TransactionMobileCard({
@@ -479,7 +515,7 @@ function TransactionMobileCard({
   onVoid: () => void;
 }) {
   return (
-    <article className="rounded-2xl border border-border bg-background/62 p-3 shadow-soft dark:bg-background/34">
+    <article className="rounded-2xl border border-border bg-background/72 p-3 shadow-soft dark:bg-background/34">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold">{transaction.transactionNumber ?? transaction.orderCode ?? transaction.id.slice(0, 8)}</h3>
@@ -489,7 +525,12 @@ function TransactionMobileCard({
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
         <Info label="Total" value={formatCurrency(transaction.amount)} />
-        <Info label="Metode" value={transaction.method.toUpperCase()} />
+        <div className="rounded-2xl border border-border bg-background/72 p-3">
+          <p className="text-xs font-semibold uppercase text-muted-foreground">Metode</p>
+          <div className="mt-1">
+            <PaymentMethodBadge method={transaction.method} />
+          </div>
+        </div>
         <Info label="Waktu" value={formatDateTime(transaction.paidAt, outletTimezone)} />
         <Info label="Kasir" value={transaction.cashierName ?? "System"} />
       </div>
