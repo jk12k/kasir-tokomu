@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { MemberDashboard } from "@/components/menu/member-dashboard";
 import { getMemberAccessByTokens, serializeMemberBalanceLedger, serializeMemberProfile } from "@/lib/member-access";
 import { MEMBER_SESSION_COOKIE_NAME } from "@/lib/member-session";
+import { serializeMemberTopUpTransaction } from "@/lib/member-topup";
 import { MENU_SESSION_COOKIE_NAME, MENU_SESSION_EXPIRED_CODE } from "@/lib/menu-session";
 import { prisma } from "@/lib/prisma";
 import { serializeTransaction } from "@/lib/serializers";
@@ -63,7 +64,7 @@ export default async function MemberDashboardPage({ params }: MemberDashboardPag
     );
   }
 
-  const [transactions, ledger] = await Promise.all([
+  const [transactions, ledger, topUps] = await Promise.all([
     prisma.transaction.findMany({
       where: {
         outletId: access.member.outletId,
@@ -82,6 +83,14 @@ export default async function MemberDashboardPage({ params }: MemberDashboardPag
       },
       orderBy: { createdAt: "desc" },
       take: 100
+    }),
+    prisma.topUpTransaction.findMany({
+      where: {
+        outletId: access.member.outletId,
+        memberId: access.member.id
+      },
+      orderBy: { createdAt: "desc" },
+      take: 20
     })
   ]);
 
@@ -111,6 +120,7 @@ export default async function MemberDashboardPage({ params }: MemberDashboardPag
         serializeTransaction(transaction, transaction.cashierId ? cashierById.get(transaction.cashierId) : null)
       )}
       ledger={ledger.map(serializeMemberBalanceLedger)}
+      topUps={topUps.map(serializeMemberTopUpTransaction)}
       menuSessionExpiresAt={access.menuSession.expiresAt.toISOString()}
     />
   );

@@ -179,6 +179,15 @@ export const mockPaymentConfirmSchema = z.object({
   token: trimmedString.min(32, "Token QR demo tidak valid.").max(160, "Token QR demo terlalu panjang.")
 });
 
+export const memberTopUpCreateSchema = z.object({
+  outletSlug: trimmedString.min(1, "Outlet wajib diisi.").max(80),
+  amount: positiveInt.max(100_000_000, "Nominal top up terlalu besar.")
+});
+
+export const memberTopUpMockConfirmSchema = mockPaymentConfirmSchema.extend({
+  outletSlug: trimmedString.min(1, "Outlet wajib diisi.").max(80)
+});
+
 const staffPaymentMethodSchema = z
   .preprocess(normalizePaymentMethodInput, z.nativeEnum(PaymentMethod))
   .refine((method) => method !== PaymentMethod.MEMBER_BALANCE, {
@@ -253,11 +262,6 @@ export const inventoryWasteSchema = z.object({
 
 export const transactionVoidSchema = z.object({
   reason: trimmedString.min(5, "Alasan void minimal 5 karakter.").max(240)
-});
-
-export const memberTopupSchema = z.object({
-  amount: positiveInt.max(100_000_000, "Nominal top up terlalu besar."),
-  note: trimmedString.min(3, "Catatan top up wajib diisi.").max(240, "Catatan terlalu panjang.")
 });
 
 const staffRoleSchema = z.enum(["ADMIN", "OWNER", "MANAGER", "CASHIER", "KITCHEN", "STAFF"]).transform((role) => role as Role);

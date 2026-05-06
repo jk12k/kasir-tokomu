@@ -24,6 +24,13 @@ enum MemberBalanceLedgerType {
   ADJUSTMENT
 }
 
+enum TopUpTransactionStatus {
+  PENDING
+  PAID
+  EXPIRED
+  FAILED
+}
+
 enum Plan {
   STARTER
   POS_BASIC
@@ -129,31 +136,32 @@ model TwoFactorRecoveryCode {
 }
 
 model Outlet {
-  id                     String           @id @default(cuid())
-  slug                   String           @unique
+  id                     String                        @id @default(cuid())
+  slug                   String                        @unique
   name                   String
-  brandName              String           @default("Outletmu")
-  type                   String           @default("cafe")
+  brandName              String                        @default("Outletmu")
+  type                   String                        @default("cafe")
   logoUrl                String?
   coverUrl               String?
   address                String
   city                   String
   whatsapp               String?
   phone                  String?
-  isOpen                 Boolean          @default(true)
-  openHours              String           @default("08.00 - 22.00")
-  timezone               String           @default("Asia/Jakarta")
-  averagePrepTimeMinutes Int              @default(18)
-  taxRate                Float            @default(10)
-  serviceRate            Float            @default(5)
-  qrisEnabled            Boolean          @default(true)
-  receiptPaperSize       String           @default("58mm")
-  receiptAutoPrint       Boolean          @default(false)
+  isOpen                 Boolean                       @default(true)
+  openHours              String                        @default("08.00 - 22.00")
+  timezone               String                        @default("Asia/Jakarta")
+  averagePrepTimeMinutes Int                           @default(18)
+  taxRate                Float                         @default(10)
+  serviceRate            Float                         @default(5)
+  qrisEnabled            Boolean                       @default(true)
+  receiptPaperSize       String                        @default("58mm")
+  receiptAutoPrint       Boolean                       @default(false)
   members                OutletMember[]
   tables                 OutletTable[]
   menuSessions           MenuSession[]
   customerMembers        CustomerMember[]
   memberBalanceLedgers   CustomerMemberBalanceLedger[]
+  topUpTransactions      TopUpTransaction[]
   categories             Category[]
   products               Product[]
   orders                 Order[]
@@ -161,8 +169,8 @@ model Outlet {
   stockLogs              StockLog[]
   auditLogs              AuditLog[]
   subscription           Subscription?
-  createdAt              DateTime         @default(now())
-  updatedAt              DateTime         @updatedAt
+  createdAt              DateTime                      @default(now())
+  updatedAt              DateTime                      @updatedAt
 }
 
 model OutletMember {
@@ -217,20 +225,21 @@ model MenuSession {
 }
 
 model CustomerMember {
-  id              String    @id @default(cuid())
-  outletId        String
-  name            String
-  phone           String?
-  email           String?
-  emailVerifiedAt DateTime?
-  role            Role      @default(MEMBER)
-  balance         Int       @default(0)
-  isActive        Boolean   @default(true)
-  outlet          Outlet    @relation(fields: [outletId], references: [id], onDelete: Cascade)
-  orders          Order[]
-  balanceLedgers  CustomerMemberBalanceLedger[]
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id                String                        @id @default(cuid())
+  outletId          String
+  name              String
+  phone             String?
+  email             String?
+  emailVerifiedAt   DateTime?
+  role              Role                          @default(MEMBER)
+  balance           Int                           @default(0)
+  isActive          Boolean                       @default(true)
+  outlet            Outlet                        @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  orders            Order[]
+  balanceLedgers    CustomerMemberBalanceLedger[]
+  topUpTransactions TopUpTransaction[]
+  createdAt         DateTime                      @default(now())
+  updatedAt         DateTime                      @updatedAt
 
   @@unique([outletId, phone])
   @@unique([outletId, email])
@@ -255,6 +264,27 @@ model CustomerMemberBalanceLedger {
   @@index([outletId, createdAt])
   @@index([outletId, type])
   @@index([referenceId])
+}
+
+model TopUpTransaction {
+  id                String                 @id @default(cuid())
+  outletId          String
+  memberId          String
+  amount            Int
+  status            TopUpTransactionStatus @default(PENDING)
+  paymentMethod     String?
+  providerReference String?                @unique
+  expiresAt         DateTime
+  paidAt            DateTime?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  outlet            Outlet                 @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  member            CustomerMember         @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([outletId, memberId, createdAt])
+  @@index([outletId, status, createdAt])
+  @@index([memberId, status])
+  @@index([expiresAt])
 }
 
 model CustomerEmailOtp {

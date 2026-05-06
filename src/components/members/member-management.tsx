@@ -1,12 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Coins, Mail, Phone, Search, UserRound } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Mail, Phone, Search, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FormField, FormFooter, PremiumInput, PremiumTextarea } from "@/components/ui/form";
-import { Modal } from "@/components/ui/modal";
+import { PremiumInput } from "@/components/ui/form";
 import { DataTable, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -27,19 +25,13 @@ type MembersResponse = {
   error?: string;
   message?: string;
   members?: CustomerMember[];
-  member?: CustomerMember;
 };
 
 export function MemberManagement() {
   const toast = useToast();
   const [members, setMembers] = useState<CustomerMember[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
-  const [selectedMember, setSelectedMember] = useState<CustomerMember | null>(null);
-  const [amountInput, setAmountInput] = useState("");
-  const [note, setNote] = useState("");
-  const [formError, setFormError] = useState("");
 
   const loadMembers = useCallback(async () => {
     setLoading(true);
@@ -86,65 +78,12 @@ export function MemberManagement() {
     [members]
   );
 
-  const openTopup = (member: CustomerMember) => {
-    setSelectedMember(member);
-    setAmountInput("");
-    setNote("");
-    setFormError("");
-  };
-
-  const submitTopup = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!selectedMember || saving) return;
-
-    const amount = parseRupiahInput(amountInput);
-    const trimmedNote = note.trim();
-
-    if (amount <= 0) {
-      setFormError("Nominal top up wajib lebih dari Rp 0.");
-      return;
-    }
-
-    if (trimmedNote.length < 3) {
-      setFormError("Catatan top up wajib diisi.");
-      return;
-    }
-
-    setSaving(true);
-    setFormError("");
-
-    try {
-      const response = await fetch(`/api/members/${selectedMember.id}/topup`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount, note: trimmedNote })
-      });
-      const data = (await response.json().catch(() => ({}))) as MembersResponse;
-
-      if (!response.ok || !data.member) {
-        setFormError(data.error ?? data.message ?? "Top up saldo member belum bisa diproses.");
-        return;
-      }
-
-      setMembers((current) =>
-        current.map((member) => (member.id === data.member?.id ? { ...member, ...data.member } : member))
-      );
-      setSelectedMember(data.member);
-      toast.success("Top up saldo berhasil", `${data.member.name}: ${formatCurrency(data.member.balance)}`);
-      setSelectedMember(null);
-    } catch {
-      setFormError("Top up saldo member belum bisa diproses.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
     <>
       <PageHeader
         eyebrow="Customer member"
         title="Member"
-        description="Kelola member pelanggan dan top up Saldo Member internal outlet."
+        description="Kelola member pelanggan dan saldo internal outlet."
       />
 
       <div className="mb-4 grid gap-3 md:grid-cols-3">
@@ -157,7 +96,7 @@ export function MemberManagement() {
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle>Daftar member</CardTitle>
-            <p className="text-sm text-muted-foreground">Top up manual hanya untuk penggunaan internal outlet ini.</p>
+            <p className="text-sm text-muted-foreground">Top Up Saldo dimulai oleh member dari menu pelanggan via QRIS Demo.</p>
           </div>
           <label className="relative block w-full sm:max-w-xs" htmlFor="member-search">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -181,7 +120,7 @@ export function MemberManagement() {
             <>
               <div className="space-y-3 md:hidden">
                 {members.map((member) => (
-                  <MemberMobileCard key={member.id} member={member} onTopup={() => openTopup(member)} />
+                  <MemberMobileCard key={member.id} member={member} />
                 ))}
               </div>
               <div className="hidden md:block">
@@ -192,7 +131,6 @@ export function MemberManagement() {
                       <TH>Kontak</TH>
                       <TH>Order</TH>
                       <TH className="text-right">Saldo Member</TH>
-                      <TH className="text-right">Aksi</TH>
                     </TR>
                   </THead>
                   <TBody>
@@ -215,14 +153,6 @@ export function MemberManagement() {
                         </TD>
                         <TD>{member.orderCount ?? 0}</TD>
                         <TD className="text-right font-semibold tabular-nums">{formatCurrency(member.balance)}</TD>
-                        <TD>
-                          <div className="flex justify-end">
-                            <Button size="sm" onClick={() => openTopup(member)}>
-                              <Coins className="size-4" />
-                              Top Up
-                            </Button>
-                          </div>
-                        </TD>
                       </TR>
                     ))}
                   </TBody>
@@ -239,61 +169,11 @@ export function MemberManagement() {
           )}
         </CardContent>
       </Card>
-
-      <Modal
-        open={Boolean(selectedMember)}
-        title="Top Up Saldo Member"
-        description={selectedMember ? `${selectedMember.name} · saldo sekarang ${formatCurrency(selectedMember.balance)}` : undefined}
-        onClose={() => {
-          if (!saving) setSelectedMember(null);
-        }}
-      >
-        <form className="space-y-4 p-4 sm:p-5" onSubmit={submitTopup}>
-          <FormField label="Nominal top up" helper="Masukkan nominal Rupiah integer, lebih dari Rp 0.">
-            <PremiumInput
-              value={amountInput}
-              onChange={(event) => {
-                setAmountInput(formatRupiahInput(parseRupiahInput(event.target.value)));
-                if (formError) setFormError("");
-              }}
-              placeholder="Rp 0"
-              inputMode="numeric"
-            />
-          </FormField>
-          <FormField label="Catatan" helper="Contoh: Top up tunai di kasir.">
-            <PremiumTextarea
-              value={note}
-              onChange={(event) => {
-                setNote(event.target.value);
-                if (formError) setFormError("");
-              }}
-              maxLength={240}
-            />
-          </FormField>
-          {formError ? (
-            <div className="rounded-2xl bg-destructive/10 p-3 text-sm font-semibold text-destructive">
-              {formError}
-            </div>
-          ) : null}
-          <div className="rounded-2xl border border-border bg-secondary/70 p-3 text-xs leading-5 text-muted-foreground">
-            Saldo hanya untuk penggunaan internal outlet ini. Saldo tidak dapat dicairkan, tidak bisa dipakai lintas outlet, dan tidak bisa dipindahkan antar member.
-          </div>
-          <FormFooter>
-            <Button variant="outline" onClick={() => setSelectedMember(null)} disabled={saving}>
-              Batal
-            </Button>
-            <Button type="submit" disabled={saving}>
-              <Coins className="size-4" />
-              {saving ? "Memproses..." : "Top Up Saldo"}
-            </Button>
-          </FormFooter>
-        </form>
-      </Modal>
     </>
   );
 }
 
-function MemberMobileCard({ member, onTopup }: { member: CustomerMember; onTopup: () => void }) {
+function MemberMobileCard({ member }: { member: CustomerMember }) {
   return (
     <article className="rounded-2xl border border-border bg-background/62 p-3 shadow-soft">
       <div className="flex items-start justify-between gap-3">
@@ -308,10 +188,7 @@ function MemberMobileCard({ member, onTopup }: { member: CustomerMember; onTopup
           <p className="text-xs text-muted-foreground">Saldo Member</p>
           <p className="mt-0.5 font-semibold tabular-nums">{formatCurrency(member.balance)}</p>
         </div>
-        <Button size="sm" onClick={onTopup}>
-          <Coins className="size-4" />
-          Top Up
-        </Button>
+        <Badge variant="outline">QRIS Demo</Badge>
       </div>
     </article>
   );
@@ -335,13 +212,4 @@ function ContactLine({ icon: Icon, value }: { icon: typeof Mail; value: string }
       <span className="truncate">{value}</span>
     </p>
   );
-}
-
-function parseRupiahInput(value: string) {
-  const digits = value.replace(/\D/g, "");
-  return digits ? Number(digits) : 0;
-}
-
-function formatRupiahInput(value: number) {
-  return value > 0 ? formatCurrency(value) : "";
 }

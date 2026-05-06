@@ -656,7 +656,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       }
 
       if (!canUseMemberBalance) {
-        setCheckoutError("Saldo tidak cukup. Silakan top up ke kasir atau pilih metode pembayaran lain.");
+        setCheckoutError("Saldo tidak cukup. Silakan top up saldo atau pilih metode pembayaran lain.");
         return;
       }
     }
@@ -938,8 +938,8 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                       href={`/menu/${encodeURIComponent(outlet.slug)}/member`}
                       className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <UserCheck className="size-4" />
-                      Dashboard
+                      <WalletCards className="size-4" />
+                      Top Up Saldo
                     </Link>
                     <Button variant="outline" size="sm" className="w-full shrink-0 sm:w-auto" onClick={handleMemberLogout}>
                       <LogOut className="size-4" />
@@ -1201,7 +1201,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                     </div>
                     {memberBalanceInsufficient ? (
                       <p className="mt-2 text-xs leading-5 text-destructive">
-                        Saldo tidak cukup. Silakan top up ke kasir atau pilih metode pembayaran lain.
+                        Saldo tidak cukup. Silakan top up saldo atau pilih metode pembayaran lain.
                       </p>
                     ) : (
                       <p className="mt-2 text-xs leading-5 text-muted-foreground">
@@ -1551,7 +1551,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                   </span>
                   {memberBalanceInsufficient ? (
                     <span className="mt-1 block text-xs leading-5 text-destructive">
-                      Saldo tidak cukup. Silakan top up ke kasir atau pilih metode pembayaran lain.
+                      Saldo tidak cukup. Silakan top up saldo atau pilih metode pembayaran lain.
                     </span>
                   ) : null}
                 </span>
