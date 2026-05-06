@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
+  BadgeDollarSign,
   Boxes,
   ChefHat,
   CreditCard,
@@ -39,6 +40,7 @@ const navItems: Array<{ href: string; label: string; icon: typeof LayoutDashboar
   { href: "/orders", label: "Orders", icon: ReceiptText, roles: ["ADMIN", "OWNER", "MANAGER", "CASHIER"] },
   { href: "/kitchen", label: "Kitchen", icon: ChefHat, roles: ["ADMIN", "OWNER", "MANAGER", "KITCHEN"] },
   { href: "/transactions", label: "Transaksi", icon: History, roles: ["ADMIN", "OWNER", "MANAGER", "CASHIER"] },
+  { href: "/members", label: "Member", icon: BadgeDollarSign, roles: ["ADMIN", "OWNER", "MANAGER", "CASHIER"] },
   { href: "/products", label: "Produk", icon: Package, roles: ["ADMIN", "OWNER", "MANAGER"] },
   { href: "/inventory", label: "Inventory", icon: Boxes, roles: ["ADMIN", "OWNER", "MANAGER"] },
   { href: "/tables", label: "QR Meja", icon: Table2, roles: ["ADMIN", "OWNER", "MANAGER"] },

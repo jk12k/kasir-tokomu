@@ -238,6 +238,11 @@ export const transactionVoidSchema = z.object({
   reason: trimmedString.min(5, "Alasan void minimal 5 karakter.").max(240)
 });
 
+export const memberTopupSchema = z.object({
+  amount: positiveInt.max(100_000_000, "Nominal top up terlalu besar."),
+  note: trimmedString.min(3, "Catatan top up wajib diisi.").max(240, "Catatan terlalu panjang.")
+});
+
 const staffRoleSchema = z.enum(["ADMIN", "OWNER", "MANAGER", "CASHIER", "KITCHEN", "STAFF"]).transform((role) => role as Role);
 
 export const staffCreateSchema = z.object({

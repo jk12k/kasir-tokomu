@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 
 export const MEMBER_SESSION_COOKIE_NAME = "member_session";
 
-const memberSessionCookiePaths = ["/api/menu/member", "/api/orders/qr"];
+const memberSessionCookiePaths = ["/api/menu/member", "/api/orders/qr", "/menu"];
 
 type MemberSessionPayload = {
   memberId: string;

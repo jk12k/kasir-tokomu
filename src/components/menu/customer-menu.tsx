@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
@@ -883,10 +884,19 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                       <p className="truncate text-xs text-muted-foreground">Member {outlet.name}</p>
                     </div>
                   </div>
-                  <Button variant="outline" size="sm" className="w-full shrink-0 sm:w-auto" onClick={handleMemberLogout}>
-                    <LogOut className="size-4" />
-                    Keluar
-                  </Button>
+                  <div className="grid gap-2 sm:flex sm:shrink-0 sm:items-center">
+                    <Link
+                      href={`/menu/${encodeURIComponent(outlet.slug)}/member`}
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <UserCheck className="size-4" />
+                      Dashboard
+                    </Link>
+                    <Button variant="outline" size="sm" className="w-full shrink-0 sm:w-auto" onClick={handleMemberLogout}>
+                      <LogOut className="size-4" />
+                      Keluar
+                    </Button>
+                  </div>
                 </div>
               ) : (
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -1168,10 +1178,18 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                   </div>
                 </div>
               </div>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2 sm:grid-cols-3">
                 <Button type="button" variant="outline" size="lg" onClick={() => setMemberRegisterOpen(false)}>
                   Tutup
                 </Button>
+                <Link
+                  href={`/menu/${encodeURIComponent(outlet.slug)}/member`}
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-base font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => setMemberRegisterOpen(false)}
+                >
+                  <UserCheck className="size-4" />
+                  Dashboard
+                </Link>
                 <Button type="button" size="lg" onClick={handleMemberLogout}>
                   <LogOut className="size-4" />
                   Keluar

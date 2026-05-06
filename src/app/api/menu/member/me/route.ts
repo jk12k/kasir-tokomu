@@ -6,6 +6,7 @@ import {
   getMemberSessionTokenFromRequest,
   verifyMemberSessionToken
 } from "@/lib/member-session";
+import { serializeMemberProfile } from "@/lib/member-access";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -48,7 +49,8 @@ export async function GET(request: Request) {
         name: true,
         email: true,
         phone: true,
-        role: true
+        role: true,
+        balance: true
       }
     });
 
@@ -57,13 +59,7 @@ export async function GET(request: Request) {
     }
 
     return apiSuccess({
-      member: {
-        id: member.id,
-        name: member.name,
-        email: member.email ?? undefined,
-        phone: member.phone ?? undefined,
-        role: member.role
-      }
+      member: serializeMemberProfile(member)
     });
   } catch (error) {
     if (isDatabaseUnavailableError(error)) {

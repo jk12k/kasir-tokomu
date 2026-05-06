@@ -17,6 +17,13 @@ enum Role {
   MEMBER
 }
 
+enum MemberBalanceLedgerType {
+  TOPUP
+  PAYMENT
+  REFUND
+  ADJUSTMENT
+}
+
 enum Plan {
   STARTER
   POS_BASIC
@@ -145,6 +152,7 @@ model Outlet {
   tables                 OutletTable[]
   menuSessions           MenuSession[]
   customerMembers        CustomerMember[]
+  memberBalanceLedgers   CustomerMemberBalanceLedger[]
   categories             Category[]
   products               Product[]
   orders                 Order[]
@@ -215,15 +223,37 @@ model CustomerMember {
   email           String?
   emailVerifiedAt DateTime?
   role            Role      @default(MEMBER)
+  balance         Int       @default(0)
   isActive        Boolean   @default(true)
   outlet          Outlet    @relation(fields: [outletId], references: [id], onDelete: Cascade)
   orders          Order[]
+  balanceLedgers  CustomerMemberBalanceLedger[]
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
   @@unique([outletId, phone])
   @@unique([outletId, email])
   @@index([outletId, isActive])
+}
+
+model CustomerMemberBalanceLedger {
+  id            String                  @id @default(cuid())
+  memberId      String
+  outletId      String
+  type          MemberBalanceLedgerType
+  amount        Int
+  balanceBefore Int
+  balanceAfter  Int
+  referenceId   String?
+  note          String?
+  createdAt     DateTime                @default(now())
+  member        CustomerMember          @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  outlet        Outlet                  @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, createdAt])
+  @@index([outletId, createdAt])
+  @@index([outletId, type])
+  @@index([referenceId])
 }
 
 model CustomerEmailOtp {
