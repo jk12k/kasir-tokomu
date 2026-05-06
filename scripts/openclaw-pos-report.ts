@@ -5,15 +5,9 @@ import { getPaymentMethodLabel } from "../src/lib/payment-method-labels";
 const DEFAULT_TIMEZONE = "Asia/Jakarta";
 const DEFAULT_OUTLET_SLUG = "kopi-senja";
 const DATA_EMPTY_MESSAGE = "Data outlet/transaksi belum tersedia.";
+const UNSUPPORTED_COMMAND_MESSAGE = "Command report tidak tersedia. Gunakan: today, low-stock, top-products.";
 
-type Command =
-  | "today"
-  | "week"
-  | "transactions-today"
-  | "top-products"
-  | "low-stock"
-  | "stock"
-  | "help";
+type Command = "today" | "top-products" | "low-stock" | "unsupported";
 
 type OutletContext = {
   id: string;
@@ -35,7 +29,6 @@ type TopProduct = {
 };
 
 const command = normalizeCommand(process.argv[2]);
-const stockQuery = process.argv.slice(3).join(" ").trim();
 
 main()
   .catch(() => {
@@ -47,8 +40,9 @@ main()
   });
 
 async function main() {
-  if (command === "help") {
-    console.log(helpText());
+  if (command === "unsupported") {
+    console.log(UNSUPPORTED_COMMAND_MESSAGE);
+    process.exitCode = 1;
     return;
   }
 
@@ -62,23 +56,15 @@ async function main() {
     case "today":
       console.log(await buildSummaryReport(outlet, getTodayRange(outlet.timezone), "Hari ini"));
       return;
-    case "week":
-      console.log(await buildSummaryReport(outlet, getCurrentWeekRange(outlet.timezone), "Minggu ini"));
-      return;
-    case "transactions-today":
-      console.log(await buildTransactionsTodayReport(outlet));
-      return;
     case "top-products":
       console.log(await buildTopProductsReport(outlet));
       return;
     case "low-stock":
       console.log(await buildLowStockReport(outlet));
       return;
-    case "stock":
-      console.log(await buildStockSearchReport(outlet, stockQuery));
-      return;
     default:
-      console.log(helpText());
+      console.log(UNSUPPORTED_COMMAND_MESSAGE);
+      process.exitCode = 1;
   }
 }
 
@@ -154,38 +140,6 @@ async function buildSummaryReport(outlet: OutletContext, range: Range, title: st
   return lines.join("\n");
 }
 
-async function buildTransactionsTodayReport(outlet: OutletContext) {
-  const range = getTodayRange(outlet.timezone);
-  const transactions = await prisma.transaction.findMany({
-    where: paidSuccessTransactionWhere(outlet.id, range),
-    include: {
-      order: {
-        select: {
-          code: true
-        }
-      }
-    },
-    orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
-    take: 20
-  });
-
-  if (!transactions.length) {
-    return [`Transaksi Outletmu — Hari ini`, outlet.name, "", "Belum ada transaksi sukses hari ini."].join("\n");
-  }
-
-  const lines = [`Transaksi Outletmu — Hari ini`, outlet.name, ""];
-  transactions.forEach((transaction, index) => {
-    const paidAt = transaction.paidAt ?? transaction.createdAt;
-    lines.push(
-      `${index + 1}. ${transaction.order.code} — ${formatOutletTime(paidAt, outlet.timezone)} — ${getPaymentMethodLabel(
-        transaction.method
-      )} — ${formatIdr(transaction.amount)}`
-    );
-  });
-
-  return lines.join("\n");
-}
-
 async function buildTopProductsReport(outlet: OutletContext) {
   const range = getLastDaysRange(outlet.timezone, 7);
   const transactions = await prisma.transaction.findMany({
@@ -234,50 +188,6 @@ async function buildLowStockReport(outlet: OutletContext) {
   const lines = ["Stok menipis Outletmu", outlet.name, ""];
   lowStock.forEach((product, index) => {
     const status = product.availability === ProductAvailability.SOLD_OUT || product.stock <= 0 ? "habis" : `batas ${product.lowStockThreshold}`;
-    lines.push(`${index + 1}. ${product.name} — stok ${product.stock} (${status})`);
-  });
-
-  return lines.join("\n");
-}
-
-async function buildStockSearchReport(outlet: OutletContext, query: string) {
-  if (!query) {
-    return ['Format: npm run outletmu:report -- stock "nama produk"', 'Contoh: npm run outletmu:report -- stock "kopi susu"'].join("\n");
-  }
-
-  const normalizedQuery = normalizeSearchText(query);
-  const tokens = normalizedQuery.split(" ").filter(Boolean);
-  const products = await prisma.product.findMany({
-    where: {
-      outletId: outlet.id,
-      isActive: true,
-      availability: { not: ProductAvailability.HIDDEN },
-      OR: [
-        { name: { contains: query, mode: "insensitive" } },
-        ...tokens.map((token) => ({ name: { contains: token, mode: "insensitive" as const } }))
-      ]
-    },
-    select: {
-      name: true,
-      stock: true,
-      lowStockThreshold: true,
-      availability: true
-    },
-    take: 20
-  });
-
-  const sorted = products
-    .map((product) => ({ product, score: productSearchScore(product.name, normalizedQuery, tokens) }))
-    .sort((first, second) => second.score - first.score || first.product.name.localeCompare(second.product.name, "id-ID"))
-    .slice(0, 5);
-
-  if (!sorted.length) {
-    return [`Stok Outletmu`, outlet.name, "", `Produk "${query}" tidak ditemukan.`].join("\n");
-  }
-
-  const lines = ["Stok Outletmu", outlet.name, `Pencarian: ${query}`, ""];
-  sorted.forEach(({ product }, index) => {
-    const status = product.availability === ProductAvailability.SOLD_OUT ? "sold out" : product.stock <= product.lowStockThreshold ? "menipis" : "aman";
     lines.push(`${index + 1}. ${product.name} — stok ${product.stock} (${status})`);
   });
 
@@ -343,19 +253,6 @@ function getTodayRange(timezone: string): Range {
   return {
     label: formatDateKey(todayKey),
     start: localDateKeyToUtcStart(todayKey, timezone),
-    end: localDateKeyToUtcStart(addDaysToDateKey(todayKey, 1), timezone)
-  };
-}
-
-function getCurrentWeekRange(timezone: string): Range {
-  const todayKey = getLocalDateKey(new Date(), timezone);
-  const day = new Date(`${todayKey}T00:00:00.000Z`).getUTCDay();
-  const mondayOffset = (day + 6) % 7;
-  const startKey = addDaysToDateKey(todayKey, -mondayOffset);
-
-  return {
-    label: `${formatDateKey(startKey)} - ${formatDateKey(todayKey)}`,
-    start: localDateKeyToUtcStart(startKey, timezone),
     end: localDateKeyToUtcStart(addDaysToDateKey(todayKey, 1), timezone)
   };
 }
@@ -426,15 +323,6 @@ function addDaysToDateKey(dateKey: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
-function formatOutletTime(date: Date, timezone: string) {
-  return new Intl.DateTimeFormat("id-ID", {
-    timeZone: normalizeTimezone(timezone),
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false
-  }).format(date);
-}
-
 function formatDateKey(dateKey: string) {
   const [year, month, day] = dateKey.split("-").map(Number);
   return new Intl.DateTimeFormat("id-ID", {
@@ -465,50 +353,11 @@ function normalizeTimezone(timezone?: string | null) {
   }
 }
 
-function normalizeSearchText(value: string) {
-  return value
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-function productSearchScore(productName: string, normalizedQuery: string, tokens: string[]) {
-  const normalizedName = normalizeSearchText(productName);
-  if (normalizedName === normalizedQuery) return 100;
-  if (normalizedName.includes(normalizedQuery)) return 80;
-  return tokens.reduce((score, token) => (normalizedName.includes(token) ? score + 10 : score), 0);
-}
-
 function normalizeCommand(value?: string): Command {
-  const normalized = (value ?? "help").trim().toLowerCase();
-  if (
-    normalized === "today" ||
-    normalized === "week" ||
-    normalized === "transactions-today" ||
-    normalized === "top-products" ||
-    normalized === "low-stock" ||
-    normalized === "stock" ||
-    normalized === "help"
-  ) {
+  const normalized = (value ?? "").trim().toLowerCase();
+  if (normalized === "today" || normalized === "top-products" || normalized === "low-stock") {
     return normalized;
   }
 
-  return "help";
-}
-
-function helpText() {
-  return [
-    "Outletmu POS Report",
-    "",
-    "Command tersedia:",
-    "- today: laporan hari ini",
-    "- week: laporan minggu ini",
-    "- transactions-today: transaksi sukses hari ini",
-    "- top-products: produk terlaris 7 hari terakhir",
-    "- low-stock: stok menipis",
-    '- stock "nama produk": cek stok produk',
-    "- help: daftar command"
-  ].join("\n");
+  return "unsupported";
 }
