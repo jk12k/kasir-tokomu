@@ -12,6 +12,7 @@ import { StatusBadge } from "@/components/orders/status-badge";
 import { useToast } from "@/components/ui/toast";
 import { mockOutlet } from "@/data/mock-outlet";
 import { activeOrderStatuses, getNextStatus, orderStatusLabels } from "@/lib/orders";
+import { getPaymentMethodLabel } from "@/lib/payment-method-labels";
 import { printReceipt } from "@/lib/receipt";
 import { cn, formatCurrency } from "@/lib/utils";
 import { useOrderStore } from "@/stores/order-store";
@@ -567,7 +568,7 @@ function OrderActionDetails({
         <InfoPill label="Source" value={order.source === "qr" ? "QR Table" : "POS"} />
         <InfoPill label="Customer / Meja" value={order.table?.name ?? order.customerName ?? "Walk-in"} />
         <InfoPill label="Jumlah item" value={`${itemCount} item`} />
-        {showPaymentMethod ? <InfoPill label="Metode bayar" value={selectedPaymentMethod.toUpperCase()} /> : null}
+        {showPaymentMethod ? <InfoPill label="Metode bayar" value={getPaymentMethodLabel(selectedPaymentMethod)} /> : null}
         <InfoPill label={compact ? "Total estimasi" : "Total"} value={formatCurrency(order.total)} />
       </div>
       {!compact ? (

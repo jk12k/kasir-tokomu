@@ -12,6 +12,7 @@ import { Modal } from "@/components/ui/modal";
 import { ReauthDialog } from "@/components/ui/reauth-dialog";
 import { DataTable, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
+import { getPaymentMethodLabel, normalizePaymentMethodKey } from "@/lib/payment-method-labels";
 import { hasFreshReauth, withReauthHeader } from "@/lib/reauth-client";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { Transaction } from "@/types/outletmu";
@@ -340,7 +341,7 @@ export function TransactionsPage() {
             {detailLoading ? <div className="h-20 animate-pulse rounded-2xl bg-secondary" /> : null}
             <div className="grid gap-3 sm:grid-cols-3">
               <Info label="Total" value={formatCurrency(selected.amount)} />
-              <Info label="Metode" value={selected.method.toUpperCase()} />
+              <Info label="Metode" value={getPaymentMethodLabel(selected.method)} />
               <Info label="Kasir" value={selected.cashierName ?? "System"} />
             </div>
             <div className="rounded-2xl border border-border bg-background/72 p-4">
@@ -487,16 +488,18 @@ function TransactionStatusBadge({ status }: { status: Transaction["status"] }) {
 }
 
 function PaymentMethodBadge({ method }: { method: Transaction["method"] }) {
-  const styles: Record<Transaction["method"], string> = {
+  const methodKey = normalizePaymentMethodKey(method);
+  const styles: Record<string, string> = {
     qris: "border-primary/20 bg-primary/10 text-primary",
     cash: "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
     card: "border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-300",
-    transfer: "border-violet-500/20 bg-violet-500/10 text-violet-700 dark:text-violet-300"
+    transfer: "border-violet-500/20 bg-violet-500/10 text-violet-700 dark:text-violet-300",
+    "member-balance": "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300"
   };
 
   return (
-    <Badge variant="outline" className={cn("min-w-[76px] justify-center px-2.5 py-1", styles[method])}>
-      {method.toUpperCase()}
+    <Badge variant="outline" className={cn("min-w-[76px] justify-center px-2.5 py-1", styles[methodKey] ?? styles.cash)}>
+      {getPaymentMethodLabel(method)}
     </Badge>
   );
 }

@@ -144,7 +144,7 @@ export function MemberManagement() {
       <PageHeader
         eyebrow="Customer member"
         title="Member"
-        description="Kelola member pelanggan dan top up Saldo Member internal outlet. Pembayaran memakai saldo belum diaktifkan di MVP ini."
+        description="Kelola member pelanggan dan top up Saldo Member internal outlet."
       />
 
       <div className="mb-4 grid gap-3 md:grid-cols-3">
@@ -276,7 +276,7 @@ export function MemberManagement() {
             </div>
           ) : null}
           <div className="rounded-2xl border border-border bg-secondary/70 p-3 text-xs leading-5 text-muted-foreground">
-            Saldo hanya untuk penggunaan internal outlet ini. Transfer antar member, tarik tunai, dan saldo lintas outlet tidak tersedia.
+            Saldo hanya untuk penggunaan internal outlet ini. Saldo tidak dapat dicairkan, tidak bisa dipakai lintas outlet, dan tidak bisa dipindahkan antar member.
           </div>
           <FormFooter>
             <Button variant="outline" onClick={() => setSelectedMember(null)} disabled={saving}>

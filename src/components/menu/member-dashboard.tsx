@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
+import { getPaymentMethodLabel } from "@/lib/payment-method-labels";
 import { formatCurrency } from "@/lib/utils";
 
 type MemberProfile = {
@@ -148,12 +149,12 @@ export function MemberDashboard({
                   <Coins className="size-4" />
                   Top Up Saldo
                 </Button>
-                <Button variant="outline" disabled>
+                <Link
+                  href={menuHref}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-border bg-background px-4 text-sm font-semibold transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
                   Bayar dengan Saldo Member
-                  <Badge variant="secondary" className="ml-1">
-                    Nanti
-                  </Badge>
-                </Button>
+                </Link>
               </div>
             </div>
           </div>
@@ -185,7 +186,7 @@ export function MemberDashboard({
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Badge variant="success">{transaction.status}</Badge>
-                        <Badge variant="outline">{transaction.method.toUpperCase()}</Badge>
+                        <Badge variant="outline">{getPaymentMethodLabel(transaction.method)}</Badge>
                       </div>
                       {transaction.order?.items?.length ? (
                         <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">
@@ -248,7 +249,7 @@ export function MemberDashboard({
       >
         <div className="space-y-4 p-4 sm:p-5">
           <div className="rounded-2xl border border-border bg-secondary/70 p-4 text-sm leading-6 text-muted-foreground">
-            Saldo hanya berlaku untuk penggunaan internal di outlet ini. Transfer antar member, tarik tunai, dan saldo lintas outlet tidak tersedia.
+            Saldo hanya berlaku untuk penggunaan internal di outlet ini. Saldo tidak dapat dicairkan, tidak bisa dipakai lintas outlet, dan tidak bisa dipindahkan antar member.
           </div>
           <Button className="w-full" onClick={() => setTopupOpen(false)}>
             Mengerti

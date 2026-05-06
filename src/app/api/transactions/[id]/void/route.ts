@@ -1,4 +1,4 @@
-import { PaymentStatus, Role, StockLogType, TransactionStatus } from "@prisma/client";
+import { MemberBalanceLedgerType, PaymentMethod, PaymentStatus, Role, StockLogType, TransactionStatus } from "@prisma/client";
 import {
   apiSuccess,
   databaseInactiveMessage,
@@ -88,6 +88,45 @@ export async function POST(request: Request, context: RouteContext) {
         data: { paymentStatus: PaymentStatus.REFUNDED }
       });
 
+      if (current.method === PaymentMethod.MEMBER_BALANCE) {
+        const memberId = current.order.customerMemberId;
+        if (!memberId) throw new Error("MEMBER_BALANCE_REFUND_FAILED");
+
+        const refund = await tx.customerMember.updateMany({
+          where: {
+            id: memberId,
+            outletId: auth.user.outletId,
+            isActive: true,
+            role: Role.MEMBER
+          },
+          data: {
+            balance: { increment: current.amount }
+          }
+        });
+
+        if (refund.count !== 1) throw new Error("MEMBER_BALANCE_REFUND_FAILED");
+
+        const updatedMember = await tx.customerMember.findUnique({
+          where: { id: memberId },
+          select: { balance: true }
+        });
+
+        if (!updatedMember) throw new Error("MEMBER_BALANCE_REFUND_FAILED");
+
+        await tx.customerMemberBalanceLedger.create({
+          data: {
+            memberId,
+            outletId: auth.user.outletId,
+            type: MemberBalanceLedgerType.REFUND,
+            amount: current.amount,
+            balanceBefore: updatedMember.balance - current.amount,
+            balanceAfter: updatedMember.balance,
+            referenceId: current.id,
+            note: `Refund void ${current.order.code}`
+          }
+        });
+      }
+
       return tx.transaction.update({
         where: { id: current.id },
         data: {
@@ -125,6 +164,9 @@ export async function POST(request: Request, context: RouteContext) {
       }
       if (error.message === "TRANSACTION_NOT_VOIDABLE") {
         return jsonError("Transaksi ini tidak bisa di-void.", 400);
+      }
+      if (error.message === "MEMBER_BALANCE_REFUND_FAILED") {
+        return jsonError("Refund Saldo Member untuk transaksi ini belum bisa diproses.", 400);
       }
     }
 

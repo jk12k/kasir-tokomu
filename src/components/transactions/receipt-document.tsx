@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getPaymentMethodLabel } from "@/lib/payment-method-labels";
 import { formatCurrency, cn } from "@/lib/utils";
 import type { Transaction } from "@/types/outletmu";
 
@@ -104,7 +105,7 @@ export function ReceiptDocument({
           <ReceiptRow label="Waktu" value={formatReceiptDate(transaction.paidAt, outlet.timezone ?? undefined)} />
           <ReceiptRow label="Kasir" value={transaction.cashierName ?? "System"} />
           <ReceiptRow label="Customer" value={customerLabel} />
-          <ReceiptRow label="Bayar" value={transaction.method.toUpperCase()} />
+          <ReceiptRow label="Bayar" value={getPaymentMethodLabel(transaction.method)} />
           <ReceiptRow label="Status" value="PAID / SUCCESS" />
         </div>
 

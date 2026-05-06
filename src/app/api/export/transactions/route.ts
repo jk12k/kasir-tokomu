@@ -2,6 +2,7 @@ import { Role, TransactionStatus } from "@prisma/client";
 import { databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
 import { requireAuth } from "@/lib/auth-guard";
 import { csvResponse, toCsv } from "@/lib/csv";
+import { getPaymentMethodLabel } from "@/lib/payment-method-labels";
 import { prisma } from "@/lib/prisma";
 import { formatOutletDateTime, getReportRange } from "@/lib/report-date";
 import { DEFAULT_TIMEZONE } from "@/lib/timezones";
@@ -48,7 +49,7 @@ export async function GET(request: Request) {
         date: formatOutletDateTime(transaction.paidAt ?? transaction.createdAt, timezone),
         cashier: transaction.cashierId ? userById.get(transaction.cashierId) ?? "System" : "System",
         customer: transaction.order.customerName ?? "",
-        paymentMethod: transaction.method,
+        paymentMethod: getPaymentMethodLabel(transaction.method),
         subtotal: transaction.order.subtotal,
         tax: transaction.order.tax,
         service: transaction.order.serviceCharge,

@@ -112,13 +112,24 @@ export const tableCreateSchema = z.object({
 
 export const tablePatchSchema = tableCreateSchema.partial();
 
-export const qrOrderSchema = z.object({
-  outletSlug: trimmedString.min(1, "Outlet wajib diisi.").max(80),
-  customerName: trimmedString.min(1, "Nama pelanggan wajib diisi.").max(80),
-  customerMemberId: optionalText,
-  note: optionalNote,
-  items: z.array(orderItemSchema).min(1, "Items wajib diisi.")
-});
+export const qrOrderSchema = z
+  .object({
+    outletSlug: trimmedString.min(1, "Outlet wajib diisi.").max(80),
+    customerName: trimmedString.min(1, "Nama pelanggan wajib diisi.").max(80),
+    customerMemberId: optionalText,
+    paymentMethod: z.preprocess(normalizePaymentMethodInput, z.nativeEnum(PaymentMethod)).default(PaymentMethod.QRIS),
+    note: optionalNote,
+    items: z.array(orderItemSchema).min(1, "Items wajib diisi.")
+  })
+  .superRefine((value, context) => {
+    if (value.paymentMethod !== PaymentMethod.QRIS && value.paymentMethod !== PaymentMethod.MEMBER_BALANCE) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["paymentMethod"],
+        message: "Metode pembayaran menu QR tidak valid."
+      });
+    }
+  });
 
 const customerEmailSchema = trimmedString.email("Email tidak valid.").max(160).transform((value) => value.toLowerCase());
 const optionalCustomerPhoneSchema = z
@@ -168,10 +179,16 @@ export const mockPaymentConfirmSchema = z.object({
   token: trimmedString.min(32, "Token QR demo tidak valid.").max(160, "Token QR demo terlalu panjang.")
 });
 
+const staffPaymentMethodSchema = z
+  .preprocess(normalizePaymentMethodInput, z.nativeEnum(PaymentMethod))
+  .refine((method) => method !== PaymentMethod.MEMBER_BALANCE, {
+    message: "Saldo Member hanya tersedia dari checkout member."
+  });
+
 const posOrderBaseSchema = z.object({
   source: z.enum(["POS", "WALK_IN", "TAKEAWAY", "pos", "walk-in", "takeaway"]).optional(),
   channel: z.enum(["POS", "WALK_IN", "TAKEAWAY", "pos", "walk-in", "takeaway"]).optional(),
-  paymentMethod: z.preprocess(normalizePaymentMethodInput, z.nativeEnum(PaymentMethod)).default(PaymentMethod.QRIS),
+  paymentMethod: staffPaymentMethodSchema.default(PaymentMethod.QRIS),
   paymentStatus: z.preprocess(normalizePaymentStatusInput, z.nativeEnum(PaymentStatus)).default(PaymentStatus.UNPAID),
   customerName: z
     .preprocess((value) => (value === null || value === "" ? undefined : value), trimmedString.max(80).optional())
@@ -295,6 +312,7 @@ function normalizePaymentMethodInput(value: unknown) {
   const normalized = value.trim().replaceAll("-", "_").toUpperCase();
   if (normalized === "DEBIT") return PaymentMethod.CARD;
   if (normalized === "OTHER") return PaymentMethod.CASH;
+  if (normalized === "BALANCE" || normalized === "SALDO_MEMBER") return PaymentMethod.MEMBER_BALANCE;
   return normalized;
 }
 

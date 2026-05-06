@@ -135,7 +135,7 @@ export type Order = {
   total: number;
   status: OrderStatus;
   paymentStatus: "unpaid" | "paid" | "refunded";
-  paymentMethod?: "cash" | "qris" | "card" | "transfer";
+  paymentMethod?: "cash" | "qris" | "card" | "transfer" | "member-balance";
   transactionId?: string;
   mockPaymentExpiresAt?: string;
   mockPaymentScannedAt?: string;
@@ -154,7 +154,7 @@ export type Transaction = {
   amount: number;
   paidAmount?: number;
   changeAmount?: number;
-  method: "cash" | "qris" | "card" | "transfer";
+  method: "cash" | "qris" | "card" | "transfer" | "member-balance";
   status: "success" | "pending" | "failed" | "refunded";
   paidAt: string;
   createdAt?: string;

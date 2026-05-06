@@ -5,6 +5,8 @@ type ProductForOrder = Product & {
   options: Array<ProductOption & { values: ProductOptionValue[] }>;
 };
 
+type OrderCalculationDb = Pick<Prisma.TransactionClient, "product">;
+
 export type IncomingModifier = {
   optionId?: string;
   valueId?: string;
@@ -69,13 +71,13 @@ export function jsonOrderCalculationError(error: OrderCalculationError, status =
   );
 }
 
-export async function calculateOrderItems(outletId: string, incomingItems: IncomingOrderItem[]) {
+export async function calculateOrderItems(outletId: string, incomingItems: IncomingOrderItem[], db: OrderCalculationDb = prisma) {
   if (!Array.isArray(incomingItems) || !incomingItems.length) {
     throw new OrderCalculationError("Items wajib diisi.");
   }
 
   const productIds = [...new Set(incomingItems.map((item) => item.productId).filter(Boolean))] as string[];
-  const products = await prisma.product.findMany({
+  const products = await db.product.findMany({
     where: {
       id: { in: productIds },
       outletId,

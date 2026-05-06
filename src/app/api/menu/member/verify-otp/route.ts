@@ -121,7 +121,8 @@ export async function POST(request: Request) {
           name: true,
           phone: true,
           email: true,
-          role: true
+          role: true,
+          balance: true
         }
       });
 
@@ -189,7 +190,8 @@ export async function POST(request: Request) {
           name: true,
           phone: true,
           email: true,
-          role: true
+          role: true,
+          balance: true
         }
       });
     });
@@ -207,7 +209,8 @@ export async function POST(request: Request) {
           name: member.name,
           phone: member.phone ?? undefined,
           email: member.email ?? undefined,
-          role: member.role
+          role: member.role,
+          balance: member.balance
         }
       },
       201

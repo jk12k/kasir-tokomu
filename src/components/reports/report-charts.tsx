@@ -20,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SegmentedChoice } from "@/components/ui/form";
 import { dailyRevenue, hourlyOrders } from "@/data/mock-reports";
+import { getPaymentMethodLabel } from "@/lib/payment-method-labels";
 import { cn, formatCurrency } from "@/lib/utils";
 
 const rangeOptions = [
@@ -563,7 +564,7 @@ function buildPaymentMix(
   payments: Array<{ method: string; amount: number; count: number }>,
   sourceMix?: ReportSummary["sourceMix"]
 ) {
-  const colors = ["hsl(var(--primary))", "#A65E12", "#64748B", "#2563EB"];
+  const colors = ["hsl(var(--primary))", "#A65E12", "#64748B", "#2563EB", "#D97706"];
   const sourceTotal = sourceMix?.reduce((sum, item) => sum + item.count, 0) ?? 0;
   if (!payments.length && sourceMix?.length && sourceTotal > 0) {
     return sourceMix.map((item, index) => ({
@@ -577,7 +578,7 @@ function buildPaymentMix(
   if (!payments.length || total <= 0) return fallbackPaymentMix;
 
   return payments.map((item, index) => ({
-    name: item.method,
+    name: getPaymentMethodLabel(item.method),
     value: Math.round((item.amount / total) * 100),
     color: colors[index % colors.length]
   }));

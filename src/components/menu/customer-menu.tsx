@@ -60,6 +60,7 @@ type RegisteredMember = {
   phone?: string;
   email?: string;
   role: "MEMBER";
+  balance: number;
 };
 
 const badgeLabels: Record<Product["badges"][number], string> = {
@@ -96,6 +97,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
   const [memberOtpCode, setMemberOtpCode] = useState("");
   const [memberOtpCooldownSeconds, setMemberOtpCooldownSeconds] = useState(0);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [checkoutPaymentMethod, setCheckoutPaymentMethod] = useState<"qris" | "member-balance">("qris");
   const [registeredMember, setRegisteredMember] = useState<RegisteredMember | null>(null);
   const [memberForm, setMemberForm] = useState({ name: "", phone: "", email: "", website: "" });
   const [memberFormStartedAt, setMemberFormStartedAt] = useState(0);
@@ -159,7 +161,8 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         name: member.name,
         phone: typeof member.phone === "string" ? member.phone : undefined,
         email: typeof member.email === "string" ? member.email : undefined,
-        role: "MEMBER"
+        role: "MEMBER",
+        balance: Number.isFinite(member.balance) ? member.balance : 0
       };
 
       setRegisteredMember(normalizedMember);
@@ -350,6 +353,9 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
     tax,
     total: cartSubtotal + serviceCharge + tax
   };
+  const memberBalance = registeredMember?.balance ?? 0;
+  const canUseMemberBalance = Boolean(registeredMember) && totals.total > 0 && memberBalance >= totals.total;
+  const memberBalanceInsufficient = Boolean(registeredMember) && totals.total > 0 && memberBalance < totals.total;
 
   const menuProducts = useMemo(() => products.map(sanitizeMenuProduct), [products]);
   const featuredProducts = useMemo(
@@ -389,6 +395,12 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
   }, [activeCategory, menuProducts, query]);
   const paymentCopy = getMockPaymentCopy(mockPayment?.status ?? "waiting", mockPayment?.message);
   const PaymentStatusIcon = paymentCopy.icon;
+
+  useEffect(() => {
+    if (checkoutPaymentMethod === "member-balance" && !canUseMemberBalance) {
+      setCheckoutPaymentMethod("qris");
+    }
+  }, [canUseMemberBalance, checkoutPaymentMethod]);
 
   const handleMemberOtpSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -637,6 +649,18 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       return;
     }
 
+    if (checkoutPaymentMethod === "member-balance") {
+      if (!registeredMember) {
+        setCheckoutError("Masuk sebagai member untuk memakai saldo.");
+        return;
+      }
+
+      if (!canUseMemberBalance) {
+        setCheckoutError("Saldo tidak cukup. Silakan top up ke kasir atau pilih metode pembayaran lain.");
+        return;
+      }
+    }
+
     checkoutLockRef.current = true;
     setCheckoutLoading(true);
     setCheckoutError("");
@@ -649,6 +673,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
           outletSlug: outlet.slug,
           customerName: trimmedName,
           customerMemberId: registeredMember?.id,
+          paymentMethod: checkoutPaymentMethod === "member-balance" ? "MEMBER_BALANCE" : "QRIS",
           note: notes.trim() || undefined,
           items: items.map((item) => ({
             productId: item.productId,
@@ -671,13 +696,18 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         details?: unknown;
         invalidProductIds?: unknown;
         order?: Order;
+        memberBalance?: number;
         mockPaymentToken?: string;
         mockPaymentUrl?: string;
         mockPaymentQrDataUrl?: string;
         mockPaymentExpiresAt?: string;
       };
 
-      if (!response.ok || !data.order || !data.mockPaymentToken || !data.mockPaymentUrl || !data.mockPaymentExpiresAt) {
+      if (
+        !response.ok ||
+        !data.order ||
+        (checkoutPaymentMethod === "qris" && (!data.mockPaymentToken || !data.mockPaymentUrl || !data.mockPaymentExpiresAt))
+      ) {
         if (isInvalidMenuSessionResponse(data)) {
           setAccessExpired(true);
           const message = data.message ?? "Sesi menu tidak valid. Silakan scan QR ulang.";
@@ -711,13 +741,30 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         return;
       }
 
+      if (checkoutPaymentMethod === "member-balance") {
+        setLastOrder(data.order);
+        addOrder(data.order);
+        clearCart();
+        setCartOpen(false);
+        setCheckoutOpen(false);
+        setPaymentOpen(false);
+        setMockPayment(null);
+        setCustomerName("");
+        setNotes("");
+        setRegisteredMember((current) =>
+          current && typeof data.memberBalance === "number" ? { ...current, balance: data.memberBalance } : current
+        );
+        toast.success("Transaksi berhasil menggunakan Saldo Member", `Order ${data.order.code} masuk ke kitchen.`);
+        return;
+      }
+
       paymentConfirmedRef.current = false;
       setLastOrder(data.order);
       setMockPayment({
-        token: data.mockPaymentToken,
-        url: data.mockPaymentUrl,
+        token: data.mockPaymentToken!,
+        url: data.mockPaymentUrl!,
         qrDataUrl: data.mockPaymentQrDataUrl,
-        expiresAt: data.mockPaymentExpiresAt,
+        expiresAt: data.mockPaymentExpiresAt!,
         status: "waiting"
       });
       setCheckoutOpen(false);
@@ -881,7 +928,9 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">Halo, {registeredMember.name}</p>
-                      <p className="truncate text-xs text-muted-foreground">Member {outlet.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        Saldo tersedia {formatCurrency(memberBalance)}
+                      </p>
                     </div>
                   </div>
                   <div className="grid gap-2 sm:flex sm:shrink-0 sm:items-center">
@@ -903,7 +952,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                   <div className="min-w-0">
                     <p className="text-sm font-semibold">Member</p>
                     <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-                      Daftar member untuk menyimpan riwayat pesanan dan promo.
+                      Masuk sebagai member untuk memakai saldo.
                     </p>
                   </div>
                   <Button
@@ -1143,6 +1192,31 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                 </div>
               </div>
 
+              <div className="rounded-[22px] border border-border bg-card/72 p-4 text-sm">
+                {registeredMember ? (
+                  <>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-semibold">Saldo tersedia</span>
+                      <span className="font-semibold tabular-nums">{formatCurrency(memberBalance)}</span>
+                    </div>
+                    {memberBalanceInsufficient ? (
+                      <p className="mt-2 text-xs leading-5 text-destructive">
+                        Saldo tidak cukup. Silakan top up ke kasir atau pilih metode pembayaran lain.
+                      </p>
+                    ) : (
+                      <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                        Bayar dengan Saldo Member bisa dipilih di checkout.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <div className="flex items-start gap-3">
+                    <WalletCards className="mt-0.5 size-5 text-primary" />
+                    <p className="text-sm leading-6 text-muted-foreground">Masuk sebagai member untuk memakai saldo.</p>
+                  </div>
+                )}
+              </div>
+
               <Button className="w-full" size="lg" disabled={!items.length} onClick={() => setCheckoutOpen(true)}>
                 {accessExpired ? "Scan ulang QR meja" : "Lanjut checkout"}
               </Button>
@@ -1372,7 +1446,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               <div>
                 <p className="font-semibold">Pesanan dari {tableLabel}</p>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  Pesanan dibuat sebagai pending demo. Order baru masuk kitchen setelah QRIS Demo discan.
+                  Pilih metode pembayaran. Order masuk kitchen setelah pembayaran berhasil.
                 </p>
                 <p className="mt-2 text-xs font-semibold text-muted-foreground">
                   {accessExpired
@@ -1430,6 +1504,66 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               placeholder="Less ice, tidak pedas, dsb."
             />
           </label>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Metode pembayaran</p>
+            <div className="grid gap-2">
+              <button
+                type="button"
+                className={cn(
+                  "flex min-h-16 items-center justify-between gap-3 rounded-2xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  checkoutPaymentMethod === "qris"
+                    ? "border-primary bg-primary/10"
+                    : "border-border bg-background hover:bg-secondary"
+                )}
+                onClick={() => {
+                  setCheckoutPaymentMethod("qris");
+                  if (checkoutError) setCheckoutError("");
+                }}
+              >
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">QRIS Demo</span>
+                  <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">Scan QR demo untuk melanjutkan order.</span>
+                </span>
+                <span className={cn("size-3 rounded-full border", checkoutPaymentMethod === "qris" ? "border-primary bg-primary" : "border-border")} />
+              </button>
+
+              <button
+                type="button"
+                className={cn(
+                  "flex min-h-16 items-center justify-between gap-3 rounded-2xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
+                  checkoutPaymentMethod === "member-balance"
+                    ? "border-primary bg-primary/10"
+                    : "border-border bg-background hover:bg-secondary disabled:hover:bg-background"
+                )}
+                onClick={() => {
+                  if (!canUseMemberBalance) return;
+                  setCheckoutPaymentMethod("member-balance");
+                  if (checkoutError) setCheckoutError("");
+                }}
+                disabled={!canUseMemberBalance}
+              >
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">Saldo Member</span>
+                  <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
+                    {registeredMember
+                      ? `Saldo tersedia ${formatCurrency(memberBalance)}`
+                      : "Masuk sebagai member untuk memakai saldo."}
+                  </span>
+                  {memberBalanceInsufficient ? (
+                    <span className="mt-1 block text-xs leading-5 text-destructive">
+                      Saldo tidak cukup. Silakan top up ke kasir atau pilih metode pembayaran lain.
+                    </span>
+                  ) : null}
+                </span>
+                <span
+                  className={cn(
+                    "size-3 rounded-full border",
+                    checkoutPaymentMethod === "member-balance" ? "border-primary bg-primary" : "border-border"
+                  )}
+                />
+              </button>
+            </div>
+          </div>
           <div className="rounded-2xl border border-border p-4 dark:border-white/10">
             <div className="mb-3 rounded-2xl bg-secondary/70 p-3 text-sm">
               <div className="flex justify-between gap-3">
@@ -1456,9 +1590,11 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                 </div>
               ))}
             </div>
-            <PriceRow label="Total QRIS Demo" value={totals.total} strong />
+            <PriceRow label={checkoutPaymentMethod === "member-balance" ? "Total Saldo Member" : "Total QRIS Demo"} value={totals.total} strong />
             <p className="mt-2 text-xs leading-5 text-muted-foreground">
-              Ini bukan pembayaran asli. Scan QRIS Demo diperlukan untuk melanjutkan pesanan.
+              {checkoutPaymentMethod === "member-balance"
+                ? "Saldo Member akan dipotong setelah transaksi berhasil."
+                : "Ini bukan pembayaran asli. Scan QRIS Demo diperlukan untuk melanjutkan pesanan."}
             </p>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -1466,7 +1602,15 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               Kembali
             </Button>
             <Button size="lg" onClick={handleCheckout} disabled={!items.length || checkoutLoading || accessExpired || isStaleCartError(checkoutError)}>
-              {accessExpired ? "Scan ulang QR meja" : checkoutLoading ? "Menyiapkan QR..." : "Bayar QRIS Demo"}
+              {accessExpired
+                ? "Scan ulang QR meja"
+                : checkoutLoading
+                  ? checkoutPaymentMethod === "member-balance"
+                    ? "Memproses..."
+                    : "Menyiapkan QR..."
+                  : checkoutPaymentMethod === "member-balance"
+                    ? "Bayar dengan Saldo Member"
+                    : "Bayar QRIS Demo"}
             </Button>
           </div>
         </div>

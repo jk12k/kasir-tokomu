@@ -1,3 +1,4 @@
+import { getPaymentMethodLabel } from "@/lib/payment-method-labels";
 import { formatCurrency } from "@/lib/utils";
 import type { Order, Outlet } from "@/types/outletmu";
 
@@ -24,7 +25,7 @@ function buildReceiptHtml(
   width: ReceiptWidth
 ) {
   const customer = order.table?.name ?? order.customerName ?? getChannelLabel(order);
-  const paidBy = order.paymentMethod ? order.paymentMethod.toUpperCase() : order.paymentStatus.toUpperCase();
+  const paidBy = order.paymentMethod ? getPaymentMethodLabel(order.paymentMethod) : order.paymentStatus.toUpperCase();
   const createdAt = new Date(order.createdAt).toLocaleString("id-ID", {
     dateStyle: "medium",
     timeStyle: "short"

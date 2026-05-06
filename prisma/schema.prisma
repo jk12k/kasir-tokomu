@@ -76,6 +76,7 @@ enum PaymentMethod {
   QRIS
   CARD
   TRANSFER
+  MEMBER_BALANCE
 }
 
 enum TransactionStatus {

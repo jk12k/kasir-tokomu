@@ -192,7 +192,7 @@ export function serializeOrder(order: OrderWithItems) {
     total: order.total,
     status: order.status.toLowerCase(),
     paymentStatus: order.paymentStatus.toLowerCase(),
-    paymentMethod: order.paymentMethod?.toLowerCase(),
+    paymentMethod: serializePaymentMethod(order.paymentMethod),
     transactionId: order.transaction?.id,
     mockPaymentExpiresAt: order.mockPaymentExpiresAt?.toISOString(),
     mockPaymentScannedAt: order.mockPaymentScannedAt?.toISOString(),
@@ -217,7 +217,7 @@ export function serializeTransaction(transaction: TransactionWithOrder, cashier?
     amount: transaction.amount,
     paidAmount: transaction.paidAmount ?? undefined,
     changeAmount: transaction.changeAmount,
-    method: transaction.method.toLowerCase(),
+    method: serializePaymentMethod(transaction.method) ?? transaction.method.toLowerCase(),
     status: transaction.status.toLowerCase(),
     paidAt: paidAt.toISOString(),
     createdAt: transaction.createdAt.toISOString(),
@@ -255,6 +255,10 @@ function sourceChannel(source: Order["source"]) {
   } as const;
 
   return channels[source];
+}
+
+function serializePaymentMethod(method?: string | null) {
+  return method?.toLowerCase().replaceAll("_", "-");
 }
 
 function serializeOrderItemImage(image?: string | null) {
