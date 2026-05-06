@@ -4,12 +4,23 @@ import { getPaymentMethodLabel } from "../src/lib/payment-method-labels";
 
 const DEFAULT_TIMEZONE = "Asia/Jakarta";
 const DEFAULT_OUTLET_SLUG = "kopi-senja";
-const DATA_EMPTY_MESSAGE = "Data Tokomu belum tersedia.";
+const DATA_EMPTY_MESSAGE = "Data outlet/transaksi belum tersedia.";
 const DATA_ERROR_MESSAGE = "Data Tokomu belum bisa diambil saat ini. Coba lagi sebentar ya.";
-const UNSUPPORTED_COMMAND_MESSAGE =
-  "Command report tidak tersedia. Gunakan: today, low-stock, top-products, transactions-today, revenue-today, profit-today, stock-available.";
+const UNSUPPORTED_COMMAND_MESSAGE = "Command tidak tersedia. Ketik help untuk daftar command.";
 
-type Command = "today" | "top-products" | "low-stock" | "transactions-today" | "revenue-today" | "profit-today" | "stock-available" | "help" | "unsupported";
+type RangeKey = "today" | "7d" | "30d";
+type RangeReportKind = "report" | "revenue" | "transactions" | "profit" | "top-products";
+type SimpleCommandKind = "help" | "low-stock" | "stock-available";
+
+type ParsedCommand =
+  | {
+      kind: "range";
+      report: RangeReportKind;
+      rangeKey: RangeKey;
+    }
+  | {
+      kind: SimpleCommandKind;
+    };
 
 type OutletContext = {
   id: string;
@@ -19,10 +30,23 @@ type OutletContext = {
 };
 
 type Range = {
+  key: RangeKey;
+  title: string;
   label: string;
   start: Date;
   end: Date;
+  timezone: string;
 };
+
+type TransactionWithItems = Prisma.TransactionGetPayload<{
+  include: {
+    order: {
+      include: {
+        items: true;
+      };
+    };
+  };
+}>;
 
 type TopProduct = {
   productName: string;
@@ -30,7 +54,7 @@ type TopProduct = {
   revenue: number;
 };
 
-const command = normalizeCommand(process.argv[2]);
+const command = parseCommand(process.argv.slice(2));
 
 main()
   .catch(() => {
@@ -42,14 +66,14 @@ main()
   });
 
 async function main() {
-  if (command === "help") {
-    console.log(buildHelpMessage());
+  if (!command) {
+    console.log(UNSUPPORTED_COMMAND_MESSAGE);
+    process.exitCode = 1;
     return;
   }
 
-  if (command === "unsupported") {
-    console.log(UNSUPPORTED_COMMAND_MESSAGE);
-    process.exitCode = 1;
+  if (command.kind === "help") {
+    console.log(buildHelpMessage());
     return;
   }
 
@@ -59,31 +83,39 @@ async function main() {
     return;
   }
 
-  switch (command) {
-    case "today":
-      console.log(await buildSummaryReport(outlet, getTodayRange(outlet.timezone), "Hari ini"));
+  if (command.kind === "low-stock") {
+    console.log(await buildLowStockReport(outlet));
+    return;
+  }
+
+  if (command.kind === "stock-available") {
+    console.log(await buildStockAvailableReport(outlet));
+    return;
+  }
+
+  if (command.kind !== "range") {
+    console.log(UNSUPPORTED_COMMAND_MESSAGE);
+    process.exitCode = 1;
+    return;
+  }
+
+  const range = getRange(command.rangeKey, outlet.timezone);
+  switch (command.report) {
+    case "report":
+      console.log(await buildSummaryReport(outlet, range));
+      return;
+    case "revenue":
+      console.log(await buildRevenueReport(outlet, range));
+      return;
+    case "transactions":
+      console.log(await buildTransactionsReport(outlet, range));
+      return;
+    case "profit":
+      console.log(await buildProfitReport(outlet, range));
       return;
     case "top-products":
-      console.log(await buildTopProductsReport(outlet));
+      console.log(await buildTopProductsReport(outlet, range));
       return;
-    case "low-stock":
-      console.log(await buildLowStockReport(outlet));
-      return;
-    case "transactions-today":
-      console.log(await buildTransactionsTodayReport(outlet));
-      return;
-    case "revenue-today":
-      console.log(await buildRevenueTodayReport(outlet));
-      return;
-    case "profit-today":
-      console.log(await buildProfitTodayReport(outlet));
-      return;
-    case "stock-available":
-      console.log(await buildStockAvailableReport(outlet));
-      return;
-    default:
-      console.log(UNSUPPORTED_COMMAND_MESSAGE);
-      process.exitCode = 1;
   }
 }
 
@@ -113,81 +145,78 @@ async function getDefaultOutlet(): Promise<OutletContext | null> {
   };
 }
 
-async function buildSummaryReport(outlet: OutletContext, range: Range, title: string) {
-  const transactions = await prisma.transaction.findMany({
-    where: paidSuccessTransactionWhere(outlet.id, range),
-    include: {
-      order: {
-        include: {
-          items: true
-        }
-      }
-    },
-    orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }]
-  });
-
-  const revenue = transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
+async function buildSummaryReport(outlet: OutletContext, range: Range) {
+  const transactions = await getPaidSuccessTransactions(outlet.id, range);
+  const revenue = sumRevenue(transactions);
   const average = transactions.length ? Math.round(revenue / transactions.length) : 0;
   const paymentBreakdown = summarizePaymentMethods(transactions);
   const topProducts = summarizeTopProducts(transactions).slice(0, 3);
 
   const lines = [
-    `Laporan Tokomu — ${title}`,
-    outlet.name,
+    `Laporan Tokomu — ${range.title}`,
+    `Periode: ${range.label}`,
+    "",
+    `Omzet paid/success: ${formatIdr(revenue)}`,
+    `Transaksi sukses: ${transactions.length}`,
+    `Rata-rata transaksi: ${formatIdr(average)}`
+  ];
+
+  appendPaymentBreakdown(lines, paymentBreakdown);
+
+  lines.push("", "Top 3 produk:");
+  if (topProducts.length) {
+    topProducts.forEach((item, index) => {
+      lines.push(`${index + 1}. ${item.productName} — ${item.quantity} terjual`);
+    });
+  } else {
+    lines.push("Belum ada produk terjual pada periode ini.");
+  }
+
+  return lines.join("\n");
+}
+
+async function buildRevenueReport(outlet: OutletContext, range: Range) {
+  const transactions = await getPaidSuccessTransactions(outlet.id, range);
+  const revenue = sumRevenue(transactions);
+  const average = transactions.length ? Math.round(revenue / transactions.length) : 0;
+  const paymentBreakdown = summarizePaymentMethods(transactions);
+
+  const lines = [
+    `Omzet Tokomu — ${range.title}`,
+    `Periode: ${range.label}`,
     "",
     `Omzet: ${formatIdr(revenue)}`,
     `Transaksi sukses: ${transactions.length}`,
     `Rata-rata transaksi: ${formatIdr(average)}`
   ];
 
-  if (paymentBreakdown.length) {
-    lines.push("", "Metode pembayaran:");
-    paymentBreakdown.forEach((item) => {
-      lines.push(`- ${getPaymentMethodLabel(item.method)}: ${formatIdr(item.amount)} (${item.count})`);
-    });
-  }
-
-  if (topProducts.length) {
-    lines.push("", "Produk terlaris:");
-    topProducts.forEach((item, index) => {
-      lines.push(`${index + 1}. ${item.productName} — ${item.quantity}`);
-    });
-  }
-
-  lines.push("", `Periode: ${range.label}`);
+  appendPaymentBreakdown(lines, paymentBreakdown);
 
   return lines.join("\n");
 }
 
-async function buildTransactionsTodayReport(outlet: OutletContext) {
-  const range = getTodayRange(outlet.timezone);
-  const transactions = await prisma.transaction.findMany({
-    where: paidSuccessTransactionWhere(outlet.id, range),
-    include: {
-      order: {
-        select: {
-          code: true
-        }
-      }
-    },
-    orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
-    take: 10
-  });
-  const totalSuccess = await prisma.transaction.count({
-    where: paidSuccessTransactionWhere(outlet.id, range)
-  });
+async function buildTransactionsReport(outlet: OutletContext, range: Range) {
+  const transactions = await getPaidSuccessTransactions(outlet.id, range);
+  const revenue = sumRevenue(transactions);
+  const latestTransactions = transactions.slice(0, 10);
 
-  const lines = ["Transaksi Tokomu — Hari ini", `Periode: ${range.label}`, "", `Total transaksi sukses: ${totalSuccess}`];
+  const lines = [
+    `Transaksi Tokomu — ${range.title}`,
+    `Periode: ${range.label}`,
+    "",
+    `Total transaksi sukses: ${transactions.length}`,
+    `Total omzet: ${formatIdr(revenue)}`
+  ];
 
-  if (!transactions.length) {
-    lines.push("", "Belum ada transaksi sukses hari ini.");
+  if (!latestTransactions.length) {
+    lines.push("", "Belum ada transaksi sukses pada periode ini.");
     return lines.join("\n");
   }
 
-  lines.push("", "10 transaksi terakhir:");
-  transactions.forEach((transaction, index) => {
+  lines.push("", "10 transaksi terbaru:");
+  latestTransactions.forEach((transaction, index) => {
     lines.push(
-      `${index + 1}. ${formatLocalTime(getTransactionReportDate(transaction), outlet.timezone)} — ${transaction.order.code} — ${getPaymentMethodLabel(
+      `${index + 1}. ${formatLocalDateTime(getTransactionReportDate(transaction), outlet.timezone)} — ${transaction.order.code} — ${getPaymentMethodLabel(
         transaction.method
       )} — ${formatIdr(transaction.amount)}`
     );
@@ -196,64 +225,17 @@ async function buildTransactionsTodayReport(outlet: OutletContext) {
   return lines.join("\n");
 }
 
-async function buildRevenueTodayReport(outlet: OutletContext) {
-  const range = getTodayRange(outlet.timezone);
-  const transactions = await prisma.transaction.findMany({
-    where: paidSuccessTransactionWhere(outlet.id, range),
-    select: {
-      amount: true,
-      method: true
-    }
-  });
-  const revenue = transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
-  const average = transactions.length ? Math.round(revenue / transactions.length) : 0;
-  const paymentBreakdown = summarizePaymentMethods(transactions);
-
-  const lines = [
-    "Omzet Tokomu — Hari ini",
-    `Periode: ${range.label}`,
-    "",
-    `Omzet hari ini: ${formatIdr(revenue)}`,
-    `Transaksi sukses: ${transactions.length}`,
-    `Rata-rata transaksi: ${formatIdr(average)}`
-  ];
-
-  if (paymentBreakdown.length) {
-    lines.push("", "Metode pembayaran:");
-    paymentBreakdown.forEach((item) => {
-      lines.push(`- ${getPaymentMethodLabel(item.method)}: ${formatIdr(item.amount)} (${item.count})`);
-    });
-  }
-
-  return lines.join("\n");
-}
-
-async function buildProfitTodayReport(outlet: OutletContext) {
-  const range = getTodayRange(outlet.timezone);
-  const transactions = await prisma.transaction.findMany({
-    where: paidSuccessTransactionWhere(outlet.id, range),
-    include: {
-      order: {
-        include: {
-          items: true
-        }
-      }
-    }
-  });
-  const revenue = transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
+async function buildProfitReport(outlet: OutletContext, range: Range) {
+  const transactions = await getPaidSuccessTransactions(outlet.id, range);
+  const revenue = sumRevenue(transactions);
   const items = transactions.flatMap((transaction) => transaction.order.items);
-  const hasSoldItems = items.length > 0;
   const hasIncompleteCost = items.some((item) => Math.max(0, item.totalCost ?? 0) <= 0 && Math.max(0, item.unitCost ?? 0) <= 0);
-  const totalCost = items.reduce((sum, item) => {
-    const totalCost = Math.max(0, item.totalCost ?? 0);
-    const fallbackCost = Math.max(0, item.unitCost ?? 0) * item.quantity;
-    return sum + (totalCost > 0 ? totalCost : fallbackCost);
-  }, 0);
+  const totalCost = sumOrderItemCost(items);
   const grossProfit = revenue - totalCost;
   const margin = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
 
   const lines = [
-    "Laba Bersih Tokomu — Hari ini",
+    `Laba Bersih Tokomu — ${range.title}`,
     `Periode: ${range.label}`,
     "",
     `Omzet: ${formatIdr(revenue)}`,
@@ -261,11 +243,11 @@ async function buildProfitTodayReport(outlet: OutletContext) {
   ];
 
   if (!transactions.length) {
-    lines.push("HPP/modal terhitung: Rp0", "Estimasi laba kotor: Rp0", "Estimasi laba bersih: Rp0");
+    lines.push("HPP/modal terhitung: Rp0", "Estimasi laba kotor: Rp0", "Estimasi laba bersih: Rp0", "Margin: 0%");
     return lines.join("\n");
   }
 
-  if (!hasSoldItems || hasIncompleteCost) {
+  if (!items.length || hasIncompleteCost) {
     lines.push("", "Laba bersih belum bisa dihitung akurat karena data HPP/modal produk belum lengkap.");
     return lines.join("\n");
   }
@@ -276,6 +258,52 @@ async function buildProfitTodayReport(outlet: OutletContext) {
     `Estimasi laba bersih: ${formatIdr(grossProfit)} (belum termasuk biaya operasional)`,
     `Margin: ${formatPercent(margin)}`
   );
+
+  return lines.join("\n");
+}
+
+async function buildTopProductsReport(outlet: OutletContext, range: Range) {
+  const transactions = await getPaidSuccessTransactions(outlet.id, range);
+  const topProducts = summarizeTopProducts(transactions).slice(0, 10);
+
+  const lines = [`Produk Terlaris Tokomu — ${range.title}`, `Periode: ${range.label}`, ""];
+
+  if (!topProducts.length) {
+    lines.push("Belum ada produk terjual pada periode ini.");
+    return lines.join("\n");
+  }
+
+  topProducts.forEach((item, index) => {
+    lines.push(`${index + 1}. ${item.productName} — ${item.quantity} terjual — ${formatIdr(item.revenue)}`);
+  });
+
+  return lines.join("\n");
+}
+
+async function buildLowStockReport(outlet: OutletContext) {
+  const products = await prisma.product.findMany({
+    where: {
+      outletId: outlet.id,
+      isActive: true,
+      availability: { not: ProductAvailability.HIDDEN }
+    },
+    select: {
+      name: true,
+      stock: true,
+      lowStockThreshold: true,
+      availability: true
+    },
+    orderBy: [{ stock: "asc" }, { name: "asc" }]
+  });
+  const lowStock = products.filter((product) => product.stock <= 0 || product.stock <= product.lowStockThreshold).slice(0, 15);
+
+  if (!lowStock.length) return "Tidak ada stok menipis saat ini.";
+
+  const lines = ["Stok Menipis Tokomu", ""];
+  lowStock.forEach((product, index) => {
+    const status = product.availability === ProductAvailability.SOLD_OUT || product.stock <= 0 ? "habis" : `batas ${product.lowStockThreshold}`;
+    lines.push(`${index + 1}. ${product.name} — stok ${product.stock} (${status})`);
+  });
 
   return lines.join("\n");
 }
@@ -308,58 +336,18 @@ async function buildStockAvailableReport(outlet: OutletContext) {
   return lines.join("\n");
 }
 
-async function buildTopProductsReport(outlet: OutletContext) {
-  const range = getLastDaysRange(outlet.timezone, 7);
-  const transactions = await prisma.transaction.findMany({
-    where: paidSuccessTransactionWhere(outlet.id, range),
+async function getPaidSuccessTransactions(outletId: string, range: Range) {
+  return prisma.transaction.findMany({
+    where: paidSuccessTransactionWhere(outletId, range),
     include: {
       order: {
         include: {
           items: true
         }
       }
-    }
-  });
-  const topProducts = summarizeTopProducts(transactions).slice(0, 10);
-
-  if (!topProducts.length) {
-    return [`Produk terlaris Tokomu`, outlet.name, "Periode: 7 hari terakhir", "", "Belum ada produk terjual pada periode ini."].join("\n");
-  }
-
-  const lines = [`Produk terlaris Tokomu`, outlet.name, "Periode: 7 hari terakhir", ""];
-  topProducts.forEach((item, index) => {
-    lines.push(`${index + 1}. ${item.productName} — ${item.quantity} terjual — ${formatIdr(item.revenue)}`);
-  });
-
-  return lines.join("\n");
-}
-
-async function buildLowStockReport(outlet: OutletContext) {
-  const products = await prisma.product.findMany({
-    where: {
-      outletId: outlet.id,
-      isActive: true,
-      availability: { not: ProductAvailability.HIDDEN }
     },
-    select: {
-      name: true,
-      stock: true,
-      lowStockThreshold: true,
-      availability: true
-    },
-    orderBy: [{ stock: "asc" }, { name: "asc" }]
+    orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }]
   });
-  const lowStock = products.filter((product) => product.stock <= 0 || product.stock <= product.lowStockThreshold).slice(0, 15);
-
-  if (!lowStock.length) return "Tidak ada stok menipis saat ini.";
-
-  const lines = ["Stok menipis Tokomu", outlet.name, ""];
-  lowStock.forEach((product, index) => {
-    const status = product.availability === ProductAvailability.SOLD_OUT || product.stock <= 0 ? "habis" : `batas ${product.lowStockThreshold}`;
-    lines.push(`${index + 1}. ${product.name} — stok ${product.stock} (${status})`);
-  });
-
-  return lines.join("\n");
 }
 
 function paidSuccessTransactionWhere(outletId: string, range: Pick<Range, "start" | "end">): Prisma.TransactionWhereInput {
@@ -376,6 +364,27 @@ function paidSuccessTransactionWhere(outletId: string, range: Pick<Range, "start
       { paidAt: null, createdAt: { gte: range.start, lt: range.end } }
     ]
   };
+}
+
+function appendPaymentBreakdown(lines: string[], paymentBreakdown: Array<{ method: string; amount: number; count: number }>) {
+  if (!paymentBreakdown.length) return;
+
+  lines.push("", "Metode pembayaran:");
+  paymentBreakdown.forEach((item) => {
+    lines.push(`- ${getPaymentMethodLabel(item.method)}: ${formatIdr(item.amount)} (${item.count})`);
+  });
+}
+
+function sumRevenue(transactions: Array<{ amount: number }>) {
+  return transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
+}
+
+function sumOrderItemCost(items: Array<{ unitCost?: number | null; totalCost?: number | null; quantity: number }>) {
+  return items.reduce((sum, item) => {
+    const totalCost = Math.max(0, item.totalCost ?? 0);
+    const fallbackCost = Math.max(0, item.unitCost ?? 0) * item.quantity;
+    return sum + (totalCost > 0 ? totalCost : fallbackCost);
+  }, 0);
 }
 
 function summarizePaymentMethods(transactions: Array<{ method: string; amount: number }>) {
@@ -395,17 +404,7 @@ function getTransactionReportDate(transaction: { paidAt: Date | null; createdAt:
   return transaction.paidAt ?? transaction.createdAt;
 }
 
-function summarizeTopProducts(
-  transactions: Array<{
-    order: {
-      items: Array<{
-        productName: string;
-        quantity: number;
-        totalPrice: number;
-      }>;
-    };
-  }>
-): TopProduct[] {
+function summarizeTopProducts(transactions: TransactionWithItems[]): TopProduct[] {
   const rows = new Map<string, TopProduct>();
 
   transactions.forEach((transaction) => {
@@ -420,24 +419,28 @@ function summarizeTopProducts(
   return [...rows.values()].sort((first, second) => second.quantity - first.quantity || second.revenue - first.revenue);
 }
 
-function getTodayRange(timezone: string): Range {
-  const todayKey = getLocalDateKey(new Date(), timezone);
+function getRange(rangeKey: RangeKey, timezone: string): Range {
+  const outletTimezone = normalizeTimezone(timezone);
+  const now = new Date();
+  const todayKey = getLocalDateKey(now, outletTimezone);
+  const dayOffset = rangeKey === "today" ? 0 : rangeKey === "7d" ? 6 : 29;
+  const startKey = addDaysToDateKey(todayKey, -dayOffset);
+  const start = localDateKeyToUtcStart(startKey, outletTimezone);
+
   return {
-    label: formatDateKey(todayKey),
-    start: localDateKeyToUtcStart(todayKey, timezone),
-    end: localDateKeyToUtcStart(addDaysToDateKey(todayKey, 1), timezone)
+    key: rangeKey,
+    title: getRangeTitle(rangeKey),
+    label: `${formatLocalDateTime(start, outletTimezone)} - ${formatLocalDateTime(now, outletTimezone)}`,
+    start,
+    end: now,
+    timezone: outletTimezone
   };
 }
 
-function getLastDaysRange(timezone: string, days: number): Range {
-  const todayKey = getLocalDateKey(new Date(), timezone);
-  const startKey = addDaysToDateKey(todayKey, -(days - 1));
-
-  return {
-    label: `${formatDateKey(startKey)} - ${formatDateKey(todayKey)}`,
-    start: localDateKeyToUtcStart(startKey, timezone),
-    end: localDateKeyToUtcStart(addDaysToDateKey(todayKey, 1), timezone)
-  };
+function getRangeTitle(rangeKey: RangeKey) {
+  if (rangeKey === "today") return "Hari ini";
+  if (rangeKey === "7d") return "7 Hari Terakhir";
+  return "30 Hari Terakhir";
 }
 
 function getLocalDateKey(date: Date, timezone: string) {
@@ -495,22 +498,18 @@ function addDaysToDateKey(dateKey: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
-function formatDateKey(dateKey: string) {
-  const [year, month, day] = dateKey.split("-").map(Number);
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric"
-  }).format(new Date(Date.UTC(year, month - 1, day)));
-}
-
-function formatLocalTime(date: Date, timezone: string) {
+function formatLocalDateTime(date: Date, timezone: string) {
   return new Intl.DateTimeFormat("id-ID", {
     timeZone: normalizeTimezone(timezone),
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23"
-  }).format(date);
+  })
+    .format(date)
+    .replace(",", "");
 }
 
 function formatIdr(value: number) {
@@ -540,33 +539,61 @@ function normalizeTimezone(timezone?: string | null) {
   }
 }
 
-function normalizeCommand(value?: string): Command {
-  const normalized = (value ?? "").trim().toLowerCase();
-  if (
-    normalized === "today" ||
-    normalized === "top-products" ||
-    normalized === "low-stock" ||
-    normalized === "transactions-today" ||
-    normalized === "revenue-today" ||
-    normalized === "profit-today" ||
-    normalized === "stock-available" ||
-    normalized === "help"
-  ) {
-    return normalized;
+function parseCommand(args: string[]): ParsedCommand | null {
+  const normalizedArgs = args
+    .join(" ")
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (normalizedArgs.length === 1) {
+    const [kind] = normalizedArgs;
+    if (kind === "help" || kind === "low-stock" || kind === "stock-available") {
+      return { kind };
+    }
+    return null;
   }
 
-  return "unsupported";
+  if (normalizedArgs.length !== 2) return null;
+
+  const [report, rangeKey] = normalizedArgs;
+  if (!isRangeReportKind(report) || !isRangeKey(rangeKey)) return null;
+
+  return {
+    kind: "range",
+    report,
+    rangeKey
+  };
+}
+
+function isRangeReportKind(value: string): value is RangeReportKind {
+  return value === "report" || value === "revenue" || value === "transactions" || value === "profit" || value === "top-products";
+}
+
+function isRangeKey(value: string): value is RangeKey {
+  return value === "today" || value === "7d" || value === "30d";
 }
 
 function buildHelpMessage() {
   return [
-    "Command Tokomu:",
+    "Command Tokomu yang tersedia:",
     "1. laporan hari ini",
-    "2. omzet hari ini",
-    "3. transaksi hari ini",
-    "4. laba bersih hari ini",
-    "5. stok tersedia",
-    "6. stok menipis",
-    "7. produk terlaris"
+    "2. laporan 7 hari",
+    "3. laporan 30 hari",
+    "4. omzet hari ini",
+    "5. omzet 7 hari",
+    "6. omzet 30 hari",
+    "7. transaksi hari ini",
+    "8. transaksi 7 hari",
+    "9. transaksi 30 hari",
+    "10. laba hari ini",
+    "11. laba 7 hari",
+    "12. laba 30 hari",
+    "13. stok tersedia",
+    "14. stok menipis",
+    "15. produk terlaris hari ini",
+    "16. produk terlaris 7 hari",
+    "17. produk terlaris 30 hari"
   ].join("\n");
 }
