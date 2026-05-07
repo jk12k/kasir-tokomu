@@ -19,6 +19,7 @@ export async function GET(request: Request) {
       where: {
         outletId: auth.user.outletId,
         isActive: true,
+        deletedAt: null,
         role: Role.MEMBER,
         ...(query
           ? {
@@ -44,7 +45,8 @@ export async function GET(request: Request) {
         _count: {
           select: {
             orders: true,
-            balanceLedgers: true
+            balanceLedgers: true,
+            topUpTransactions: true
           }
         }
       }
@@ -54,7 +56,8 @@ export async function GET(request: Request) {
       members: members.map((member) => ({
         ...serializeMemberProfile(member),
         orderCount: member._count.orders,
-        ledgerCount: member._count.balanceLedgers
+        ledgerCount: member._count.balanceLedgers,
+        topUpCount: member._count.topUpTransactions
       }))
     });
   } catch (error) {

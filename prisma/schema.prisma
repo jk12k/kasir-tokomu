@@ -254,6 +254,7 @@ model CustomerMember {
   role              Role                          @default(MEMBER)
   balance           Int                           @default(0)
   isActive          Boolean                       @default(true)
+  deletedAt         DateTime?
   outlet            Outlet                        @relation(fields: [outletId], references: [id], onDelete: Cascade)
   orders            Order[]
   balanceLedgers    CustomerMemberBalanceLedger[]
@@ -264,6 +265,7 @@ model CustomerMember {
   @@unique([outletId, phone])
   @@unique([outletId, email])
   @@index([outletId, isActive])
+  @@index([outletId, deletedAt])
 }
 
 model CustomerMemberBalanceLedger {
@@ -555,6 +557,7 @@ model AttendanceLog {
   @@index([outletId, userId, messageTimestamp])
   @@index([messageTimestamp])
   @@index([type])
+  @@index([status])
 }
 
 model Subscription {

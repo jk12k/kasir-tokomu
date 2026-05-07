@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Mail, Phone, Search, UserRound } from "lucide-react";
+import { Eye, Mail, Phone, Search, Trash2, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PremiumInput } from "@/components/ui/form";
+import { Modal } from "@/components/ui/modal";
 import { DataTable, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -18,6 +21,7 @@ type CustomerMember = {
   balance: number;
   orderCount?: number;
   ledgerCount?: number;
+  topUpCount?: number;
   createdAt?: string;
 };
 
@@ -27,11 +31,27 @@ type MembersResponse = {
   members?: CustomerMember[];
 };
 
+type DeleteMemberResponse = {
+  action?: "deleted" | "deactivated";
+  error?: string;
+  message?: string;
+};
+
+type SessionResponse = {
+  user?: {
+    role?: string | null;
+  } | null;
+};
+
 export function MemberManagement() {
   const toast = useToast();
   const [members, setMembers] = useState<CustomerMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [detailMember, setDetailMember] = useState<CustomerMember | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CustomerMember | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [canManageMembers, setCanManageMembers] = useState(false);
 
   const loadMembers = useCallback(async () => {
     setLoading(true);
@@ -62,6 +82,25 @@ export function MemberManagement() {
   }, [query, toast]);
 
   useEffect(() => {
+    let active = true;
+
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then((response) => response.json() as Promise<SessionResponse>)
+      .then((data) => {
+        if (!active) return;
+        const role = data.user?.role;
+        setCanManageMembers(role === "ADMIN" || role === "OWNER" || role === "MANAGER");
+      })
+      .catch(() => {
+        if (active) setCanManageMembers(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     const timeout = window.setTimeout(() => {
       void loadMembers();
     }, 250);
@@ -77,6 +116,29 @@ export function MemberManagement() {
     }),
     [members]
   );
+
+  const confirmDeleteMember = async () => {
+    if (!deleteTarget) return;
+
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/members/${deleteTarget.id}`, { method: "DELETE" });
+      const data = (await response.json().catch(() => ({}))) as DeleteMemberResponse;
+
+      if (!response.ok) {
+        toast.error("Member gagal diproses", data.error ?? data.message ?? "Coba lagi.");
+        return;
+      }
+
+      toast.success(data.action === "deleted" ? "Member dihapus" : "Member dinonaktifkan");
+      setDeleteTarget(null);
+      await loadMembers();
+    } catch {
+      toast.error("Member gagal diproses", "API belum bisa diakses.");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <>
@@ -120,7 +182,13 @@ export function MemberManagement() {
             <>
               <div className="space-y-3 md:hidden">
                 {members.map((member) => (
-                  <MemberMobileCard key={member.id} member={member} />
+                  <MemberMobileCard
+                    key={member.id}
+                    member={member}
+                    canManage={canManageMembers}
+                    onDetail={() => setDetailMember(member)}
+                    onDelete={() => setDeleteTarget(member)}
+                  />
                 ))}
               </div>
               <div className="hidden md:block">
@@ -131,6 +199,7 @@ export function MemberManagement() {
                       <TH>Kontak</TH>
                       <TH>Order</TH>
                       <TH className="text-right">Saldo Member</TH>
+                      <TH className="text-right">Aksi</TH>
                     </TR>
                   </THead>
                   <TBody>
@@ -153,6 +222,20 @@ export function MemberManagement() {
                         </TD>
                         <TD>{member.orderCount ?? 0}</TD>
                         <TD className="text-right font-semibold tabular-nums">{formatCurrency(member.balance)}</TD>
+                        <TD className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <Button variant="outline" size="sm" onClick={() => setDetailMember(member)}>
+                              <Eye className="size-4" />
+                              Detail
+                            </Button>
+                            {canManageMembers ? (
+                              <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleteTarget(member)}>
+                                <Trash2 className="size-4" />
+                                Nonaktifkan
+                              </Button>
+                            ) : null}
+                          </div>
+                        </TD>
                       </TR>
                     ))}
                   </TBody>
@@ -169,11 +252,67 @@ export function MemberManagement() {
           )}
         </CardContent>
       </Card>
+
+      <Modal
+        open={Boolean(detailMember)}
+        title="Detail member"
+        description="Ringkasan data member aktif outlet."
+        onClose={() => setDetailMember(null)}
+      >
+        {detailMember ? (
+          <div className="grid gap-3 p-5 sm:grid-cols-2">
+            <DetailItem label="Nama" value={detailMember.name} />
+            <DetailItem label="Status" value="Aktif" badge />
+            <DetailItem label="Email" value={detailMember.email ?? "-"} />
+            <DetailItem label="Nomor HP" value={detailMember.phone ?? "-"} />
+            <DetailItem label="Saldo Member" value={formatCurrency(detailMember.balance)} />
+            <DetailItem label="Order" value={`${detailMember.orderCount ?? 0}`} />
+            <DetailItem label="Mutasi saldo" value={`${detailMember.ledgerCount ?? 0}`} />
+            <DetailItem label="Top up" value={`${detailMember.topUpCount ?? 0}`} />
+          </div>
+        ) : null}
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Nonaktifkan member ini?"
+        description="Member tidak akan bisa digunakan untuk login/checkout sebagai member, tetapi riwayat transaksi tetap disimpan."
+        confirmLabel="Nonaktifkan / Hapus"
+        variant="danger"
+        isLoading={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteMember}
+      >
+        {deleteTarget ? (
+          <div className="space-y-3 text-sm">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-semibold">{deleteTarget.name}</p>
+                <p className="mt-1 truncate text-muted-foreground">{deleteTarget.email ?? deleteTarget.phone ?? "-"}</p>
+              </div>
+              <Badge variant={deleteTarget.balance > 0 ? "warning" : "outline"}>{formatCurrency(deleteTarget.balance)}</Badge>
+            </div>
+            <p className="leading-6 text-muted-foreground">
+              Jika member punya saldo, sistem akan menolak. Jika punya transaksi/order/ledger, sistem hanya menonaktifkan.
+            </p>
+          </div>
+        ) : null}
+      </ConfirmDialog>
     </>
   );
 }
 
-function MemberMobileCard({ member }: { member: CustomerMember }) {
+function MemberMobileCard({
+  member,
+  canManage,
+  onDetail,
+  onDelete
+}: {
+  member: CustomerMember;
+  canManage: boolean;
+  onDetail: () => void;
+  onDelete: () => void;
+}) {
   return (
     <article className="rounded-2xl border border-border bg-background/62 p-3 shadow-soft">
       <div className="flex items-start justify-between gap-3">
@@ -188,7 +327,19 @@ function MemberMobileCard({ member }: { member: CustomerMember }) {
           <p className="text-xs text-muted-foreground">Saldo Member</p>
           <p className="mt-0.5 font-semibold tabular-nums">{formatCurrency(member.balance)}</p>
         </div>
-        <Badge variant="outline">QRIS Demo</Badge>
+        <Badge variant="outline">Aktif</Badge>
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <Button variant="outline" size="sm" onClick={onDetail}>
+          <Eye className="size-4" />
+          Detail
+        </Button>
+        {canManage ? (
+          <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={onDelete}>
+            <Trash2 className="size-4" />
+            Nonaktifkan
+          </Button>
+        ) : null}
       </div>
     </article>
   );
@@ -211,5 +362,20 @@ function ContactLine({ icon: Icon, value }: { icon: typeof Mail; value: string }
       <Icon className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="truncate">{value}</span>
     </p>
+  );
+}
+
+function DetailItem({ label, value, badge = false }: { label: string; value: string; badge?: boolean }) {
+  return (
+    <div className="rounded-2xl border border-border bg-background/72 p-3">
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      {badge ? (
+        <Badge variant="success" className="mt-2">
+          {value}
+        </Badge>
+      ) : (
+        <p className="mt-2 break-words text-sm font-semibold">{value}</p>
+      )}
+    </div>
   );
 }

@@ -14,7 +14,9 @@ export async function GET(request: Request) {
   const auth = await requireAuth([Role.OWNER, Role.MANAGER]);
   if (!auth.ok) return auth.response;
 
-  const rangeKey = parseRange(new URL(request.url).searchParams.get("range"));
+  const searchParams = new URL(request.url).searchParams;
+  const rangeKey = parseRange(searchParams.get("range"));
+  const query = searchParams.get("q")?.trim();
 
   try {
     const outlet = await prisma.outlet.findUnique({
@@ -30,7 +32,16 @@ export async function GET(request: Request) {
         messageTimestamp: {
           gte: range.start,
           lt: range.end
-        }
+        },
+        ...(query
+          ? {
+              OR: [
+                { user: { is: { name: { contains: query, mode: "insensitive" as const } } } },
+                { user: { is: { email: { contains: query, mode: "insensitive" as const } } } },
+                { staff: { is: { whatsappPhone: { contains: normalizePhoneQuery(query) } } } }
+              ]
+            }
+          : {})
       },
       include: {
         staff: {
@@ -49,10 +60,20 @@ export async function GET(request: Request) {
       orderBy: [{ messageTimestamp: "desc" }, { createdAt: "desc" }],
       take: 200
     });
+    const summary = logs.reduce(
+      (current, log) => ({
+        total: current.total + 1,
+        checkIn: current.checkIn + (log.type === "CHECK_IN" ? 1 : 0),
+        checkOut: current.checkOut + (log.type === "CHECK_OUT" ? 1 : 0),
+        needsReview: current.needsReview + (log.status === "NEED_REVIEW" ? 1 : 0)
+      }),
+      { total: 0, checkIn: 0, checkOut: 0, needsReview: 0 }
+    );
 
     return apiSuccess({
       logs: logs.map((log) => ({
         id: log.id,
+        staffId: log.staffId,
         staffName: log.user?.name ?? "Staff nonaktif",
         staffEmail: log.user?.email ?? null,
         staffRole: log.staff?.role ?? null,
@@ -65,6 +86,7 @@ export async function GET(request: Request) {
         hasPhoto: Boolean(log.photoPath),
         whatsappPhone: log.staff?.whatsappPhone ?? null
       })),
+      summary,
       range: rangeKey,
       outletTimezone: timezone
     });
@@ -158,4 +180,11 @@ function normalizeTimezone(timezone?: string | null) {
   } catch {
     return DEFAULT_TIMEZONE;
   }
+}
+
+function normalizePhoneQuery(value: string) {
+  const digits = value.replace(/\D/g, "");
+  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
+  if (digits.startsWith("8")) return `62${digits}`;
+  return digits || value;
 }
