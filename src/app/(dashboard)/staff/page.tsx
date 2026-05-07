@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { KeyRound, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { KeyRound, ShieldCheck, Smartphone, Trash2, UserPlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +20,7 @@ type StaffMember = {
   userId: string;
   name: string;
   email: string;
+  whatsappPhone?: string | null;
   role: StaffRole;
   isActive: boolean;
   twoFactorEnabled?: boolean;
@@ -66,6 +67,7 @@ export default function StaffPage() {
   const [form, setForm] = useState({
     name: "",
     email: "",
+    whatsappPhone: "",
     role: "STAFF" as StaffRole,
     password: ""
   });
@@ -138,7 +140,7 @@ export default function StaffPage() {
     }
 
     setEditing(null);
-    setForm({ name: "", email: "", role: "STAFF", password: "" });
+    setForm({ name: "", email: "", whatsappPhone: "", role: "STAFF", password: "" });
     setModalOpen(true);
   };
 
@@ -154,7 +156,7 @@ export default function StaffPage() {
     }
 
     setEditing(person);
-    setForm({ name: person.name, email: person.email, role: person.role, password: "" });
+    setForm({ name: person.name, email: person.email, whatsappPhone: person.whatsappPhone ?? "", role: person.role, password: "" });
     setModalOpen(true);
   };
 
@@ -335,6 +337,7 @@ export default function StaffPage() {
                     <TR>
                       <TH>Nama</TH>
                       <TH>Email</TH>
+                      <TH>WhatsApp</TH>
                       <TH>Role</TH>
                       <TH>2FA</TH>
                       <TH>Status</TH>
@@ -354,6 +357,7 @@ export default function StaffPage() {
                             ) : null}
                           </TD>
                           <TD>{person.email}</TD>
+                          <TD>{person.whatsappPhone ? <WhatsappPill value={person.whatsappPhone} /> : <span className="text-muted-foreground">Belum diisi</span>}</TD>
                           <TD>{roleLabel(person.role)}</TD>
                           <TD>
                             <TwoFactorBadge enabled={Boolean(person.twoFactorEnabled)} />
@@ -413,6 +417,14 @@ export default function StaffPage() {
             value={form.email}
             onChange={(value) => setForm((current) => ({ ...current, email: value }))}
           />
+          <FormField label="Nomor WhatsApp absensi" helper="Opsional. Dipakai OpenClaw untuk mengenali staff saat kirim foto absen. Format disimpan sebagai digit 62...">
+            <PremiumInput
+              type="tel"
+              value={form.whatsappPhone}
+              onChange={(event) => setForm((current) => ({ ...current, whatsappPhone: event.target.value }))}
+              placeholder="62812..."
+            />
+          </FormField>
           <FormField label="Role">
             <PremiumSelect
               value={form.role}
@@ -527,6 +539,7 @@ function StaffMobileCard({
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Badge variant="outline">{roleLabel(person.role)}</Badge>
+        {person.whatsappPhone ? <WhatsappPill value={person.whatsappPhone} /> : null}
         <TwoFactorBadge enabled={Boolean(person.twoFactorEnabled)} />
         {!canManagePerson && canManageStaff ? <Badge variant="secondary">Terkunci</Badge> : null}
       </div>
@@ -554,6 +567,15 @@ function StaffMobileCard({
 
 function StaffStatusBadge({ active }: { active: boolean }) {
   return <Badge variant={active ? "success" : "secondary"}>{active ? "Aktif" : "Nonaktif"}</Badge>;
+}
+
+function WhatsappPill({ value }: { value: string }) {
+  return (
+    <Badge variant="outline" className="gap-1.5">
+      <Smartphone className="size-3.5" />
+      {value}
+    </Badge>
+  );
 }
 
 function TwoFactorBadge({ enabled }: { enabled: boolean }) {

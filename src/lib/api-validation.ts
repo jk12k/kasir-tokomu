@@ -265,11 +265,27 @@ export const transactionVoidSchema = z.object({
 });
 
 const staffRoleSchema = z.enum(["ADMIN", "OWNER", "MANAGER", "CASHIER", "KITCHEN", "STAFF"]).transform((role) => role as Role);
+const optionalStaffWhatsappPhoneSchema = z
+  .preprocess(
+    (value) => (value === null || value === "" ? null : value),
+    z
+      .union([
+        z.literal(null),
+        trimmedString
+          .min(8, "Nomor WhatsApp minimal 8 digit.")
+          .max(32, "Nomor WhatsApp terlalu panjang.")
+          .transform(normalizePhoneNumber)
+          .refine((value) => value.length >= 8 && value.length <= 18, "Nomor WhatsApp tidak valid.")
+      ])
+      .optional()
+  )
+  .optional();
 
 export const staffCreateSchema = z.object({
   name: trimmedString.min(1, "Nama staff wajib diisi.").max(120),
   email: trimmedString.email("Email staff tidak valid.").max(160).transform((value) => value.toLowerCase()),
   role: staffRoleSchema.default(Role.STAFF),
+  whatsappPhone: optionalStaffWhatsappPhoneSchema,
   password: trimmedString.min(8, "Password sementara minimal 8 karakter.").max(128).optional()
 });
 

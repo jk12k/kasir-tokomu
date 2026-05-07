@@ -68,7 +68,7 @@ export async function POST(request: Request) {
   const parsed = await validateJsonBody(request, staffCreateSchema);
   if (!parsed.ok) return parsed.response;
 
-  const { name, email, role } = parsed.data;
+  const { name, email, role, whatsappPhone } = parsed.data;
   const password = parsed.data.password || generateTemporaryPassword();
 
   if (auth.user.role !== Role.ADMIN && role === Role.ADMIN) {
@@ -115,8 +115,8 @@ export async function POST(request: Request) {
 
       const member = await tx.outletMember.upsert({
         where: { outletId_userId: { outletId: auth.user.outletId, userId: user.id } },
-        update: { role, isActive: true },
-        create: { outletId: auth.user.outletId, userId: user.id, role, isActive: true },
+        update: { role, whatsappPhone: whatsappPhone ?? null, isActive: true },
+        create: { outletId: auth.user.outletId, userId: user.id, role, whatsappPhone: whatsappPhone ?? null, isActive: true },
         include: {
           user: {
             select: {
@@ -143,7 +143,7 @@ export async function POST(request: Request) {
       action: "STAFF_CREATE",
       entityType: "OutletMember",
       entityId: result.id,
-      metadata: { targetUserId: result.userId, role: result.role, email }
+      metadata: { targetUserId: result.userId, role: result.role, email, whatsappPhone: result.whatsappPhone }
     });
 
     return apiSuccess({ staff: serializeStaff(result), temporaryPassword: password }, 201);

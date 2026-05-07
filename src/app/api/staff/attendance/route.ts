@@ -1,0 +1,161 @@
+import { Role } from "@prisma/client";
+import { apiSuccess, databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
+import { requireAuth } from "@/lib/auth-guard";
+import { prisma } from "@/lib/prisma";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type RangeKey = "today" | "7d" | "30d";
+
+const DEFAULT_TIMEZONE = "Asia/Jakarta";
+
+export async function GET(request: Request) {
+  const auth = await requireAuth([Role.OWNER, Role.MANAGER]);
+  if (!auth.ok) return auth.response;
+
+  const rangeKey = parseRange(new URL(request.url).searchParams.get("range"));
+
+  try {
+    const outlet = await prisma.outlet.findUnique({
+      where: { id: auth.user.outletId },
+      select: { timezone: true }
+    });
+    const timezone = normalizeTimezone(outlet?.timezone);
+    const range = getRange(rangeKey, timezone);
+
+    const logs = await prisma.attendanceLog.findMany({
+      where: {
+        outletId: auth.user.outletId,
+        messageTimestamp: {
+          gte: range.start,
+          lt: range.end
+        }
+      },
+      include: {
+        staff: {
+          select: {
+            role: true,
+            whatsappPhone: true
+          }
+        },
+        user: {
+          select: {
+            name: true,
+            email: true
+          }
+        }
+      },
+      orderBy: [{ messageTimestamp: "desc" }, { createdAt: "desc" }],
+      take: 200
+    });
+
+    return apiSuccess({
+      logs: logs.map((log) => ({
+        id: log.id,
+        staffName: log.user?.name ?? "Staff nonaktif",
+        staffEmail: log.user?.email ?? null,
+        staffRole: log.staff?.role ?? null,
+        type: log.type,
+        status: log.status,
+        source: log.source,
+        messageTimestamp: log.messageTimestamp.toISOString(),
+        recordedAt: log.recordedAt.toISOString(),
+        note: log.note,
+        hasPhoto: Boolean(log.photoPath),
+        whatsappPhone: log.staff?.whatsappPhone ?? null
+      })),
+      range: rangeKey,
+      outletTimezone: timezone
+    });
+  } catch (error) {
+    if (isDatabaseUnavailableError(error)) {
+      return jsonError(databaseInactiveMessage, 503);
+    }
+
+    return jsonError("Gagal memuat absensi staff.", 500);
+  }
+}
+
+function parseRange(value: string | null): RangeKey {
+  if (value === "7d" || value === "30d") return value;
+  return "today";
+}
+
+function getRange(rangeKey: RangeKey, timezone: string) {
+  const now = new Date();
+  const todayKey = getLocalDateKey(now, timezone);
+  const dayOffset = rangeKey === "today" ? 0 : rangeKey === "7d" ? 6 : 29;
+  const startKey = addDaysToDateKey(todayKey, -dayOffset);
+
+  return {
+    start: localDateKeyToUtcStart(startKey, timezone),
+    end: now
+  };
+}
+
+function getLocalDateKey(date: Date, timezone: string) {
+  const parts = getLocalDateTimeParts(date, timezone);
+  return `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
+}
+
+function localDateKeyToUtcStart(dateKey: string, timezone: string) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return zonedDateTimeToUtc(year, month, day, 0, 0, 0, timezone);
+}
+
+function zonedDateTimeToUtc(year: number, month: number, day: number, hour: number, minute: number, second: number, timezone: string) {
+  const targetUtcMs = Date.UTC(year, month - 1, day, hour, minute, second);
+  let result = new Date(targetUtcMs);
+
+  for (let index = 0; index < 3; index += 1) {
+    const parts = getLocalDateTimeParts(result, timezone);
+    const asUtcMs = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+    const diff = asUtcMs - targetUtcMs;
+    if (diff === 0) break;
+    result = new Date(result.getTime() - diff);
+  }
+
+  return result;
+}
+
+function getLocalDateTimeParts(date: Date, timezone: string) {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: normalizeTimezone(timezone),
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23"
+  });
+  const parts = Object.fromEntries(formatter.formatToParts(date).map((part) => [part.type, part.value]));
+
+  return {
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+    hour: Number(parts.hour),
+    minute: Number(parts.minute),
+    second: Number(parts.second)
+  };
+}
+
+function addDaysToDateKey(dateKey: string, days: number) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const value = new Date(Date.UTC(year, month - 1, day));
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+function normalizeTimezone(timezone?: string | null) {
+  const value = timezone || DEFAULT_TIMEZONE;
+
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value }).format(new Date());
+    return value;
+  } catch {
+    return DEFAULT_TIMEZONE;
+  }
+}

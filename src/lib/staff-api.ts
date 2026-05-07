@@ -22,6 +22,7 @@ export function serializeStaff(member: StaffMember) {
     name: member.user.name,
     email: member.user.email,
     role: member.role,
+    whatsappPhone: member.whatsappPhone,
     isActive: member.isActive && member.user.isActive,
     twoFactorEnabled: member.user.twoFactorEnabled,
     twoFactorStatus: member.user.twoFactorEnabled ? "Aktif" : "Belum setup",

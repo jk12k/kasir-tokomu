@@ -10,7 +10,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "node prisma/seed.mjs",
-    "outletmu:report": "tsx scripts/openclaw-pos-report.ts"
+    "outletmu:report": "tsx scripts/openclaw-pos-report.ts",
+    "tokomu:attendance": "tsx scripts/openclaw-attendance.ts"
   },
   "prisma": {
     "seed": "node prisma/seed.mjs"

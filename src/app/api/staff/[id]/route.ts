@@ -107,6 +107,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         where: { id: existing.id },
         data: {
           role,
+          ...(body.whatsappPhone !== undefined ? { whatsappPhone: body.whatsappPhone } : {}),
           ...(typeof body.isActive === "boolean" ? { isActive: body.isActive } : {})
         },
         include: {
@@ -139,6 +140,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         nextRole: member.role,
         roleChanged: existing.role !== member.role,
         activeChanged: existing.isActive !== member.isActive,
+        whatsappPhoneChanged: existing.whatsappPhone !== member.whatsappPhone,
         passwordReset: Boolean(password)
       }
     });
