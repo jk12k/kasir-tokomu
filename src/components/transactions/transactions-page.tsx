@@ -174,11 +174,11 @@ export function TransactionsPage() {
 
   return (
     <>
-      <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <Card className="overflow-hidden">
-          <CardContent className="flex flex-col gap-3 p-3 sm:p-4 xl:flex-row xl:items-center xl:justify-between">
+      <section className="grid items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <Card className="overflow-hidden border-border/80 shadow-soft">
+          <CardContent className="flex flex-col gap-3 p-3 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
             <SegmentedChoice value={range} options={rangeOptions} onChange={setRange} className="shrink-0" />
-            <form className="flex min-w-0 flex-col gap-2 sm:flex-row xl:w-[440px]" onSubmit={submitSearch}>
+            <form className="flex min-w-0 flex-col gap-2 sm:flex-row lg:w-[min(100%,460px)]" onSubmit={submitSearch}>
               <label className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <PremiumInput
@@ -188,28 +188,28 @@ export function TransactionsPage() {
                   className="h-11 pl-9"
                 />
               </label>
-              <Button type="submit" variant="outline" className="h-11 px-5">
+              <Button type="submit" variant="outline" className="h-11 px-5 sm:min-w-24">
                 Cari
               </Button>
             </form>
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden">
+        <Card className="overflow-hidden border-primary/10 bg-gradient-to-br from-card to-secondary/45 shadow-soft">
           <CardContent className="flex h-full items-center justify-between gap-3 p-4">
-            <div>
-              <p className="text-xs font-semibold uppercase text-muted-foreground">Total paid</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums tracking-normal">{formatCurrency(paidTotal)}</p>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Total paid</p>
+              <p className="mt-1 truncate text-xl font-semibold tabular-nums tracking-normal sm:text-2xl">{formatCurrency(paidTotal)}</p>
             </div>
-            <div className="flex shrink-0 gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {canExport ? (
                 <a href={`/api/export/transactions?range=${encodeURIComponent(range)}`}>
-                  <Button variant="outline" size="icon" className="rounded-xl" aria-label="Export CSV transaksi">
+                  <Button variant="outline" size="icon" className="rounded-xl bg-background/70" aria-label="Export CSV transaksi">
                     <FileDown className="size-4" />
                   </Button>
                 </a>
               ) : null}
-              <Button variant="outline" size="icon" className="rounded-xl" aria-label="Refresh transaksi" onClick={loadTransactions} disabled={loading}>
+              <Button variant="outline" size="icon" className="rounded-xl bg-background/70" aria-label="Refresh transaksi" onClick={loadTransactions} disabled={loading}>
                 <RefreshCcw className="size-4" />
               </Button>
             </div>
@@ -217,13 +217,13 @@ export function TransactionsPage() {
         </Card>
       </section>
 
-      <Card className="mt-4 overflow-hidden">
-        <CardHeader className="flex flex-col gap-3 border-b border-border/70 p-4 sm:p-5 md:flex-row md:items-start md:justify-between">
-          <div>
+      <Card className="mt-4 overflow-hidden border-border/80 shadow-soft">
+        <CardHeader className="flex flex-col gap-3 border-b border-border/70 p-4 sm:p-5 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
             <CardTitle className="text-lg">Riwayat transaksi</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">{totalCount} transaksi selesai untuk filter aktif.</p>
           </div>
-          <span className="inline-flex w-fit rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-muted-foreground">
+          <span className="inline-flex w-fit shrink-0 rounded-full border border-border/80 bg-background/72 px-3 py-1 text-xs font-semibold text-muted-foreground">
             {transactions.length} tampil
           </span>
         </CardHeader>
@@ -252,48 +252,48 @@ export function TransactionsPage() {
                 ))}
               </div>
 
-              <div className="hidden p-2 md:block">
-                <DataTable className="min-w-[880px]">
-                  <THead className="bg-secondary/55 text-xs uppercase">
+              <div className="hidden px-2 pb-2 pt-1 md:block">
+                <DataTable className="min-w-[860px]">
+                  <THead className="bg-secondary/45 text-[11px] uppercase tracking-[0.08em]">
                     <TR>
-                      <TH>Nomor</TH>
-                      <TH>Waktu</TH>
-                      <TH>Kasir</TH>
-                      <TH>Metode</TH>
-                      <TH>Status</TH>
-                      <TH className="text-right">Total</TH>
-                      <TH className="text-right">Aksi</TH>
+                      <TH className="px-3 py-3">Nomor</TH>
+                      <TH className="px-3 py-3">Waktu</TH>
+                      <TH className="px-3 py-3">Kasir</TH>
+                      <TH className="px-3 py-3">Metode</TH>
+                      <TH className="px-3 py-3">Status</TH>
+                      <TH className="px-3 py-3 text-right">Total</TH>
+                      <TH className="px-3 py-3 text-right">Aksi</TH>
                     </TR>
                   </THead>
                   <TBody className="divide-y divide-border/70">
                     {transactions.map((transaction) => (
-                      <TR key={transaction.id} className="transition hover:bg-secondary/45">
-                        <TD className="min-w-[180px]">
+                      <TR key={transaction.id} className="transition-colors hover:bg-secondary/35">
+                        <TD className="min-w-[170px] px-3 py-3">
                           <p className="font-semibold leading-5">{transaction.transactionNumber ?? transaction.orderCode ?? transaction.id.slice(0, 8)}</p>
                           <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{transaction.customerName ?? "Walk-in / POS"}</p>
                         </TD>
-                        <TD className="min-w-[150px] text-sm text-muted-foreground">{formatDateTime(transaction.paidAt, outletTimezone)}</TD>
-                        <TD className="min-w-[120px] font-medium">{transaction.cashierName ?? "System"}</TD>
-                        <TD>
+                        <TD className="min-w-[145px] px-3 py-3 text-sm text-muted-foreground">{formatDateTime(transaction.paidAt, outletTimezone)}</TD>
+                        <TD className="min-w-[110px] px-3 py-3 font-medium">{transaction.cashierName ?? "System"}</TD>
+                        <TD className="px-3 py-3">
                           <PaymentMethodBadge method={transaction.method} />
                         </TD>
-                        <TD>
+                        <TD className="px-3 py-3">
                           <TransactionStatusBadge status={transaction.status} />
                         </TD>
-                        <TD className="text-right text-base font-semibold tabular-nums">{formatCurrency(transaction.amount)}</TD>
-                        <TD>
-                          <div className="ml-auto inline-flex items-center justify-end gap-1 rounded-xl border border-border/70 bg-background/72 p-1">
+                        <TD className="px-3 py-3 text-right text-base font-semibold tabular-nums">{formatCurrency(transaction.amount)}</TD>
+                        <TD className="px-3 py-3">
+                          <div className="ml-auto inline-flex items-center justify-end gap-1.5 rounded-2xl border border-border/70 bg-background/72 p-1">
                             <Button
                               variant="ghost"
                               size="iconSm"
-                              className="size-9 rounded-lg text-muted-foreground hover:text-foreground"
+                              className="rounded-xl text-muted-foreground hover:text-foreground"
                               aria-label="Detail transaksi"
                               onClick={() => openDetail(transaction)}
                             >
                               <Eye className="size-4" />
                             </Button>
                             <Link href={`/transactions/${transaction.id}/receipt`} aria-label="Print ulang struk">
-                              <Button variant="ghost" size="iconSm" className="size-9 rounded-lg text-muted-foreground hover:text-foreground">
+                              <Button variant="ghost" size="iconSm" className="rounded-xl text-muted-foreground hover:text-foreground">
                                 <Printer className="size-4" />
                               </Button>
                             </Link>
@@ -301,7 +301,7 @@ export function TransactionsPage() {
                               <Button
                                 variant="ghost"
                                 size="iconSm"
-                                className="size-9 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                className="rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive"
                                 aria-label="Void transaksi"
                                 onClick={() => {
                                   requestReauth(() => {

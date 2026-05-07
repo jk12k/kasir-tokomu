@@ -23,11 +23,11 @@ const compactPlans = ["Starter", "POS Basic", "Pro Automation", "Business Custom
 
 export function SubscriptionPlans() {
   return (
-    <div className="mx-auto w-full max-w-6xl">
+    <div className="mx-auto w-full max-w-7xl overflow-x-hidden">
       <PageHeader
         eyebrow="Status paket outlet"
         title="Subscription"
-        description="Ringkasan paket POSKASIR yang sedang aktif untuk outlet ini. Perubahan paket bisa dibantu langsung oleh tim Outletmu."
+        description="Ringkasan paket POSKASIR yang sedang aktif untuk outlet ini. Perubahan paket bisa dibantu langsung oleh tim Outletmu tanpa mengganggu operasional."
         action={
           <a href={whatsappUrl} target="_blank" rel="noreferrer" className="block w-full sm:w-auto">
             <Button className="w-full sm:w-auto">
@@ -38,23 +38,23 @@ export function SubscriptionPlans() {
         }
       />
 
-      <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <Card className="overflow-hidden border-primary/25">
+      <section className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Card className="overflow-hidden border-primary/15 shadow-soft">
           <CardContent className="p-0">
-            <div className="bg-primary p-5 text-primary-foreground sm:p-6">
+            <div className="bg-gradient-to-br from-primary via-primary to-primary/90 p-4 text-primary-foreground sm:p-5">
               <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                <div>
-                  <Badge className="bg-white/15 text-white shadow-none">Paket aktif outlet</Badge>
-                  <h2 className="mt-4 text-2xl font-semibold sm:text-[1.7rem]">POS Basic</h2>
-                  <p className="mt-2 max-w-xl text-sm leading-6 text-primary-foreground/78">
+                <div className="min-w-0">
+                  <Badge className="bg-white/14 text-white shadow-none ring-1 ring-white/15">Paket aktif outlet</Badge>
+                  <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-[1.65rem]">POS Basic</h2>
+                  <p className="mt-2 max-w-2xl text-sm leading-6 text-primary-foreground/80">
                     Paket operasional inti untuk kasir, QR menu, order center, dapur, inventory,
                     dan laporan dasar outlet.
                   </p>
                 </div>
-                <Badge className="w-fit bg-white text-primary shadow-none">Aktif</Badge>
+                <Badge className="w-fit shrink-0 bg-white px-3 text-primary shadow-sm">Aktif</Badge>
               </div>
             </div>
-            <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-4 sm:p-4">
               <StatusTile icon={PackageCheck} label="Status langganan" value="Aktif" />
               <StatusTile icon={CalendarClock} label="Renewal" value="29 Mei 2026" />
               <StatusTile icon={Store} label="Outlet aktif" value="1 outlet" />
@@ -63,69 +63,70 @@ export function SubscriptionPlans() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
+        <Card className="h-full shadow-soft">
+          <CardHeader className="p-4 pb-2 sm:p-5 sm:pb-3">
             <CardTitle>Kelola paket</CardTitle>
             <p className="text-sm leading-6 text-muted-foreground">
               Upgrade, downgrade, add-ons, dan penyesuaian workflow akan dibantu tim Outletmu supaya tidak mengganggu operasional.
             </p>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <a href={whatsappUrl} target="_blank" rel="noreferrer">
+          <CardContent className="space-y-3 p-4 pt-2 sm:p-5 sm:pt-2">
+            <a href={whatsappUrl} target="_blank" rel="noreferrer" className="block">
               <Button className="w-full">
                 <MessageCircle className="size-4" />
                 Hubungi Outletmu
               </Button>
             </a>
-            <a href={whatsappUrl} target="_blank" rel="noreferrer">
+            <a href={whatsappUrl} target="_blank" rel="noreferrer" className="block">
               <Button className="w-full" variant="outline">
                 <ArrowUpRight className="size-4" />
                 Upgrade / Ubah Paket
               </Button>
             </a>
-            <p className="rounded-2xl bg-secondary p-4 text-sm leading-6 text-muted-foreground">
+            <p className="rounded-2xl border border-border/60 bg-secondary/55 p-3 text-sm leading-6 text-muted-foreground">
               Catatan: perubahan paket, resource server, domain, dan add-ons aktif akan dikonfirmasi dulu sebelum diterapkan.
             </p>
           </CardContent>
         </Card>
       </section>
 
-      <section className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <Card>
-          <CardHeader>
+      <section className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Card className="shadow-soft">
+          <CardHeader className="p-4 pb-2 sm:p-5 sm:pb-3">
             <CardTitle>Fitur aktif dalam paket ini</CardTitle>
             <p className="text-sm text-muted-foreground">Fitur yang bisa digunakan outlet saat ini.</p>
           </CardHeader>
-          <CardContent>
-            <div className="grid gap-3 sm:grid-cols-2">
+          <CardContent className="p-4 pt-2 sm:p-5 sm:pt-2">
+            <div className="grid gap-2.5 sm:grid-cols-2">
               {activeFeatures.map((feature) => (
-                <div key={feature} className="flex items-center gap-3 rounded-2xl border border-border bg-background p-4 dark:border-white/10">
-                  <span className="flex size-8 items-center justify-center rounded-xl bg-success/10 text-success">
+                <div key={feature} className="flex min-h-14 items-center gap-3 rounded-2xl border border-border/70 bg-background/72 p-3 dark:border-white/10">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-success/10 text-success">
                     <Check className="size-4" />
                   </span>
-                  <span className="text-sm font-semibold">{feature}</span>
+                  <span className="min-w-0 text-sm font-semibold leading-5">{feature}</span>
                 </div>
               ))}
             </div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
+        <Card className="shadow-soft">
+          <CardHeader className="p-4 pb-2 sm:p-5 sm:pb-3">
             <CardTitle>Add-ons aktif</CardTitle>
             <p className="text-sm text-muted-foreground">Tambahan layanan yang terpasang pada outlet ini.</p>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-3 p-4 pt-2 sm:p-5 sm:pt-2">
             {activeAddOns.length ? (
               activeAddOns.map((addon) => (
-                <div key={addon} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-background p-4 dark:border-white/10">
+                <div key={addon} className="flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-background/72 p-3 dark:border-white/10">
                   <span className="text-sm font-semibold">{addon}</span>
                   <Badge variant="success">Aktif</Badge>
                 </div>
               ))
             ) : (
-              <div className="rounded-2xl border border-dashed border-border bg-background p-4 text-sm leading-6 text-muted-foreground dark:border-white/10">
-                Belum ada add-ons aktif pada paket POS Basic.
+              <div className="rounded-2xl border border-dashed border-border/70 bg-secondary/35 p-4 text-sm leading-6 text-muted-foreground dark:border-white/10">
+                <p className="font-semibold text-foreground">Belum ada add-ons aktif</p>
+                <p className="mt-1">Paket POS Basic berjalan tanpa layanan tambahan saat ini.</p>
               </div>
             )}
           </CardContent>
@@ -164,12 +165,12 @@ function StatusTile({
   value: string;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-background p-3.5 dark:border-white/10">
-      <span className="flex size-9 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-        <Icon className="size-5" />
+    <div className="min-w-0 rounded-2xl border border-border/70 bg-background/72 p-3 dark:border-white/10">
+      <span className="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <Icon className="size-4" />
       </span>
-      <p className="mt-3 text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1 font-semibold">{value}</p>
+      <p className="mt-2.5 text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 truncate font-semibold">{value}</p>
     </div>
   );
 }
