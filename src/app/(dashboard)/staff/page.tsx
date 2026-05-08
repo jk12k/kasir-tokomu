@@ -417,7 +417,7 @@ export default function StaffPage() {
             value={form.email}
             onChange={(value) => setForm((current) => ({ ...current, email: value }))}
           />
-          <FormField label="Nomor WhatsApp absensi" helper="Opsional. Dipakai OpenClaw untuk mengenali staff saat kirim foto absen. Format disimpan sebagai digit 62...">
+          <FormField label="Nomor WhatsApp staff" helper="Opsional untuk kontak staff. Absensi foto WhatsApp dinonaktifkan karena wajib verifikasi wajah Tokomu.">
             <PremiumInput
               type="tel"
               value={form.whatsappPhone}

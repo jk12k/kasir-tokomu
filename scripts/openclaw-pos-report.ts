@@ -540,6 +540,10 @@ function normalizeTimezone(timezone?: string | null) {
 }
 
 function parseCommand(args: string[]): ParsedCommand | null {
+  const normalizedText = args.join(" ").trim().toLowerCase().replace(/\s+/g, " ");
+  const mappedIndonesianCommand = parseIndonesianCommand(normalizedText);
+  if (mappedIndonesianCommand) return mappedIndonesianCommand;
+
   const normalizedArgs = args
     .join(" ")
     .trim()
@@ -564,6 +568,38 @@ function parseCommand(args: string[]): ParsedCommand | null {
     kind: "range",
     report,
     rangeKey
+  };
+}
+
+function parseIndonesianCommand(value: string): ParsedCommand | null {
+  const simpleCommands: Record<string, SimpleCommandKind> = {
+    bantuan: "help",
+    "stok menipis": "low-stock",
+    "stok tersedia": "stock-available"
+  };
+  const simpleCommand = simpleCommands[value];
+  if (simpleCommand) return { kind: simpleCommand };
+
+  const match = value.match(/^(laporan|omzet|transaksi|laba|produk terlaris) (hari ini|7 hari|30 hari)$/);
+  if (!match) return null;
+
+  const reportMap: Record<string, RangeReportKind> = {
+    laporan: "report",
+    omzet: "revenue",
+    transaksi: "transactions",
+    laba: "profit",
+    "produk terlaris": "top-products"
+  };
+  const rangeMap: Record<string, RangeKey> = {
+    "hari ini": "today",
+    "7 hari": "7d",
+    "30 hari": "30d"
+  };
+
+  return {
+    kind: "range",
+    report: reportMap[match[1]],
+    rangeKey: rangeMap[match[2]]
   };
 }
 
