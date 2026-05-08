@@ -506,8 +506,8 @@ function ActionBadge({ status }: { status: AttendanceStatus }) {
 }
 
 function FaceMatchBadge({ log }: { log: AttendanceLog }) {
-  if (log.source !== "WEB_FACE") return <Badge variant="secondary">Tidak diverifikasi wajah</Badge>;
   if (log.faceVerified) return <Badge variant="success">Wajah cocok</Badge>;
+  if (log.source === "WHATSAPP_OPENCLAW") return <Badge variant="warning">Verifikasi gagal</Badge>;
   return <Badge variant="warning">Perlu verifikasi</Badge>;
 }
 
@@ -615,7 +615,7 @@ function formatTimeOnly(value: string, timezone = "Asia/Jakarta") {
 }
 
 function getFaceVerificationLabel(log: AttendanceLog) {
-  if (log.source !== "WEB_FACE") return "Tidak diverifikasi wajah";
   if (log.faceVerified) return log.faceDistance ? `Wajah cocok · distance ${log.faceDistance}` : "Wajah cocok";
+  if (log.source === "WHATSAPP_OPENCLAW") return "Verifikasi gagal";
   return "Perlu verifikasi";
 }

@@ -6,7 +6,6 @@ import { fileURLToPath, pathToFileURL } from "url";
 import { AttendanceSource, AttendanceStatus, AttendanceType, Role } from "@prisma/client";
 import {
   FACE_ATTENDANCE_PHOTO_DIR,
-  FACE_MATCH_THRESHOLD,
   getLocalDayRange,
   normalizeFaceDescriptor,
   normalizeTimezone
@@ -20,13 +19,16 @@ const MEDIA_INBOUND_DIR = "/home/Jaki/.openclaw/media/inbound";
 const ALLOWED_PHOTO_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 const ALLOWED_SHARP_FORMATS = new Set(["jpeg", "png", "webp"]);
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
-const WHATSAPP_FACE_MATCH_THRESHOLD = FACE_MATCH_THRESHOLD;
+const FACE_DETECTION_MIN_SCORE = 0.75;
+const WHATSAPP_FACE_MATCH_OPTIONS = { order: 2, multiplier: 25, min: 0.2, max: 0.8 };
+const WHATSAPP_FACE_MATCH_SIMILARITY_THRESHOLD = 0.75;
 
 const whatsappMessages = {
   missingPhoto: "Kirim foto selfie terbaru bersama teks absen masuk atau absen pulang.",
   unknownPhone: "Nomor WhatsApp belum terdaftar sebagai staff Tokomu.",
   noFace: "Wajah tidak terdeteksi. Coba ambil foto ulang di tempat yang lebih terang.",
   multipleFaces: "Pastikan hanya satu wajah terlihat di foto.",
+  qualityFailed: "Verifikasi wajah gagal. Coba kirim selfie ulang dengan wajah jelas dan pencahayaan cukup.",
   mismatch: "Absen pulang ditolak. Wajah tidak cocok dengan foto absen masuk.",
   noActiveCheckIn: "Belum ada absen masuk aktif untuk nomor ini.",
   alreadyCheckedIn: "Absen masuk sudah tercatat. Silakan absen pulang jika jam kerja sudah selesai.",
@@ -43,9 +45,26 @@ type ParsedCommand =
       timestamp: Date;
       photoPath: string;
     }
+  | {
+      kind: "debug-compare";
+      photoAPath: string;
+      photoBPath: string;
+    }
   | { kind: "help" }
   | { kind: "invalid-photo" }
   | null;
+
+type HumanMatchOptions = {
+  order?: number;
+  multiplier?: number;
+  min?: number;
+  max?: number;
+};
+
+type HumanMatch = {
+  distance: (first: number[], second: number[], options?: HumanMatchOptions) => number;
+  similarity: (first: number[], second: number[], options?: HumanMatchOptions) => number;
+};
 
 type HumanModule = {
   Human: new (config: Record<string, unknown>) => HumanInstance;
@@ -57,6 +76,7 @@ type HumanInstance = {
     tensor3d: (values: Uint8Array, shape: [number, number, number], dtype: "int32") => HumanTensor;
     dispose: (tensor: HumanTensor) => void;
   };
+  match: HumanMatch;
   load: () => Promise<void>;
   detect: (tensor: HumanTensor) => Promise<HumanDetectionResult>;
 };
@@ -101,6 +121,11 @@ async function main() {
     return;
   }
 
+  if (command.kind === "debug-compare") {
+    await runDebugCompare(command.photoAPath, command.photoBPath);
+    return;
+  }
+
   const staff = await findStaffByPhone(command.phone);
   if (staff.status === "unknown") {
     console.log(whatsappMessages.unknownPhone);
@@ -116,30 +141,32 @@ async function main() {
   const dayRange = getLocalDayRange(command.timestamp, timezone);
   const attendanceType = command.kind === "check-in" ? AttendanceType.CHECK_IN : AttendanceType.CHECK_OUT;
 
-  const [existingCheckIn, existingCheckOut] = await Promise.all([
-    prisma.attendanceLog.findFirst({
-      where: {
-        outletId: staff.member.outletId,
-        staffId: staff.member.id,
-        type: AttendanceType.CHECK_IN,
-        status: AttendanceStatus.VALID,
-        deletedAt: null,
-        messageTimestamp: { gte: dayRange.start, lt: dayRange.end }
-      },
-      orderBy: { messageTimestamp: "desc" }
-    }),
-    prisma.attendanceLog.findFirst({
-      where: {
-        outletId: staff.member.outletId,
-        staffId: staff.member.id,
-        type: AttendanceType.CHECK_OUT,
-        status: AttendanceStatus.VALID,
-        deletedAt: null,
-        messageTimestamp: { gte: dayRange.start, lt: dayRange.end }
-      },
-      orderBy: { messageTimestamp: "desc" }
-    })
-  ]);
+  const existingCheckIn = await prisma.attendanceLog.findFirst({
+    where: {
+      outletId: staff.member.outletId,
+      staffId: staff.member.id,
+      type: AttendanceType.CHECK_IN,
+      status: AttendanceStatus.VALID,
+      deletedAt: null,
+      messageTimestamp: { gte: dayRange.start, lt: dayRange.end }
+    },
+    orderBy: { messageTimestamp: "desc" }
+  });
+
+  const existingCheckOut = existingCheckIn
+    ? await prisma.attendanceLog.findFirst({
+        where: {
+          outletId: staff.member.outletId,
+          staffId: staff.member.id,
+          type: AttendanceType.CHECK_OUT,
+          status: AttendanceStatus.VALID,
+          deletedAt: null,
+          messageTimestamp: { gte: existingCheckIn.messageTimestamp, lt: dayRange.end },
+          OR: [{ matchedAttendanceId: existingCheckIn.id }, { matchedAttendanceId: null }]
+        },
+        orderBy: { messageTimestamp: "desc" }
+      })
+    : null;
 
   if (attendanceType === AttendanceType.CHECK_IN && existingCheckIn) {
     console.log(whatsappMessages.alreadyCheckedIn);
@@ -171,8 +198,8 @@ async function main() {
       return;
     }
 
-    const faceDistance = calculateCosineDistance(checkInDescriptor, faceCapture.descriptor);
-    if (faceDistance > WHATSAPP_FACE_MATCH_THRESHOLD) {
+    const faceMatch = await compareFaceDescriptors(checkInDescriptor, faceCapture.descriptor);
+    if (!faceMatch.ok) {
       console.log(whatsappMessages.mismatch);
       process.exitCode = 1;
       return;
@@ -195,7 +222,7 @@ async function main() {
         source: AttendanceSource.WHATSAPP_OPENCLAW,
         photoPath,
         faceDescriptor: faceCapture.descriptor,
-        faceDistance,
+        faceDistance: faceMatch.distance,
         faceVerified: true,
         whatsappPhone: command.phone,
         matchedAttendanceId: existingCheckIn.id,
@@ -252,6 +279,22 @@ async function main() {
 function parseCommand(args: string[]): ParsedCommand {
   const [kind] = args;
   if (!kind || kind === "help" || kind === "--help" || kind === "-h") return { kind: "help" };
+  if (kind === "debug-compare") {
+    const photoAInput = readFlag(args, "photo-a");
+    const photoBInput = readFlag(args, "photo-b");
+    if (!photoAInput || !photoBInput) return { kind: "invalid-photo" };
+
+    try {
+      return {
+        kind,
+        photoAPath: resolveSafePhotoPath(photoAInput),
+        photoBPath: resolveSafePhotoPath(photoBInput)
+      };
+    } catch {
+      return { kind: "invalid-photo" };
+    }
+  }
+
   if (kind !== "check-in" && kind !== "check-out") return null;
 
   const phone = normalizePhoneNumber(readFlag(args, "phone") ?? "");
@@ -339,14 +382,20 @@ async function extractFaceDescriptor(photoPath: string) {
       return { ok: false as const, message: whatsappMessages.multipleFaces };
     }
 
+    const score = Number(faces[0]?.score);
+    if (!Number.isFinite(score) || score < FACE_DETECTION_MIN_SCORE) {
+      return { ok: false as const, message: whatsappMessages.qualityFailed };
+    }
+
     const descriptor = normalizeFaceDescriptor(faces[0]?.embedding);
     if (!descriptor) {
-      return { ok: false as const, message: whatsappMessages.noFace };
+      return { ok: false as const, message: whatsappMessages.qualityFailed };
     }
 
     return {
       ok: true as const,
-      descriptor: descriptor.map((entry) => Number(entry.toFixed(6)))
+      descriptor: descriptor.map((entry) => Number(entry.toFixed(6))),
+      score
     };
   } finally {
     human.tf.dispose(tensor);
@@ -466,8 +515,33 @@ async function findStaffByPhone(phone: string) {
   return { status: "found" as const, member: matches[0] };
 }
 
-function calculateCosineDistance(first: number[], second: number[]) {
-  if (first.length !== second.length) return Number.POSITIVE_INFINITY;
+async function compareFaceDescriptors(first: number[], second: number[]) {
+  if (!isValidDescriptorPair(first, second)) {
+    return { ok: false as const, reason: "invalid" as const, distance: Number.POSITIVE_INFINITY, similarity: 0 };
+  }
+
+  const human = await getHuman();
+  const distance = human.match.distance(first, second, WHATSAPP_FACE_MATCH_OPTIONS);
+  const similarity = human.match.similarity(first, second, WHATSAPP_FACE_MATCH_OPTIONS);
+  const matched =
+    Number.isFinite(distance) &&
+    Number.isFinite(similarity) &&
+    similarity >= WHATSAPP_FACE_MATCH_SIMILARITY_THRESHOLD;
+
+  return {
+    ok: matched,
+    reason: matched ? ("matched" as const) : ("mismatch" as const),
+    distance,
+    similarity
+  };
+}
+
+function isValidDescriptorPair(first: number[], second: number[]) {
+  return first.length === second.length && first.length > 0 && first.every(Number.isFinite) && second.every(Number.isFinite);
+}
+
+function calculateCosineSimilarity(first: number[], second: number[]) {
+  if (!isValidDescriptorPair(first, second)) return { distance: Number.POSITIVE_INFINITY, similarity: 0 };
 
   let dot = 0;
   let firstMagnitude = 0;
@@ -479,8 +553,48 @@ function calculateCosineDistance(first: number[], second: number[]) {
     secondMagnitude += second[index] * second[index];
   }
 
-  if (!firstMagnitude || !secondMagnitude) return Number.POSITIVE_INFINITY;
-  return 1 - dot / (Math.sqrt(firstMagnitude) * Math.sqrt(secondMagnitude));
+  if (!firstMagnitude || !secondMagnitude) return { distance: Number.POSITIVE_INFINITY, similarity: 0 };
+
+  const similarity = dot / (Math.sqrt(firstMagnitude) * Math.sqrt(secondMagnitude));
+  return { distance: 1 - similarity, similarity };
+}
+
+async function runDebugCompare(photoAPath: string, photoBPath: string) {
+  const photoA = await extractFaceDescriptor(photoAPath);
+  const photoB = await extractFaceDescriptor(photoBPath);
+
+  if (!photoA.ok || !photoB.ok) {
+    console.log(
+      [
+        "DEBUG_COMPARE",
+        `photoA: ${photoA.ok ? "ok" : "rejected"}`,
+        `photoB: ${photoB.ok ? "ok" : "rejected"}`,
+        `message: ${photoA.ok ? photoB.ok ? "-" : photoB.message : photoA.message}`
+      ].join("\n")
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  const faceMatch = await compareFaceDescriptors(photoA.descriptor, photoB.descriptor);
+  const cosine = calculateCosineSimilarity(photoA.descriptor, photoB.descriptor);
+  console.log(
+    [
+      "DEBUG_COMPARE",
+      `photoA: ok score=${formatDebugNumber(photoA.score)}`,
+      `photoB: ok score=${formatDebugNumber(photoB.score)}`,
+      `humanDistance: ${formatDebugNumber(faceMatch.distance)}`,
+      `humanSimilarity: ${formatDebugNumber(faceMatch.similarity)}`,
+      `cosineDistance: ${formatDebugNumber(cosine.distance)}`,
+      `cosineSimilarity: ${formatDebugNumber(cosine.similarity)}`,
+      `thresholdSimilarity: ${WHATSAPP_FACE_MATCH_SIMILARITY_THRESHOLD}`,
+      `matched: ${faceMatch.ok ? "true" : "false"}`
+    ].join("\n")
+  );
+}
+
+function formatDebugNumber(value: number) {
+  return Number.isFinite(value) ? value.toFixed(6) : String(value);
 }
 
 function normalizePhoneNumber(value: string) {
