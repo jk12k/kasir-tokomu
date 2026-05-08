@@ -11,6 +11,7 @@ import {
 import { staffPatchSchema } from "@/lib/api-validation";
 import { writeAuditLog } from "@/lib/audit-log";
 import { requireAuth } from "@/lib/auth-guard";
+import { normalizeWhatsappPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
 import { requireRecentReauth } from "@/lib/reauth-token";
@@ -88,6 +89,18 @@ export async function PATCH(request: Request, context: RouteContext) {
       const activeManagerCount = await countActiveManagementMembers(auth.user.outletId, existing.id);
       if (activeManagerCount < 1) {
         return jsonError("Outlet harus punya minimal satu OWNER/MANAGER aktif.", 409);
+      }
+    }
+
+    const nextWhatsappPhone = body.whatsappPhone !== undefined ? body.whatsappPhone : existing.whatsappPhone;
+    if (nextActive && nextWhatsappPhone) {
+      const duplicatePhone = await findActiveWhatsappPhoneConflict({
+        outletId: auth.user.outletId,
+        phone: nextWhatsappPhone,
+        excludeMemberId: existing.id
+      });
+      if (duplicatePhone) {
+        return jsonError("Nomor WhatsApp sudah dipakai staff aktif lain.", 409);
       }
     }
 
@@ -257,4 +270,33 @@ function countActiveManagementMembers(outletId: string, excludeMemberId: string)
       id: { not: excludeMemberId }
     }
   });
+}
+
+async function findActiveWhatsappPhoneConflict({
+  outletId,
+  phone,
+  excludeMemberId
+}: {
+  outletId: string;
+  phone: string;
+  excludeMemberId: string;
+}) {
+  const normalized = normalizeWhatsappPhone(phone);
+  if (!normalized) return null;
+
+  const members = await prisma.outletMember.findMany({
+    where: {
+      outletId,
+      id: { not: excludeMemberId },
+      isActive: true,
+      whatsappPhone: { not: null },
+      user: { isActive: true }
+    },
+    select: {
+      id: true,
+      whatsappPhone: true
+    }
+  });
+
+  return members.find((member) => normalizeWhatsappPhone(member.whatsappPhone) === normalized) ?? null;
 }

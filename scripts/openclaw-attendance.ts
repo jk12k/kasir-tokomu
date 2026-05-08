@@ -10,6 +10,7 @@ import {
   normalizeFaceDescriptor,
   normalizeTimezone
 } from "../src/lib/attendance-face";
+import { normalizeWhatsappPhone } from "../src/lib/phone";
 import { prisma } from "../src/lib/prisma";
 
 const require = createRequire(import.meta.url);
@@ -63,6 +64,10 @@ type ParsedCommand =
       kind: "debug-template";
       phone: string;
       photoPath: string;
+    }
+  | {
+      kind: "status";
+      phone: string;
     }
   | { kind: "help" }
   | { kind: "invalid-photo" }
@@ -159,6 +164,11 @@ async function main() {
 
   if (command.kind === "debug-template") {
     await runDebugTemplateCompare(command.phone, command.photoPath);
+    return;
+  }
+
+  if (command.kind === "status") {
+    await runStatus(command.phone);
     return;
   }
 
@@ -341,8 +351,14 @@ async function main() {
 function parseCommand(args: string[]): ParsedCommand {
   const [kind] = args;
   if (!kind || kind === "help" || kind === "--help" || kind === "-h") return { kind: "help" };
+  if (kind === "status") {
+    const phone = normalizeWhatsappPhone(readFlag(args, "phone"));
+    if (phone.length < 8 || phone.length > 18) return null;
+    return { kind, phone };
+  }
+
   if (kind === "debug-compare") {
-    const phone = normalizePhoneNumber(readFlag(args, "phone") ?? "");
+    const phone = normalizeWhatsappPhone(readFlag(args, "phone"));
     const photoInput = readFlag(args, "photo");
     if (phone && photoInput) {
       try {
@@ -372,7 +388,7 @@ function parseCommand(args: string[]): ParsedCommand {
   }
 
   if (kind === "register-face" || kind === "daftar-wajah") {
-    const phone = normalizePhoneNumber(readFlag(args, "phone") ?? "");
+    const phone = normalizeWhatsappPhone(readFlag(args, "phone"));
     if (phone.length < 8 || phone.length > 18) return null;
 
     const timestampInput = readFlag(args, "timestamp");
@@ -397,7 +413,7 @@ function parseCommand(args: string[]): ParsedCommand {
 
   if (kind !== "check-in" && kind !== "check-out") return null;
 
-  const phone = normalizePhoneNumber(readFlag(args, "phone") ?? "");
+  const phone = normalizeWhatsappPhone(readFlag(args, "phone"));
   if (phone.length < 8 || phone.length > 18) return null;
 
   const timestampInput = readFlag(args, "timestamp");
@@ -588,31 +604,39 @@ async function saveWhatsAppAttendancePhoto({
 }
 
 async function findStaffByPhone(phone: string) {
+  const matches = await findStaffMatchesByPhone(phone);
+  if (!matches.length) return { status: "unknown" as const };
+  if (matches.length > 1) return { status: "ambiguous" as const };
+  return { status: "found" as const, member: matches[0].member };
+}
+
+async function findStaffMatchesByPhone(phone: string, options: { includeInactive?: boolean } = {}) {
   const members = await prisma.outletMember.findMany({
     where: {
-      isActive: true,
       whatsappPhone: { not: null },
       role: { not: Role.MEMBER },
-      user: { isActive: true }
+      ...(options.includeInactive ? {} : { isActive: true, user: { isActive: true } })
     },
     include: {
       user: {
         select: {
+          email: true,
+          isActive: true,
           name: true
         }
       },
       outlet: {
         select: {
+          name: true,
           timezone: true
         }
       }
     }
   });
 
-  const matches = members.filter((member) => normalizePhoneNumber(member.whatsappPhone ?? "") === phone);
-  if (!matches.length) return { status: "unknown" as const };
-  if (matches.length > 1) return { status: "ambiguous" as const };
-  return { status: "found" as const, member: matches[0] };
+  return members
+    .filter((member) => normalizeWhatsappPhone(member.whatsappPhone) === phone)
+    .map((member) => ({ member }));
 }
 
 async function registerStaffFaceTemplate({
@@ -830,15 +854,63 @@ async function runDebugTemplateCompare(phone: string, photoPath: string) {
   if (!match.ok) process.exitCode = 1;
 }
 
-function formatDebugNumber(value: number) {
-  return Number.isFinite(value) ? value.toFixed(6) : String(value);
+async function runStatus(phone: string) {
+  const matches = await findStaffMatchesByPhone(phone, { includeInactive: true });
+  const activeMatches = matches.filter((match) => match.member.isActive && match.member.user.isActive);
+  const selected = activeMatches.length === 1 ? activeMatches[0] : null;
+
+  let templateCount = 0;
+  let activeAttendanceCount = 0;
+  let lastAttendance = "-";
+
+  if (selected) {
+    templateCount = (await loadActiveFaceTemplates(selected.member)).length;
+    const timezone = normalizeTimezone(selected.member.outlet.timezone);
+    const dayRange = getLocalDayRange(new Date(), timezone);
+    const [attendanceCount, lastLog] = await Promise.all([
+      prisma.attendanceLog.count({
+        where: {
+          outletId: selected.member.outletId,
+          staffId: selected.member.id,
+          status: AttendanceStatus.VALID,
+          deletedAt: null,
+          messageTimestamp: { gte: dayRange.start, lt: dayRange.end }
+        }
+      }),
+      prisma.attendanceLog.findFirst({
+        where: {
+          outletId: selected.member.outletId,
+          staffId: selected.member.id,
+          deletedAt: null
+        },
+        orderBy: { messageTimestamp: "desc" }
+      })
+    ]);
+
+    activeAttendanceCount = attendanceCount;
+    lastAttendance = lastLog ? `${lastLog.type} ${lastLog.status} ${lastLog.messageTimestamp.toISOString()}` : "-";
+  }
+
+  console.log(
+    [
+      "TOKOMU_ATTENDANCE_STATUS",
+      `normalizedPhone: ${phone}`,
+      `staffMatches: ${activeMatches.length}`,
+      `allMatchesIncludingInactive: ${matches.length}`,
+      `selectedStaff: ${selected ? `${selected.member.user.name} <${selected.member.user.email}>` : "-"}`,
+      `selectedRole: ${selected ? selected.member.role : "-"}`,
+      `selectedOutlet: ${selected ? selected.member.outlet.name : "-"}`,
+      `faceTemplateCount: ${templateCount}`,
+      `activeAttendanceToday: ${activeAttendanceCount}`,
+      `lastAttendance: ${lastAttendance}`
+    ].join("\n")
+  );
+
+  if (activeMatches.length !== 1) process.exitCode = 1;
 }
 
-function normalizePhoneNumber(value: string) {
-  const digits = value.replace(/\D/g, "");
-  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
-  if (digits.startsWith("8")) return `62${digits}`;
-  return digits;
+function formatDebugNumber(value: number) {
+  return Number.isFinite(value) ? value.toFixed(6) : String(value);
 }
 
 function getLocalDateKey(date: Date, timezone: string) {
@@ -906,6 +978,7 @@ function buildHelpMessage() {
     "register-face --phone <phone> --photo <path> [--label <label>] [--timestamp <ISO>]",
     "check-in --phone <phone> --photo <path> [--timestamp <ISO>]",
     "check-out --phone <phone> --photo <path> [--timestamp <ISO>]",
+    "status --phone <phone>",
     "debug-compare --photo-a <path> --photo-b <path>",
     "debug-compare --phone <phone> --photo <path>",
     "Gunakan hanya untuk foto inbound OpenClaw. Face matching diputuskan oleh sistem Tokomu."

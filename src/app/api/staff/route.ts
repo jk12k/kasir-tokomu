@@ -11,6 +11,7 @@ import {
 import { staffCreateSchema } from "@/lib/api-validation";
 import { writeAuditLog } from "@/lib/audit-log";
 import { requireAuth } from "@/lib/auth-guard";
+import { normalizeWhatsappPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
 import { serializeStaff } from "@/lib/staff-api";
@@ -82,10 +83,21 @@ export async function POST(request: Request) {
   try {
     const existingUser = await prisma.user.findUnique({
       where: { email },
-      select: { email: true, role: true, isSystemAdmin: true }
+      select: { id: true, email: true, role: true, isSystemAdmin: true }
     });
     if (existingUser && isProtectedSystemAdmin(existingUser)) {
       return jsonError(protectedSystemAdminMessage, 403);
+    }
+
+    const duplicatePhone = whatsappPhone
+      ? await findActiveWhatsappPhoneConflict({
+          outletId: auth.user.outletId,
+          phone: whatsappPhone,
+          excludeUserId: existingUser?.id
+        })
+      : null;
+    if (duplicatePhone) {
+      return jsonError("Nomor WhatsApp sudah dipakai staff aktif lain.", 409);
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
@@ -162,4 +174,33 @@ function generateTemporaryPassword() {
 
 function isProtectedSystemAdmin(user: { email: string; role: Role; isSystemAdmin: boolean }) {
   return user.isSystemAdmin || user.role === Role.ADMIN || user.email.toLowerCase() === "admin@outletmu.test";
+}
+
+async function findActiveWhatsappPhoneConflict({
+  outletId,
+  phone,
+  excludeUserId
+}: {
+  outletId: string;
+  phone: string;
+  excludeUserId?: string;
+}) {
+  const normalized = normalizeWhatsappPhone(phone);
+  if (!normalized) return null;
+
+  const members = await prisma.outletMember.findMany({
+    where: {
+      outletId,
+      isActive: true,
+      whatsappPhone: { not: null },
+      ...(excludeUserId ? { userId: { not: excludeUserId } } : {}),
+      user: { isActive: true }
+    },
+    select: {
+      id: true,
+      whatsappPhone: true
+    }
+  });
+
+  return members.find((member) => normalizeWhatsappPhone(member.whatsappPhone) === normalized) ?? null;
 }

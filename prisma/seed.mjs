@@ -6,6 +6,7 @@ const prisma = new PrismaClient();
 const DEMO_OUTLET_SLUG = "kopi-senja";
 const DEMO_ADMIN_EMAIL = "owner@outletmu.store";
 const DEMO_ADMIN_PASSWORD = "Jackgm12";
+const DEMO_ADMIN_WHATSAPP = "6281291960227";
 const QR_TEST_TOKEN = "K7F9A2P9";
 
 const OLD_DEMO_USER_EMAILS = [
@@ -15,7 +16,9 @@ const OLD_DEMO_USER_EMAILS = [
   "kasir@outletmu.test",
   "kitchen@outletmu.test",
   "staff@outletmu.test",
-  "admin@outletmu.test"
+  "admin@outletmu.test",
+  "ap648616@gmail.com",
+  "ap64861237@gmail.com"
 ];
 
 const CATEGORIES = [
@@ -122,6 +125,10 @@ async function cleanDemoOutlet(outletId) {
       email: { in: OLD_DEMO_USER_EMAILS }
     }
   });
+
+  await prisma.user.deleteMany({
+    where: { email: { in: OLD_DEMO_USER_EMAILS } }
+  });
 }
 
 async function seedAdmin(outletId) {
@@ -161,7 +168,7 @@ async function seedAdmin(outletId) {
     update: {
       role: Role.ADMIN,
       isActive: true,
-      whatsappPhone: null,
+      whatsappPhone: DEMO_ADMIN_WHATSAPP,
       faceDescriptor: null,
       faceRegisteredAt: null,
       faceUpdatedAt: null
@@ -170,7 +177,8 @@ async function seedAdmin(outletId) {
       outletId,
       userId: admin.id,
       role: Role.ADMIN,
-      isActive: true
+      isActive: true,
+      whatsappPhone: DEMO_ADMIN_WHATSAPP
     }
   });
 

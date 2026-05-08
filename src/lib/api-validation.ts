@@ -1,5 +1,6 @@
 import { OrderStatus, PaymentMethod, PaymentStatus, Role } from "@prisma/client";
 import { z } from "zod";
+import { normalizeWhatsappPhone } from "@/lib/phone";
 
 export const tableAreaValues = ["Indoor", "Outdoor", "Lantai 1", "Lantai 2", "Lantai 3", "Lantai 4", "Lantai 5"] as const;
 
@@ -138,7 +139,7 @@ const optionalCustomerPhoneSchema = z
     trimmedString
       .min(8, "Nomor WhatsApp minimal 8 digit.")
       .max(32, "Nomor WhatsApp terlalu panjang.")
-      .transform(normalizePhoneNumber)
+      .transform(normalizeWhatsappPhone)
       .refine((value) => value.length >= 8 && value.length <= 18, "Nomor WhatsApp tidak valid.")
       .optional()
   )
@@ -274,7 +275,7 @@ const optionalStaffWhatsappPhoneSchema = z
         trimmedString
           .min(8, "Nomor WhatsApp minimal 8 digit.")
           .max(32, "Nomor WhatsApp terlalu panjang.")
-          .transform(normalizePhoneNumber)
+          .transform(normalizeWhatsappPhone)
           .refine((value) => value.length >= 8 && value.length <= 18, "Nomor WhatsApp tidak valid.")
       ])
       .optional()
@@ -357,12 +358,6 @@ function normalizeCheckoutModeInput(value: unknown) {
   if (normalized === "PAY" || normalized === "PAID") return "PAY_NOW";
   if (normalized === "FINALIZE" || normalized === "SETTLE") return "FINALIZE_ORDER";
   return normalized;
-}
-
-function normalizePhoneNumber(value: string) {
-  const digits = value.replace(/\D/g, "");
-  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
-  return digits;
 }
 
 function normalizeIncomingModifiers(
