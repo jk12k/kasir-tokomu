@@ -37,8 +37,10 @@ export function getMenuSessionMessage(code: MenuSessionFailureCode) {
 export function menuSessionJsonError(code: MenuSessionFailureCode) {
   const response = Response.json(
     {
+      ok: false,
       code,
-      message: getMenuSessionMessage(code)
+      message: getMenuSessionMessage(code),
+      error: getMenuSessionMessage(code)
     },
     { status: 403 }
   );

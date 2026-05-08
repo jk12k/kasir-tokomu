@@ -155,7 +155,7 @@ export function resolveAllowedAttendancePhotoPath(photoPath: string | null | und
   const realPhoto = realpathSync.native(requestedPath);
   const extension = path.extname(realPhoto).toLowerCase();
   const stats = statSync(realPhoto);
-  if (!stats.isFile() || !allowedPhotoExtensions.has(extension)) return null;
+  if (!stats.isFile() || stats.size <= 0 || stats.size > maxPhotoBytes || !allowedPhotoExtensions.has(extension)) return null;
 
   const allowedRoots = [FACE_ATTENDANCE_PHOTO_DIR, OPENCLAW_ATTENDANCE_MEDIA_DIR];
   const isAllowed = allowedRoots.some((root) => {

@@ -1,5 +1,5 @@
 import { OrderSource, OrderStatus, Role, type Prisma } from "@prisma/client";
-import { apiSuccess, databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
+import { apiSuccess, databaseInactiveMessage, isDatabaseUnavailableError, jsonError, parsePagination } from "@/lib/api-utils";
 import { requireAuth } from "@/lib/auth-guard";
 import { confirmedOrLegacyOrderFilter, expireStalePendingOrders } from "@/lib/order-expiry";
 import { prisma } from "@/lib/prisma";
@@ -18,6 +18,7 @@ export async function GET(request: Request) {
   const q = searchParams.get("q")?.trim();
   const dateRange = parseDateRange(searchParams.get("date"));
   const includePendingPayment = searchParams.get("includePendingPayment") === "true";
+  const { page, pageSize, skip } = parsePagination(searchParams, { defaultPageSize: 100, minPageSize: 10, maxPageSize: 100 });
   const andFilters: Prisma.OrderWhereInput[] = [];
 
   if (!includePendingPayment) {
@@ -38,26 +39,39 @@ export async function GET(request: Request) {
   try {
     await expireStalePendingOrders(auth.user.outletId);
 
-    const orders = await prisma.order.findMany({
-      where: {
-        outletId: auth.user.outletId,
-        ...(statuses.length ? { status: { in: statuses } } : { status: { not: OrderStatus.CANCELLED } }),
-        ...(sources.length ? { source: { in: sources } } : {}),
-        ...(dateRange ? { createdAt: dateRange } : {}),
-        ...(andFilters.length ? { AND: andFilters } : {})
-      },
-      orderBy: { createdAt: "desc" },
-      include: {
-        table: true,
-        transaction: { select: { id: true } },
-        items: {
-          orderBy: { createdAt: "asc" },
-          include: { modifiers: true }
-        }
-      }
-    });
+    const where: Prisma.OrderWhereInput = {
+      outletId: auth.user.outletId,
+      ...(statuses.length ? { status: { in: statuses } } : { status: { not: OrderStatus.CANCELLED } }),
+      ...(sources.length ? { source: { in: sources } } : {}),
+      ...(dateRange ? { createdAt: dateRange } : {}),
+      ...(andFilters.length ? { AND: andFilters } : {})
+    };
 
-    return apiSuccess({ orders: orders.map(serializeOrder) });
+    const [orders, totalCount] = await Promise.all([
+      prisma.order.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip,
+        take: pageSize,
+        include: {
+          table: true,
+          transaction: { select: { id: true } },
+          items: {
+            orderBy: { createdAt: "asc" },
+            include: { modifiers: true }
+          }
+        }
+      }),
+      prisma.order.count({ where })
+    ]);
+
+    return apiSuccess({
+      orders: orders.map(serializeOrder),
+      page,
+      pageSize,
+      totalCount,
+      totalPages: Math.max(1, Math.ceil(totalCount / pageSize))
+    });
   } catch (error) {
     if (isDatabaseUnavailableError(error)) {
       return jsonError(databaseInactiveMessage, 503);

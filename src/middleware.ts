@@ -30,7 +30,7 @@ export async function middleware(request: NextRequest) {
 
   if (!token) {
     if (isApiRoute) {
-      return NextResponse.json({ message: SESSION_EXPIRED_MESSAGE }, { status: 401 });
+      return apiMiddlewareError(SESSION_EXPIRED_MESSAGE, 401, "UNAUTHORIZED");
     }
 
     const loginUrl = new URL("/login", request.url);
@@ -40,7 +40,7 @@ export async function middleware(request: NextRequest) {
 
   if (token.sessionExpired === true || isInternalSessionExpired(token.sessionExpiresAt)) {
     if (isApiRoute) {
-      return NextResponse.json({ message: SESSION_EXPIRED_MESSAGE }, { status: 401 });
+      return apiMiddlewareError(SESSION_EXPIRED_MESSAGE, 401, "UNAUTHORIZED");
     }
 
     const loginUrl = new URL("/login", request.url);
@@ -53,7 +53,7 @@ export async function middleware(request: NextRequest) {
 
   if (!isAccessRole(role)) {
     if (isApiRoute) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+      return apiMiddlewareError("Unauthorized", 401, "UNAUTHORIZED");
     }
 
     const loginUrl = new URL("/login", request.url);
@@ -64,14 +64,12 @@ export async function middleware(request: NextRequest) {
   const twoFactorState = getTwoFactorGateState(token);
   if (twoFactorState !== "ready") {
     if (isApiRoute) {
-      return NextResponse.json(
-        {
-          message:
-            twoFactorState === "setup-required"
-              ? TWO_FACTOR_SETUP_REQUIRED_MESSAGE
-              : TWO_FACTOR_VERIFICATION_REQUIRED_MESSAGE
-        },
-        { status: 403 }
+      return apiMiddlewareError(
+        twoFactorState === "setup-required"
+          ? TWO_FACTOR_SETUP_REQUIRED_MESSAGE
+          : TWO_FACTOR_VERIFICATION_REQUIRED_MESSAGE,
+        403,
+        "TWO_FACTOR_REQUIRED"
       );
     }
 
@@ -82,7 +80,7 @@ export async function middleware(request: NextRequest) {
 
   if (!canAccessRoute(role, matchedRoute)) {
     if (isApiRoute) {
-      return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+      return apiMiddlewareError("Forbidden", 403, "FORBIDDEN");
     }
 
     const forbiddenUrl = new URL("/forbidden", request.url);
@@ -100,6 +98,18 @@ export async function middleware(request: NextRequest) {
       headers: requestHeaders
     }
   });
+}
+
+function apiMiddlewareError(message: string, status: number, code: string) {
+  return NextResponse.json(
+    {
+      ok: false,
+      code,
+      message,
+      error: message
+    },
+    { status }
+  );
 }
 
 export const config = {

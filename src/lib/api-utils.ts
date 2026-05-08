@@ -2,14 +2,21 @@ import { prisma } from "@/lib/prisma";
 import { generateTableToken } from "@/lib/table-token";
 import { ZodError, type ZodSchema } from "zod";
 
+type PaginationOptions = {
+  defaultPageSize?: number;
+  minPageSize?: number;
+  maxPageSize?: number;
+};
+
 export function apiSuccess<T extends Record<string, unknown>>(data: T, status = 200) {
   return Response.json({ ok: true, data, ...data }, { status });
 }
 
-export function apiError(message: string, status = 400, details?: unknown) {
+export function apiError(message: string, status = 400, details?: unknown, code = defaultApiErrorCode(status)) {
   return Response.json(
     {
       ok: false,
+      code,
       message,
       error: message,
       ...(details !== undefined ? { details } : {})
@@ -65,6 +72,25 @@ export function formatZodError(error: ZodError) {
   }));
 }
 
+export function parsePagination(searchParams: URLSearchParams, options: PaginationOptions = {}) {
+  const defaultPageSize = options.defaultPageSize ?? 30;
+  const minPageSize = options.minPageSize ?? 1;
+  const maxPageSize = options.maxPageSize ?? 100;
+  const requestedPage = Number(searchParams.get("page") ?? 1);
+  const requestedPageSize = Number(searchParams.get("pageSize") ?? defaultPageSize);
+  const page = Math.max(1, Number.isFinite(requestedPage) ? Math.floor(requestedPage) : 1);
+  const pageSize = Math.min(
+    maxPageSize,
+    Math.max(minPageSize, Number.isFinite(requestedPageSize) ? Math.floor(requestedPageSize) : defaultPageSize)
+  );
+
+  return {
+    page,
+    pageSize,
+    skip: (page - 1) * pageSize
+  };
+}
+
 export function stringValue(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -110,4 +136,16 @@ export function slugifyFilePart(value: string) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+function defaultApiErrorCode(status: number) {
+  if (status === 400) return "BAD_REQUEST";
+  if (status === 401) return "UNAUTHORIZED";
+  if (status === 403) return "FORBIDDEN";
+  if (status === 404) return "NOT_FOUND";
+  if (status === 409) return "CONFLICT";
+  if (status === 429) return "RATE_LIMITED";
+  if (status === 503) return "SERVICE_UNAVAILABLE";
+  if (status >= 500) return "INTERNAL_ERROR";
+  return "REQUEST_FAILED";
 }

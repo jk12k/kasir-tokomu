@@ -1,5 +1,5 @@
 import { Role, TransactionStatus } from "@prisma/client";
-import { apiSuccess, databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
+import { apiSuccess, databaseInactiveMessage, isDatabaseUnavailableError, jsonError, parsePagination } from "@/lib/api-utils";
 import { requireAuth } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { getReportRange } from "@/lib/report-date";
@@ -28,8 +28,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const q = searchParams.get("q")?.trim();
   const status = parseTransactionStatus(searchParams.get("status")) ?? TransactionStatus.SUCCESS;
-  const page = Math.max(1, Number(searchParams.get("page") ?? 1) || 1);
-  const pageSize = Math.min(100, Math.max(10, Number(searchParams.get("pageSize") ?? 30) || 30));
+  const { page, pageSize, skip } = parsePagination(searchParams, { defaultPageSize: 30, minPageSize: 10, maxPageSize: 100 });
 
   try {
     const outlet = await prisma.outlet.findUnique({
@@ -72,7 +71,7 @@ export async function GET(request: Request) {
       prisma.transaction.findMany({
         where,
         orderBy: { paidAt: "desc" },
-        skip: (page - 1) * pageSize,
+        skip,
         take: pageSize,
         include: transactionInclude
       }),
