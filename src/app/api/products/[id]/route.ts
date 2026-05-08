@@ -20,8 +20,8 @@ import {
   normalizeOptionPresets,
   normalizeProductOptions,
   normalizeSku,
+  replaceProductOptions,
   syncOptionPresets,
-  syncProductOptions
 } from "@/lib/product-api";
 import { serializeProduct } from "@/lib/serializers";
 
@@ -41,6 +41,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   if (!parsed.ok) return parsed.response;
 
   const body = parsed.data;
+  const customOptionsInput = body.options ?? body.optionGroups;
 
   try {
     const existing = await prisma.product.findFirst({
@@ -71,39 +72,43 @@ export async function PATCH(request: Request, context: RouteContext) {
       body.badges !== undefined || body.bestSeller !== undefined || body.newBadge !== undefined ? "badges" : null,
       body.availability !== undefined || typeof body.soldOut === "boolean" ? "availability" : null,
       typeof body.isActive === "boolean" ? "isActive" : null,
-      body.options !== undefined || body.optionPresets !== undefined ? "options" : null
+      customOptionsInput !== undefined || body.optionPresets !== undefined ? "options" : null
     ].filter(Boolean);
 
-    await prisma.product.update({
-      where: { id: existing.id },
-      data: {
-        ...(body.name !== undefined ? { name: stringValue(body.name) || existing.name } : {}),
-        ...(body.categoryId !== undefined ? { categoryId: stringValue(body.categoryId) } : {}),
-        ...(body.sku !== undefined ? { sku: normalizeSku(stringValue(body.sku) || existing.sku) } : {}),
-        ...(body.description !== undefined ? { description: stringValue(body.description) } : {}),
-        ...(body.price !== undefined ? { price: normalizeInt(body.price, existing.price) } : {}),
-        ...(body.cost !== undefined || body.costPrice !== undefined ? { cost: nextCost } : {}),
-        ...(body.image !== undefined || body.imageUrl !== undefined ? { image: stringValue(body.image ?? body.imageUrl) || null } : {}),
-        ...(body.stock !== undefined ? { stock: normalizeInt(body.stock, existing.stock) } : {}),
-        ...(body.lowStockThreshold !== undefined
-          ? { lowStockThreshold: normalizeInt(body.lowStockThreshold, existing.lowStockThreshold) }
-          : {}),
-        ...(body.badges !== undefined || body.bestSeller !== undefined || body.newBadge !== undefined
-          ? { badges: normalizeBadges(body as Record<string, unknown>) }
-          : {}),
-        ...(body.availability !== undefined
-          ? { availability: normalizeAvailability(body.availability, existing.availability) }
-          : {}),
-        ...(typeof body.soldOut === "boolean"
-          ? { availability: body.soldOut ? ProductAvailability.SOLD_OUT : ProductAvailability.AVAILABLE }
-          : {}),
-        ...(typeof body.isActive === "boolean" ? { isActive: body.isActive } : {})
+    await prisma.$transaction(async (tx) => {
+      await tx.product.update({
+        where: { id: existing.id },
+        data: {
+          ...(body.name !== undefined ? { name: stringValue(body.name) || existing.name } : {}),
+          ...(body.categoryId !== undefined ? { categoryId: stringValue(body.categoryId) } : {}),
+          ...(body.sku !== undefined ? { sku: normalizeSku(stringValue(body.sku) || existing.sku) } : {}),
+          ...(body.description !== undefined ? { description: stringValue(body.description) } : {}),
+          ...(body.price !== undefined ? { price: normalizeInt(body.price, existing.price) } : {}),
+          ...(body.cost !== undefined || body.costPrice !== undefined ? { cost: nextCost } : {}),
+          ...(body.image !== undefined || body.imageUrl !== undefined ? { image: stringValue(body.image ?? body.imageUrl) || null } : {}),
+          ...(body.stock !== undefined ? { stock: normalizeInt(body.stock, existing.stock) } : {}),
+          ...(body.lowStockThreshold !== undefined
+            ? { lowStockThreshold: normalizeInt(body.lowStockThreshold, existing.lowStockThreshold) }
+            : {}),
+          ...(body.badges !== undefined || body.bestSeller !== undefined || body.newBadge !== undefined
+            ? { badges: normalizeBadges(body as Record<string, unknown>) }
+            : {}),
+          ...(body.availability !== undefined
+            ? { availability: normalizeAvailability(body.availability, existing.availability) }
+            : {}),
+          ...(typeof body.soldOut === "boolean"
+            ? { availability: body.soldOut ? ProductAvailability.SOLD_OUT : ProductAvailability.AVAILABLE }
+            : {}),
+          ...(typeof body.isActive === "boolean" ? { isActive: body.isActive } : {})
+        }
+      });
+
+      if (customOptionsInput !== undefined) {
+        await replaceProductOptions(tx, existing.id, normalizeProductOptions(customOptionsInput));
       }
     });
 
-    if (body.options !== undefined) {
-      await syncProductOptions(existing.id, normalizeProductOptions(body.options));
-    } else if (body.optionPresets !== undefined) {
+    if (customOptionsInput === undefined && body.optionPresets !== undefined) {
       await syncOptionPresets(existing.id, normalizeOptionPresets(body.optionPresets));
     }
 

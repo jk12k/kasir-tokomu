@@ -18,8 +18,8 @@ import {
   normalizeOptionPresets,
   normalizeProductOptions,
   normalizeSku,
+  replaceProductOptions,
   syncOptionPresets,
-  syncProductOptions
 } from "@/lib/product-api";
 import { serializeCategory, serializeProduct } from "@/lib/serializers";
 
@@ -81,6 +81,7 @@ export async function POST(request: Request) {
   const availability = body.soldOut ? ProductAvailability.SOLD_OUT : ProductAvailability.AVAILABLE;
   const badges = normalizeBadges(body as Record<string, unknown>);
   const image = stringValue(body.image) || stringValue(body.imageUrl) || null;
+  const customOptionsInput = body.options ?? body.optionGroups;
 
   try {
     const category = await prisma.category.findFirst({
@@ -89,27 +90,33 @@ export async function POST(request: Request) {
 
     if (!category) return jsonError("Kategori tidak ditemukan.", 404);
 
-    const product = await prisma.product.create({
-      data: {
-        outletId: auth.user.outletId,
-        categoryId,
-        name,
-        description: stringValue(body.description),
-        price,
-        cost,
-        image,
-        badges,
-        availability,
-        stock: normalizeInt(body.stock, 0),
-        lowStockThreshold: normalizeInt(body.lowStockThreshold, 5),
-        sku,
-        isActive: typeof body.isActive === "boolean" ? body.isActive : true
+    const product = await prisma.$transaction(async (tx) => {
+      const createdProduct = await tx.product.create({
+        data: {
+          outletId: auth.user.outletId,
+          categoryId,
+          name,
+          description: stringValue(body.description),
+          price,
+          cost,
+          image,
+          badges,
+          availability,
+          stock: normalizeInt(body.stock, 0),
+          lowStockThreshold: normalizeInt(body.lowStockThreshold, 5),
+          sku,
+          isActive: typeof body.isActive === "boolean" ? body.isActive : true
+        }
+      });
+
+      if (customOptionsInput !== undefined) {
+        await replaceProductOptions(tx, createdProduct.id, normalizeProductOptions(customOptionsInput));
       }
+
+      return createdProduct;
     });
 
-    if (body.options !== undefined) {
-      await syncProductOptions(product.id, normalizeProductOptions(body.options));
-    } else {
+    if (customOptionsInput === undefined) {
       await syncOptionPresets(product.id, normalizeOptionPresets(body.optionPresets));
     }
 

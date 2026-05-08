@@ -1,4 +1,4 @@
-import { ProductAvailability, ProductOptionType } from "@prisma/client";
+import { Prisma, ProductAvailability, ProductOptionType } from "@prisma/client";
 import { enumValue, slugifyFilePart, stringValue } from "@/lib/api-utils";
 import { prisma } from "@/lib/prisma";
 import { normalizeBadgeText } from "@/lib/product-display";
@@ -60,6 +60,8 @@ type NormalizedProductOption = {
   values: NormalizedProductOptionValue[];
 };
 
+type ProductOptionWriter = Pick<Prisma.TransactionClient, "productOption" | "productOptionValue">;
+
 export function normalizeProductOptions(value: unknown): NormalizedProductOption[] {
   if (!Array.isArray(value)) return [];
 
@@ -71,7 +73,13 @@ export function normalizeProductOptions(value: unknown): NormalizedProductOption
       const name = stringValue(option.name).trim().replaceAll(/\s+/g, " ");
       if (!name) return null;
 
-      const rawValues = Array.isArray(option.values) ? option.values : [];
+      const rawValues = Array.isArray(option.values) && option.values.length
+        ? option.values
+        : Array.isArray(option.options) && option.options.length
+          ? option.options
+          : Array.isArray(option.choices) && option.choices.length
+            ? option.choices
+            : [];
       const values = rawValues
         .slice(0, 24)
         .map((rawValue, valueIndex) => {
@@ -83,8 +91,8 @@ export function normalizeProductOptions(value: unknown): NormalizedProductOption
           return {
             id: normalizeOptionalId(optionValue.id),
             name: valueName.slice(0, 80),
-            priceDelta: normalizeInt(optionValue.priceDelta, 0),
-            available: optionValue.available !== false,
+            priceDelta: normalizeInt(optionValue.priceDelta ?? optionValue.additionalPrice, 0),
+            available: (optionValue.available ?? optionValue.isActive) !== false,
             sortOrder: normalizeInt(optionValue.sortOrder, valueIndex)
           };
         })
@@ -96,7 +104,7 @@ export function normalizeProductOptions(value: unknown): NormalizedProductOption
         id: normalizeOptionalId(option.id),
         name: name.slice(0, 80),
         required: option.required === true,
-        type: normalizeOptionType(option.type),
+        type: normalizeOptionType(option.type ?? option.selectionType),
         sortOrder: normalizeInt(option.sortOrder, index),
         values
       };
@@ -105,61 +113,51 @@ export function normalizeProductOptions(value: unknown): NormalizedProductOption
 }
 
 export async function syncProductOptions(productId: string, optionInputs: NormalizedProductOption[]) {
-  const existingOptions = await prisma.productOption.findMany({
-    where: { productId },
-    include: { values: true },
-    orderBy: { sortOrder: "asc" }
+  await prisma.$transaction(async (tx) => {
+    await replaceProductOptions(tx, productId, optionInputs);
   });
-  const keptOptionIds: string[] = [];
-  const usedExistingOptionIds = new Set<string>();
+}
+
+export async function replaceProductOptions(
+  tx: ProductOptionWriter,
+  productId: string,
+  optionInputs: NormalizedProductOption[]
+) {
+  const existingOptions = await tx.productOption.findMany({
+    where: { productId },
+    select: { id: true }
+  });
+  const existingOptionIds = existingOptions.map((option) => option.id);
+
+  if (existingOptionIds.length) {
+    await tx.productOptionValue.deleteMany({
+      where: { optionId: { in: existingOptionIds } }
+    });
+  }
+
+  await tx.productOption.deleteMany({
+    where: { productId }
+  });
 
   for (const optionInput of optionInputs) {
-    const existing = findExistingOption(existingOptions, optionInput, usedExistingOptionIds);
-    const optionId = existing?.id;
-
-    if (!optionId) {
-      const created = await prisma.productOption.create({
-        data: {
-          productId,
-          name: optionInput.name,
-          required: optionInput.required,
-          type: optionInput.type,
-          sortOrder: optionInput.sortOrder,
-          values: {
-            create: optionInput.values.map((value) => ({
-              name: value.name,
-              priceDelta: value.priceDelta,
-              available: value.available,
-              sortOrder: value.sortOrder
-            }))
-          }
-        }
-      });
-      keptOptionIds.push(created.id);
-      usedExistingOptionIds.add(created.id);
-      continue;
-    }
-
-    keptOptionIds.push(optionId);
-    usedExistingOptionIds.add(optionId);
-    await prisma.productOption.update({
-      where: { id: optionId },
+    await tx.productOption.create({
       data: {
+        productId,
         name: optionInput.name,
         required: optionInput.required,
         type: optionInput.type,
-        sortOrder: optionInput.sortOrder
+        sortOrder: optionInput.sortOrder,
+        values: {
+          create: optionInput.values.map((value) => ({
+            name: value.name,
+            priceDelta: value.priceDelta,
+            available: value.available,
+            sortOrder: value.sortOrder
+          }))
+        }
       }
     });
-    await syncProductOptionValues(optionId, existing?.values ?? [], optionInput.values);
   }
-
-  await prisma.productOption.deleteMany({
-    where: {
-      productId,
-      ...(keptOptionIds.length ? { id: { notIn: keptOptionIds } } : {})
-    }
-  });
 }
 
 export async function syncOptionPresets(productId: string, optionPresets: string[]) {
@@ -187,82 +185,6 @@ export async function syncOptionPresets(productId: string, optionPresets: string
 }
 
 export const replaceOptions = syncOptionPresets;
-
-async function syncProductOptionValues(
-  optionId: string,
-  existingValues: Array<{ id: string; name: string }>,
-  values: NormalizedProductOptionValue[]
-) {
-  const keptValueIds: string[] = [];
-  const usedExistingValueIds = new Set<string>();
-
-  for (const value of values) {
-    const existingValue = findExistingValue(existingValues, value, usedExistingValueIds);
-
-    if (!existingValue) {
-      const created = await prisma.productOptionValue.create({
-        data: {
-          optionId,
-          name: value.name,
-          priceDelta: value.priceDelta,
-          available: value.available,
-          sortOrder: value.sortOrder
-        }
-      });
-      keptValueIds.push(created.id);
-      continue;
-    }
-
-    keptValueIds.push(existingValue.id);
-    usedExistingValueIds.add(existingValue.id);
-    await prisma.productOptionValue.update({
-      where: { id: existingValue.id },
-      data: {
-        name: value.name,
-        priceDelta: value.priceDelta,
-        available: value.available,
-        sortOrder: value.sortOrder
-      }
-    });
-  }
-
-  await prisma.productOptionValue.deleteMany({
-    where: {
-      optionId,
-      ...(keptValueIds.length ? { id: { notIn: keptValueIds } } : {})
-    }
-  });
-}
-
-function findExistingOption(
-  options: Array<{ id: string; name: string; values: Array<{ id: string; name: string }> }>,
-  input: NormalizedProductOption,
-  usedIds: Set<string>
-) {
-  if (input.id) {
-    const byId = options.find((option) => option.id === input.id && !usedIds.has(option.id));
-    if (byId) return byId;
-  }
-
-  return options.find((option) => !usedIds.has(option.id) && normalizeName(option.name) === normalizeName(input.name));
-}
-
-function findExistingValue(
-  values: Array<{ id: string; name: string }>,
-  input: NormalizedProductOptionValue,
-  usedIds: Set<string>
-) {
-  if (input.id) {
-    const byId = values.find((value) => value.id === input.id && !usedIds.has(value.id));
-    if (byId) return byId;
-  }
-
-  return values.find((value) => !usedIds.has(value.id) && normalizeName(value.name) === normalizeName(input.name));
-}
-
-function normalizeName(value: string) {
-  return value.trim().toLowerCase().replaceAll(/[^a-z0-9]+/g, " ");
-}
 
 function normalizeOptionalId(value: unknown) {
   const id = stringValue(value).trim();

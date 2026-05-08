@@ -282,8 +282,15 @@ export function ProductManagement() {
       return;
     }
 
+    const optionError = validateProductOptionForm(form.options);
+    if (optionError) {
+      toast.error("Opsi produk belum lengkap", optionError);
+      return;
+    }
+
     setSaving(true);
     const cost = form.cost;
+    const optionGroups = buildProductOptionsPayload(form.options);
     const payload = {
       name: form.name,
       categoryId: form.categoryId,
@@ -297,7 +304,7 @@ export function ProductManagement() {
       stock: Number(form.stock),
       lowStockThreshold: Number(form.lowStockThreshold),
       badges: normalizeFormBadges(form.badges),
-      options: buildProductOptionsPayload(form.options)
+      optionGroups
     };
 
     try {
@@ -1034,7 +1041,7 @@ function OptionGroupEditor({
       </div>
       <div className="mt-3 space-y-2">
         {group.values.map((value) => (
-          <div key={value.clientId} className="grid gap-2 rounded-xl bg-secondary/42 p-2 sm:grid-cols-[minmax(0,1fr)_160px_auto]">
+          <div key={value.clientId} className="grid gap-2 rounded-xl bg-secondary/42 p-2 sm:grid-cols-[minmax(0,1fr)_160px_92px_auto]">
             <PremiumInput
               value={value.name}
               onChange={(event) => updateOptionValue(group.clientId, value.clientId, { name: event.target.value }, setForm)}
@@ -1047,6 +1054,14 @@ function OptionGroupEditor({
               onChange={(event) => updateOptionValue(group.clientId, value.clientId, { priceDelta: event.target.value }, setForm)}
               placeholder="Harga tambahan"
             />
+            <label className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background/72 px-3 text-xs font-semibold text-muted-foreground dark:border-white/10">
+              <input
+                type="checkbox"
+                checked={value.available}
+                onChange={(event) => updateOptionValue(group.clientId, value.clientId, { available: event.target.checked }, setForm)}
+              />
+              Aktif
+            </label>
             <Button
               variant="ghost"
               size="iconSm"
@@ -1096,13 +1111,37 @@ function buildProductOptionsPayload(options: ProductOptionGroupForm[]) {
         .map((value, valueIndex) => ({
           id: value.id,
           name: value.name.trim(),
-          priceDelta: Number(value.priceDelta || 0),
+          priceDelta: Math.max(0, Math.floor(Number(value.priceDelta) || 0)),
           available: value.available,
+          isActive: value.available,
           sortOrder: valueIndex
         }))
         .filter((value) => value.name)
     }))
     .filter((group) => group.name && group.values.length);
+}
+
+function validateProductOptionForm(options: ProductOptionGroupForm[]) {
+  const touchedGroups = options.filter(
+    (group) => group.name.trim() || group.values.some((value) => value.name.trim() || value.priceDelta.trim())
+  );
+
+  for (const group of touchedGroups) {
+    if (!group.name.trim()) {
+      return "Nama group opsi wajib diisi atau hapus group kosong.";
+    }
+
+    if (!group.values.some((value) => value.name.trim())) {
+      return `Tambahkan minimal satu pilihan untuk group ${group.name}.`;
+    }
+
+    const invalidPrice = group.values.find((value) => value.priceDelta.trim() && !Number.isFinite(Number(value.priceDelta)));
+    if (invalidPrice) {
+      return `Harga tambahan untuk ${invalidPrice.name || group.name} harus angka.`;
+    }
+  }
+
+  return "";
 }
 
 function normalizeFormBadges(badges: string[]) {

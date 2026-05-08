@@ -55,7 +55,9 @@ const productOptionValueSchema = z.object({
   id: optionalText,
   name: trimmedString.min(1, "Nama pilihan wajib diisi.").max(80),
   priceDelta: nonNegativeInt.optional().default(0),
+  additionalPrice: nonNegativeInt.optional(),
   available: z.boolean().optional().default(true),
+  isActive: z.boolean().optional(),
   sortOrder: nonNegativeInt.optional()
 });
 
@@ -63,9 +65,12 @@ const productOptionGroupSchema = z.object({
   id: optionalText,
   name: trimmedString.min(1, "Nama opsi wajib diisi.").max(80),
   type: z.enum(["single", "multiple", "SINGLE", "MULTIPLE"]).optional().default("single"),
+  selectionType: z.enum(["single", "multiple", "SINGLE", "MULTIPLE"]).optional(),
   required: z.boolean().optional().default(false),
   sortOrder: nonNegativeInt.optional(),
-  values: z.array(productOptionValueSchema).max(24).optional().default([])
+  values: z.array(productOptionValueSchema).max(24).optional().default([]),
+  options: z.array(productOptionValueSchema).max(24).optional(),
+  choices: z.array(productOptionValueSchema).max(24).optional()
 });
 
 export const orderItemSchema = z
@@ -103,7 +108,8 @@ export const productCreateSchema = z.object({
   newBadge: z.boolean().optional().default(false),
   badges: z.array(trimmedString.max(40)).max(12).optional().default([]),
   optionPresets: z.array(trimmedString.max(80)).max(12).optional().default([]),
-  options: z.array(productOptionGroupSchema).max(12).optional()
+  options: z.array(productOptionGroupSchema).max(12).optional(),
+  optionGroups: z.array(productOptionGroupSchema).max(12).optional()
 });
 
 export const productPatchSchema = productCreateSchema.partial().extend({
@@ -119,6 +125,7 @@ export const productPatchSchema = productCreateSchema.partial().extend({
   badges: z.array(trimmedString.max(40)).max(12).optional(),
   optionPresets: z.array(trimmedString.max(80)).max(12).optional(),
   options: z.array(productOptionGroupSchema).max(12).optional(),
+  optionGroups: z.array(productOptionGroupSchema).max(12).optional(),
   availability: z.enum(["AVAILABLE", "SOLD_OUT", "HIDDEN", "available", "sold-out", "hidden"]).optional()
 });
 
