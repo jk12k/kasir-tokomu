@@ -216,7 +216,7 @@ export function AttendancePage() {
       <PageHeader
         eyebrow="Staff attendance"
         title="Absensi Staff"
-        description="Pantau absen masuk dan pulang staff yang diverifikasi wajah dari Tokomu."
+        description="Pantau absen masuk dan pulang staff yang diverifikasi wajah dari WhatsApp OpenClaw dan Tokomu."
         action={
           <Button variant="outline" onClick={loadAttendance} disabled={loading}>
             <RefreshCcw className={cn("size-4", loading ? "animate-spin" : "")} />
@@ -260,7 +260,7 @@ export function AttendancePage() {
             <CardTitle className="text-lg">Riwayat absensi</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">Bukti foto disimpan internal, tanpa menampilkan path lokal.</p>
           </div>
-          <Badge variant="outline">Absensi wajah Tokomu</Badge>
+          <Badge variant="outline">WhatsApp OpenClaw terverifikasi</Badge>
         </CardHeader>
         <CardContent className="p-0">
           {loading ? (
@@ -347,7 +347,7 @@ export function AttendancePage() {
               <div className="rounded-2xl border border-dashed border-border/70 bg-background/60 p-8 text-center">
                 <p className="font-semibold">Belum ada absensi</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Absen masuk dan pulang dilakukan lewat halaman absensi Tokomu. Foto WhatsApp tidak diproses untuk absensi wajah.
+                  Kirim foto selfie terbaru ke WhatsApp bot dengan caption: absen masuk atau absen pulang.
                 </p>
               </div>
             </div>
@@ -487,7 +487,7 @@ function StatusBadge({ status }: { status: AttendanceStatus }) {
 }
 
 function SourceBadge({ source }: { source: AttendanceSource }) {
-  return <Badge variant="outline">{source === "WEB_FACE" ? "Absensi Wajah" : "WhatsApp OpenClaw nonaktif"}</Badge>;
+  return <Badge variant="outline">{source === "WEB_FACE" ? "Absensi Wajah" : "WhatsApp OpenClaw"}</Badge>;
 }
 
 function PhotoBadge({ hasPhoto }: { hasPhoto: boolean }) {

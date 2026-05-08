@@ -1,47 +1,501 @@
-const WHATSAPP_ATTENDANCE_DISABLED_MESSAGE =
-  "Absensi via foto WhatsApp belum bisa diproses karena perlu verifikasi wajah langsung dari sistem Tokomu. Silakan absen lewat halaman absensi Tokomu.";
+import { constants, existsSync, realpathSync, statSync } from "fs";
+import { copyFile, mkdir, readFile } from "fs/promises";
+import { createRequire } from "module";
+import path from "path";
+import { fileURLToPath, pathToFileURL } from "url";
+import { AttendanceSource, AttendanceStatus, AttendanceType, Role } from "@prisma/client";
+import {
+  FACE_ATTENDANCE_PHOTO_DIR,
+  FACE_MATCH_THRESHOLD,
+  getLocalDayRange,
+  normalizeFaceDescriptor,
+  normalizeTimezone
+} from "../src/lib/attendance-face";
+import { prisma } from "../src/lib/prisma";
 
-const PHOTO_IDENTITY_GUARDRAIL_MESSAGE = "Maaf, saya tidak bisa memastikan identitas orang di foto ini.";
+const require = createRequire(import.meta.url);
+const sharp = require("sharp") as typeof import("sharp");
 
-type ParsedCommand = "help" | "check-in" | "check-out" | "unknown";
+const MEDIA_INBOUND_DIR = "/home/Jaki/.openclaw/media/inbound";
+const ALLOWED_PHOTO_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
+const ALLOWED_SHARP_FORMATS = new Set(["jpeg", "png", "webp"]);
+const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+const WHATSAPP_FACE_MATCH_THRESHOLD = FACE_MATCH_THRESHOLD;
 
-main();
+const whatsappMessages = {
+  missingPhoto: "Kirim foto selfie terbaru bersama teks absen masuk atau absen pulang.",
+  unknownPhone: "Nomor WhatsApp belum terdaftar sebagai staff Tokomu.",
+  noFace: "Wajah tidak terdeteksi. Coba ambil foto ulang di tempat yang lebih terang.",
+  multipleFaces: "Pastikan hanya satu wajah terlihat di foto.",
+  checkInSuccess: "Absen masuk berhasil tercatat.",
+  checkOutSuccess: "Absen pulang berhasil tercatat.",
+  mismatch: "Absen pulang ditolak. Wajah tidak cocok dengan foto absen masuk.",
+  noActiveCheckIn: "Belum ada absen masuk aktif untuk nomor ini.",
+  alreadyCheckedIn: "Absen masuk sudah tercatat. Silakan absen pulang jika jam kerja sudah selesai.",
+  alreadyCheckedOut: "Absensi hari ini sudah selesai.",
+  unavailable: "Absensi Tokomu belum bisa diproses saat ini. Coba lagi sebentar ya."
+} as const;
 
-function main() {
+type AttendanceCommand = "check-in" | "check-out";
+
+type ParsedCommand =
+  | {
+      kind: AttendanceCommand;
+      phone: string;
+      timestamp: Date;
+      photoPath: string;
+    }
+  | { kind: "help" }
+  | { kind: "invalid-photo" }
+  | null;
+
+type HumanModule = {
+  Human: new (config: Record<string, unknown>) => HumanInstance;
+};
+
+type HumanInstance = {
+  tf: {
+    ready: () => Promise<void>;
+    tensor3d: (values: Uint8Array, shape: [number, number, number], dtype: "int32") => HumanTensor;
+    dispose: (tensor: HumanTensor) => void;
+  };
+  load: () => Promise<void>;
+  detect: (tensor: HumanTensor) => Promise<HumanDetectionResult>;
+};
+
+type HumanTensor = {
+  dispose?: () => void;
+};
+
+type HumanDetectionResult = {
+  face?: Array<{
+    embedding?: number[];
+    score?: number;
+  }>;
+};
+
+let humanInstance: Promise<HumanInstance> | null = null;
+
+main()
+  .catch((error) => {
+    console.log(whatsappMessages.unavailable);
+    if (process.env.TOKOMU_ATTENDANCE_DEBUG === "1") {
+      console.error(error);
+    }
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });
+
+async function main() {
   const command = parseCommand(process.argv.slice(2));
 
-  if (command === "help") {
+  if (!command || command.kind === "help") {
     console.log(buildHelpMessage());
+    process.exitCode = command ? 0 : 1;
     return;
   }
 
-  if (command === "check-in" || command === "check-out") {
-    // WhatsApp photos do not include Tokomu's deterministic face descriptor,
-    // so OpenClaw must not create attendance records from chat/media context.
-    // TODO: enable WhatsApp attendance only after a deterministic server-side
-    // face descriptor pipeline can compare captures with saved staff descriptors.
-    // Do not use LLM vision, contact names, phone numbers, or chat history as identity proof.
-    console.log(WHATSAPP_ATTENDANCE_DISABLED_MESSAGE);
+  if (command.kind === "invalid-photo") {
+    console.log(whatsappMessages.missingPhoto);
+    process.exitCode = 1;
     return;
   }
 
-  console.log("Command absensi tidak tersedia. Ketik help untuk panduan absensi Tokomu.");
-  process.exitCode = 1;
+  const staff = await findStaffByPhone(command.phone);
+  if (staff.status === "unknown") {
+    console.log(whatsappMessages.unknownPhone);
+    return;
+  }
+
+  if (staff.status === "ambiguous") {
+    console.log("Nomor WhatsApp terdaftar di lebih dari satu staff. Minta admin cek data staff Tokomu.");
+    return;
+  }
+
+  const timezone = normalizeTimezone(staff.member.outlet.timezone);
+  const dayRange = getLocalDayRange(command.timestamp, timezone);
+  const attendanceType = command.kind === "check-in" ? AttendanceType.CHECK_IN : AttendanceType.CHECK_OUT;
+
+  const [existingCheckIn, existingCheckOut] = await Promise.all([
+    prisma.attendanceLog.findFirst({
+      where: {
+        outletId: staff.member.outletId,
+        staffId: staff.member.id,
+        type: AttendanceType.CHECK_IN,
+        status: AttendanceStatus.VALID,
+        deletedAt: null,
+        messageTimestamp: { gte: dayRange.start, lt: dayRange.end }
+      },
+      orderBy: { messageTimestamp: "desc" }
+    }),
+    prisma.attendanceLog.findFirst({
+      where: {
+        outletId: staff.member.outletId,
+        staffId: staff.member.id,
+        type: AttendanceType.CHECK_OUT,
+        status: AttendanceStatus.VALID,
+        deletedAt: null,
+        messageTimestamp: { gte: dayRange.start, lt: dayRange.end }
+      },
+      orderBy: { messageTimestamp: "desc" }
+    })
+  ]);
+
+  if (attendanceType === AttendanceType.CHECK_IN && existingCheckIn) {
+    console.log(whatsappMessages.alreadyCheckedIn);
+    return;
+  }
+
+  if (attendanceType === AttendanceType.CHECK_OUT && !existingCheckIn) {
+    console.log(whatsappMessages.noActiveCheckIn);
+    return;
+  }
+
+  if (attendanceType === AttendanceType.CHECK_OUT && existingCheckOut) {
+    console.log(whatsappMessages.alreadyCheckedOut);
+    return;
+  }
+
+  const faceCapture = await extractFaceDescriptor(command.photoPath);
+  if (!faceCapture.ok) {
+    console.log(faceCapture.message);
+    process.exitCode = 1;
+    return;
+  }
+
+  if (attendanceType === AttendanceType.CHECK_OUT) {
+    const checkInDescriptor = normalizeFaceDescriptor(existingCheckIn?.faceDescriptor);
+    if (!existingCheckIn || !checkInDescriptor) {
+      console.log(whatsappMessages.noActiveCheckIn);
+      process.exitCode = 1;
+      return;
+    }
+
+    const faceDistance = calculateCosineDistance(checkInDescriptor, faceCapture.descriptor);
+    if (faceDistance > WHATSAPP_FACE_MATCH_THRESHOLD) {
+      console.log(whatsappMessages.mismatch);
+      process.exitCode = 1;
+      return;
+    }
+
+    const photoPath = await saveWhatsAppAttendancePhoto({
+      sourcePhotoPath: command.photoPath,
+      outletId: staff.member.outletId,
+      timestamp: command.timestamp,
+      timezone,
+      type: AttendanceType.CHECK_OUT
+    });
+
+    await prisma.attendanceLog.create({
+      data: {
+        outletId: staff.member.outletId,
+        staffId: staff.member.id,
+        userId: staff.member.userId,
+        type: AttendanceType.CHECK_OUT,
+        source: AttendanceSource.WHATSAPP_OPENCLAW,
+        photoPath,
+        faceDescriptor: faceCapture.descriptor,
+        faceDistance,
+        faceVerified: true,
+        whatsappPhone: command.phone,
+        matchedAttendanceId: existingCheckIn.id,
+        messageTimestamp: command.timestamp,
+        status: AttendanceStatus.VALID
+      }
+    });
+
+    console.log(whatsappMessages.checkOutSuccess);
+    return;
+  }
+
+  const photoPath = await saveWhatsAppAttendancePhoto({
+    sourcePhotoPath: command.photoPath,
+    outletId: staff.member.outletId,
+    timestamp: command.timestamp,
+    timezone,
+    type: AttendanceType.CHECK_IN
+  });
+
+  await prisma.attendanceLog.create({
+    data: {
+      outletId: staff.member.outletId,
+      staffId: staff.member.id,
+      userId: staff.member.userId,
+      type: AttendanceType.CHECK_IN,
+      source: AttendanceSource.WHATSAPP_OPENCLAW,
+      photoPath,
+      faceDescriptor: faceCapture.descriptor,
+      faceVerified: true,
+      whatsappPhone: command.phone,
+      messageTimestamp: command.timestamp,
+      status: AttendanceStatus.VALID
+    }
+  });
+
+  console.log(whatsappMessages.checkInSuccess);
 }
 
 function parseCommand(args: string[]): ParsedCommand {
   const [kind] = args;
-  if (!kind || kind === "help" || kind === "--help" || kind === "-h") return "help";
-  if (kind === "check-in" || kind === "check-out") return kind;
-  return "unknown";
+  if (!kind || kind === "help" || kind === "--help" || kind === "-h") return { kind: "help" };
+  if (kind !== "check-in" && kind !== "check-out") return null;
+
+  const phone = normalizePhoneNumber(readFlag(args, "phone") ?? "");
+  if (phone.length < 8 || phone.length > 18) return null;
+
+  const timestampInput = readFlag(args, "timestamp");
+  const timestamp = timestampInput ? new Date(timestampInput) : new Date();
+  if (Number.isNaN(timestamp.getTime())) return null;
+
+  const photoInput = readFlag(args, "photo");
+  if (!photoInput) return { kind: "invalid-photo" };
+
+  try {
+    return {
+      kind,
+      phone,
+      timestamp,
+      photoPath: resolveSafePhotoPath(photoInput)
+    };
+  } catch {
+    return { kind: "invalid-photo" };
+  }
+}
+
+function readFlag(args: string[], name: string) {
+  const index = args.indexOf(`--${name}`);
+  if (index === -1) return null;
+  const value = args[index + 1];
+  if (!value || value.startsWith("--")) return null;
+  return value;
+}
+
+function resolveSafePhotoPath(photoPath: string) {
+  if (photoPath.includes("\0") || photoPath.split(/[\\/]+/).includes("..")) {
+    throw new Error("Unsafe photo path.");
+  }
+
+  if (!existsSync(MEDIA_INBOUND_DIR)) {
+    throw new Error("Media inbound directory is unavailable.");
+  }
+
+  const expandedPhotoPath = photoPath.startsWith("~/") ? path.join("/home/Jaki", photoPath.slice(2)) : photoPath;
+  const requestedPath = path.resolve(expandedPhotoPath);
+  const realBase = realpathSync.native(MEDIA_INBOUND_DIR);
+
+  if (!existsSync(requestedPath)) {
+    throw new Error("Photo is unavailable.");
+  }
+
+  const realPhoto = realpathSync.native(requestedPath);
+  const stats = statSync(realPhoto);
+  const extension = path.extname(realPhoto).toLowerCase();
+  const isInsideInbound = realPhoto.startsWith(`${realBase}${path.sep}`);
+
+  if (!isInsideInbound || !stats.isFile() || stats.size <= 0 || stats.size > MAX_PHOTO_BYTES || !ALLOWED_PHOTO_EXTENSIONS.has(extension)) {
+    throw new Error("Photo is not allowed.");
+  }
+
+  return realPhoto;
+}
+
+async function extractFaceDescriptor(photoPath: string) {
+  const metadata = await sharp(photoPath).metadata();
+  if (!metadata.format || !ALLOWED_SHARP_FORMATS.has(metadata.format)) {
+    return { ok: false as const, message: whatsappMessages.missingPhoto };
+  }
+
+  const human = await getHuman();
+  const { data, info } = await sharp(photoPath).rotate().removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const channels = info.channels;
+  if (channels !== 3) {
+    return { ok: false as const, message: whatsappMessages.missingPhoto };
+  }
+
+  const tensor = human.tf.tensor3d(new Uint8Array(data), [info.height, info.width, channels], "int32");
+  try {
+    const result = await human.detect(tensor);
+    const faces = result.face ?? [];
+
+    if (!faces.length) {
+      return { ok: false as const, message: whatsappMessages.noFace };
+    }
+
+    if (faces.length > 1) {
+      return { ok: false as const, message: whatsappMessages.multipleFaces };
+    }
+
+    const descriptor = normalizeFaceDescriptor(faces[0]?.embedding);
+    if (!descriptor) {
+      return { ok: false as const, message: whatsappMessages.noFace };
+    }
+
+    return {
+      ok: true as const,
+      descriptor: descriptor.map((entry) => Number(entry.toFixed(6)))
+    };
+  } finally {
+    human.tf.dispose(tensor);
+    tensor.dispose?.();
+  }
+}
+
+async function getHuman() {
+  if (!humanInstance) {
+    humanInstance = createHuman();
+  }
+
+  return humanInstance;
+}
+
+async function createHuman() {
+  patchFileFetch();
+
+  const humanPackageDir = path.dirname(path.dirname(require.resolve("@vladmandic/human")));
+  const humanDistPath = path.join(humanPackageDir, "dist", "human.node-wasm.js");
+  const modelsDir = path.join(humanPackageDir, "models");
+  const wasmDir = path.join(process.cwd(), "node_modules", "@tensorflow", "tfjs-backend-wasm", "dist");
+  const Human = require(humanDistPath) as HumanModule;
+
+  const human = new Human.Human({
+    backend: "wasm",
+    modelBasePath: `${pathToFileURL(modelsDir).href}/`,
+    wasmPath: wasmDir,
+    debug: false,
+    face: {
+      enabled: true,
+      detector: {
+        maxDetected: 5,
+        minConfidence: 0.35
+      },
+      mesh: { enabled: false },
+      description: { enabled: true },
+      emotion: { enabled: false },
+      iris: { enabled: false },
+      antispoof: { enabled: false },
+      liveness: { enabled: false }
+    },
+    body: { enabled: false },
+    hand: { enabled: false },
+    gesture: { enabled: false },
+    object: { enabled: false },
+    segmentation: { enabled: false }
+  });
+
+  await human.tf.ready();
+  await human.load();
+  return human;
+}
+
+function patchFileFetch() {
+  const originalFetch = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.startsWith("file://")) {
+      const bytes = await readFile(fileURLToPath(url));
+      return new Response(bytes, { status: 200 });
+    }
+
+    return originalFetch(input, init);
+  };
+}
+
+async function saveWhatsAppAttendancePhoto({
+  sourcePhotoPath,
+  outletId,
+  timestamp,
+  timezone,
+  type
+}: {
+  sourcePhotoPath: string;
+  outletId: string;
+  timestamp: Date;
+  timezone: string;
+  type: AttendanceType;
+}) {
+  const directory = path.join(FACE_ATTENDANCE_PHOTO_DIR, safePathSegment(outletId), getLocalDateKey(timestamp, timezone));
+  await mkdir(directory, { recursive: true });
+
+  const extension = path.extname(sourcePhotoPath).toLowerCase();
+  const fileName = `${type.toLowerCase()}-whatsapp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}${extension}`;
+  const targetPath = path.join(directory, fileName);
+
+  await copyFile(sourcePhotoPath, targetPath, constants.COPYFILE_EXCL);
+  return targetPath;
+}
+
+async function findStaffByPhone(phone: string) {
+  const members = await prisma.outletMember.findMany({
+    where: {
+      isActive: true,
+      whatsappPhone: { not: null },
+      role: { not: Role.MEMBER },
+      user: { isActive: true }
+    },
+    include: {
+      user: {
+        select: {
+          name: true
+        }
+      },
+      outlet: {
+        select: {
+          timezone: true
+        }
+      }
+    }
+  });
+
+  const matches = members.filter((member) => normalizePhoneNumber(member.whatsappPhone ?? "") === phone);
+  if (!matches.length) return { status: "unknown" as const };
+  if (matches.length > 1) return { status: "ambiguous" as const };
+  return { status: "found" as const, member: matches[0] };
+}
+
+function calculateCosineDistance(first: number[], second: number[]) {
+  if (first.length !== second.length) return Number.POSITIVE_INFINITY;
+
+  let dot = 0;
+  let firstMagnitude = 0;
+  let secondMagnitude = 0;
+
+  for (let index = 0; index < first.length; index += 1) {
+    dot += first[index] * second[index];
+    firstMagnitude += first[index] * first[index];
+    secondMagnitude += second[index] * second[index];
+  }
+
+  if (!firstMagnitude || !secondMagnitude) return Number.POSITIVE_INFINITY;
+  return 1 - dot / (Math.sqrt(firstMagnitude) * Math.sqrt(secondMagnitude));
+}
+
+function normalizePhoneNumber(value: string) {
+  const digits = value.replace(/\D/g, "");
+  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
+  if (digits.startsWith("8")) return `62${digits}`;
+  return digits;
+}
+
+function getLocalDateKey(date: Date, timezone: string) {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: normalizeTimezone(timezone),
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  });
+  return formatter.format(date);
+}
+
+function safePathSegment(value: string) {
+  return value.replace(/[^a-zA-Z0-9_-]/g, "_");
 }
 
 function buildHelpMessage() {
   return [
     "Absensi wajah Tokomu:",
-    "Absen masuk dan absen pulang dilakukan lewat halaman absensi Tokomu.",
-    "Foto WhatsApp tidak bisa diproses untuk absensi karena tidak membawa faceDescriptor Tokomu.",
-    WHATSAPP_ATTENDANCE_DISABLED_MESSAGE,
-    PHOTO_IDENTITY_GUARDRAIL_MESSAGE
+    "Kirim foto selfie terbaru dengan teks: absen masuk atau absen pulang.",
+    "Keputusan cocok/tidak cocok dilakukan oleh sistem Tokomu, bukan dari nama kontak atau chat history."
   ].join("\n");
 }

@@ -539,33 +539,38 @@ model StockLog {
 }
 
 model AttendanceLog {
-  id                String           @id @default(cuid())
-  outletId          String
-  staffId           String?
-  userId            String?
-  type              AttendanceType
-  source            AttendanceSource @default(WHATSAPP_OPENCLAW)
-  photoPath         String?
-  faceDistance      Float?
-  faceVerified      Boolean          @default(false)
-  faceFailureReason String?
-  messageTimestamp  DateTime
-  recordedAt        DateTime         @default(now())
-  note              String?
-  status            AttendanceStatus @default(VALID)
-  deletedAt         DateTime?
-  deletedById       String?
-  outlet            Outlet           @relation(fields: [outletId], references: [id], onDelete: Cascade)
-  staff             OutletMember?    @relation(fields: [staffId], references: [id], onDelete: SetNull)
-  user              User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
+  id                  String           @id @default(cuid())
+  outletId            String
+  staffId             String?
+  userId              String?
+  type                AttendanceType
+  source              AttendanceSource @default(WHATSAPP_OPENCLAW)
+  photoPath           String?
+  faceDescriptor      Json?
+  faceDistance        Float?
+  faceVerified        Boolean          @default(false)
+  faceFailureReason   String?
+  whatsappPhone       String?
+  matchedAttendanceId String?
+  messageTimestamp    DateTime
+  recordedAt          DateTime         @default(now())
+  note                String?
+  status              AttendanceStatus @default(VALID)
+  deletedAt           DateTime?
+  deletedById         String?
+  outlet              Outlet           @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  staff               OutletMember?    @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  user                User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
 
   @@index([outletId])
   @@index([outletId, deletedAt])
   @@index([outletId, staffId, type, messageTimestamp])
+  @@index([outletId, whatsappPhone, messageTimestamp])
   @@index([outletId, userId, messageTimestamp])
   @@index([deletedById])
+  @@index([matchedAttendanceId])
   @@index([messageTimestamp])
   @@index([type])
   @@index([status])
