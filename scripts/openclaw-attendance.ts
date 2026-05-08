@@ -27,8 +27,6 @@ const whatsappMessages = {
   unknownPhone: "Nomor WhatsApp belum terdaftar sebagai staff Tokomu.",
   noFace: "Wajah tidak terdeteksi. Coba ambil foto ulang di tempat yang lebih terang.",
   multipleFaces: "Pastikan hanya satu wajah terlihat di foto.",
-  checkInSuccess: "Absen masuk berhasil tercatat.",
-  checkOutSuccess: "Absen pulang berhasil tercatat.",
   mismatch: "Absen pulang ditolak. Wajah tidak cocok dengan foto absen masuk.",
   noActiveCheckIn: "Belum ada absen masuk aktif untuk nomor ini.",
   alreadyCheckedIn: "Absen masuk sudah tercatat. Silakan absen pulang jika jam kerja sudah selesai.",
@@ -206,7 +204,14 @@ async function main() {
       }
     });
 
-    console.log(whatsappMessages.checkOutSuccess);
+    console.log(
+      buildSuccessMessage({
+        type: AttendanceType.CHECK_OUT,
+        staffName: staff.member.user.name,
+        timestamp: command.timestamp,
+        timezone
+      })
+    );
     return;
   }
 
@@ -234,7 +239,14 @@ async function main() {
     }
   });
 
-  console.log(whatsappMessages.checkInSuccess);
+  console.log(
+    buildSuccessMessage({
+      type: AttendanceType.CHECK_IN,
+      staffName: staff.member.user.name,
+      timestamp: command.timestamp,
+      timezone
+    })
+  );
 }
 
 function parseCommand(args: string[]): ParsedCommand {
@@ -488,14 +500,55 @@ function getLocalDateKey(date: Date, timezone: string) {
   return formatter.format(date);
 }
 
+function buildSuccessMessage({
+  type,
+  staffName,
+  timestamp,
+  timezone
+}: {
+  type: AttendanceType;
+  staffName: string;
+  timestamp: Date;
+  timezone: string;
+}) {
+  const label = type === AttendanceType.CHECK_IN ? "masuk" : "pulang";
+  return [
+    `Absen ${label} Tokomu tercatat ✅`,
+    `Nama: ${staffName}`,
+    `Jam: ${formatLocalTime(timestamp, timezone)}`,
+    `Tanggal: ${formatLocalDate(timestamp, timezone)}`
+  ].join("\n");
+}
+
+function formatLocalTime(date: Date, timezone: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: normalizeTimezone(timezone),
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  })
+    .format(date)
+    .replace(".", ":");
+}
+
+function formatLocalDate(date: Date, timezone: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: normalizeTimezone(timezone),
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  }).format(date);
+}
+
 function safePathSegment(value: string) {
   return value.replace(/[^a-zA-Z0-9_-]/g, "_");
 }
 
 function buildHelpMessage() {
   return [
-    "Absensi wajah Tokomu:",
-    "Kirim foto selfie terbaru dengan teks: absen masuk atau absen pulang.",
-    "Keputusan cocok/tidak cocok dilakukan oleh sistem Tokomu, bukan dari nama kontak atau chat history."
+    "Tokomu attendance internal command:",
+    "check-in --phone <phone> --photo <path> [--timestamp <ISO>]",
+    "check-out --phone <phone> --photo <path> [--timestamp <ISO>]",
+    "Gunakan hanya untuk foto inbound OpenClaw. Face matching diputuskan oleh sistem Tokomu."
   ].join("\n");
 }
