@@ -43,6 +43,9 @@ type OutletSettings = {
   averagePrepTimeMinutes: string;
   receiptPaperSize: "58mm" | "80mm";
   receiptAutoPrint: boolean;
+  attendanceClockInTime: string;
+  attendanceClockOutTime: string;
+  attendanceLateToleranceMinutes: string;
 };
 
 type OutletResponse = {
@@ -64,6 +67,9 @@ type OutletResponse = {
     isOpen: boolean;
     receiptPaperSize?: "58mm" | "80mm";
     receiptAutoPrint?: boolean;
+    attendanceClockInTime?: string;
+    attendanceClockOutTime?: string;
+    attendanceLateToleranceMinutes?: number;
   };
 };
 
@@ -92,7 +98,10 @@ const fallbackSettings: OutletSettings = {
   timezone: mockOutlet.timezone ?? DEFAULT_TIMEZONE,
   averagePrepTimeMinutes: String(mockOutlet.averagePrepTimeMinutes),
   receiptPaperSize: "58mm",
-  receiptAutoPrint: false
+  receiptAutoPrint: false,
+  attendanceClockInTime: "08:00",
+  attendanceClockOutTime: "17:00",
+  attendanceLateToleranceMinutes: "10"
 };
 
 export default function SettingsPage() {
@@ -107,6 +116,7 @@ export default function SettingsPage() {
     profile: true,
     payment: true,
     timezone: true,
+    attendance: true,
     printer: true,
     whatsapp: true,
     tax: false,
@@ -156,7 +166,10 @@ export default function SettingsPage() {
         timezone: isValidOutletTimezone(data.outlet.timezone) ? data.outlet.timezone : DEFAULT_TIMEZONE,
         averagePrepTimeMinutes: String(data.outlet.averagePrepTimeMinutes),
         receiptPaperSize: data.outlet.receiptPaperSize === "80mm" ? "80mm" : "58mm",
-        receiptAutoPrint: Boolean(data.outlet.receiptAutoPrint)
+        receiptAutoPrint: Boolean(data.outlet.receiptAutoPrint),
+        attendanceClockInTime: data.outlet.attendanceClockInTime ?? "08:00",
+        attendanceClockOutTime: data.outlet.attendanceClockOutTime ?? "17:00",
+        attendanceLateToleranceMinutes: String(data.outlet.attendanceLateToleranceMinutes ?? 10)
       });
     } catch {
       setSource("mock");
@@ -220,7 +233,10 @@ export default function SettingsPage() {
           timezone: selectedTimezone,
           averagePrepTimeMinutes: Number(form.averagePrepTimeMinutes),
           receiptPaperSize: form.receiptPaperSize,
-          receiptAutoPrint: form.receiptAutoPrint
+          receiptAutoPrint: form.receiptAutoPrint,
+          attendanceClockInTime: form.attendanceClockInTime,
+          attendanceClockOutTime: form.attendanceClockOutTime,
+          attendanceLateToleranceMinutes: Number(form.attendanceLateToleranceMinutes)
         })
       });
       const data = (await response.json().catch(() => ({}))) as OutletResponse;
@@ -357,6 +373,29 @@ export default function SettingsPage() {
               <span className="text-muted-foreground">
                 {outletTimePreview} {getTimezoneCode(selectedTimezone)}
               </span>
+            </div>
+          </div>
+        </SettingsAccordion>
+
+        <SettingsAccordion
+          title="Pengaturan Absensi"
+          description="Jam masuk, jam pulang, dan batas toleransi telat staff."
+          icon={<Clock3 className="size-5" />}
+          open={openGroups.attendance}
+          onToggle={() => toggleGroup("attendance")}
+          className="xl:col-span-2"
+        >
+          <div className="grid gap-4 md:grid-cols-3">
+            <Field label="Jam masuk" type="time" value={form.attendanceClockInTime} onChange={(value) => update("attendanceClockInTime", value)} />
+            <Field label="Jam pulang" type="time" value={form.attendanceClockOutTime} onChange={(value) => update("attendanceClockOutTime", value)} />
+            <Field
+              label="Toleransi telat menit"
+              type="number"
+              value={form.attendanceLateToleranceMinutes}
+              onChange={(value) => update("attendanceLateToleranceMinutes", value)}
+            />
+            <div className="rounded-2xl border border-border bg-secondary/60 p-4 text-sm leading-6 text-muted-foreground dark:border-white/10 md:col-span-3">
+              Absensi yang melewati jam masuk + toleransi akan ditandai telat.
             </div>
           </div>
         </SettingsAccordion>

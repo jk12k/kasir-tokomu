@@ -117,6 +117,18 @@ enum AttendanceStatus {
   REJECTED
 }
 
+enum AttendanceVerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AttendanceLateStatus {
+  NOT_APPLICABLE
+  ON_TIME
+  LATE
+}
+
 model User {
   id                     String                  @id @default(cuid())
   email                  String                  @unique
@@ -153,47 +165,50 @@ model TwoFactorRecoveryCode {
 }
 
 model Outlet {
-  id                     String                        @id @default(cuid())
-  slug                   String                        @unique
-  name                   String
-  brandName              String                        @default("Outletmu")
-  type                   String                        @default("cafe")
-  logoUrl                String?
-  coverUrl               String?
-  address                String
-  city                   String
-  whatsapp               String?
-  phone                  String?
-  isOpen                 Boolean                       @default(true)
-  openHours              String                        @default("08.00 - 22.00")
-  timezone               String                        @default("Asia/Jakarta")
-  averagePrepTimeMinutes Int                           @default(18)
-  taxRate                Float                         @default(10)
-  serviceRate            Float                         @default(5)
-  qrisEnabled            Boolean                       @default(true)
-  receiptPaperSize       String                        @default("58mm")
-  receiptAutoPrint       Boolean                       @default(false)
-  members                OutletMember[]
-  attendanceLogs         AttendanceLog[]
-  tables                 OutletTable[]
-  menuSessions           MenuSession[]
-  customerMembers        CustomerMember[]
-  memberBalanceLedgers   CustomerMemberBalanceLedger[]
-  topUpTransactions      TopUpTransaction[]
-  staffFaceTemplates     StaffFaceTemplate[]
-  categories             Category[]
-  products               Product[]
-  orders                 Order[]
-  transactions           Transaction[]
-  stockLogs              StockLog[]
-  auditLogs              AuditLog[]
-  subscription           Subscription?
-  createdAt              DateTime                      @default(now())
-  updatedAt              DateTime                      @updatedAt
+  id                             String                        @id @default(cuid())
+  slug                           String                        @unique
+  name                           String
+  brandName                      String                        @default("Outletmu")
+  type                           String                        @default("cafe")
+  logoUrl                        String?
+  coverUrl                       String?
+  address                        String
+  city                           String
+  whatsapp                       String?
+  phone                          String?
+  isOpen                         Boolean                       @default(true)
+  openHours                      String                        @default("08.00 - 22.00")
+  timezone                       String                        @default("Asia/Jakarta")
+  averagePrepTimeMinutes         Int                           @default(18)
+  taxRate                        Float                         @default(10)
+  serviceRate                    Float                         @default(5)
+  qrisEnabled                    Boolean                       @default(true)
+  receiptPaperSize               String                        @default("58mm")
+  receiptAutoPrint               Boolean                       @default(false)
+  attendanceClockInTime          String                        @default("08:00")
+  attendanceClockOutTime         String                        @default("17:00")
+  attendanceLateToleranceMinutes Int                           @default(10)
+  members                        OutletMember[]
+  attendanceLogs                 AttendanceLog[]
+  tables                         OutletTable[]
+  menuSessions                   MenuSession[]
+  customerMembers                CustomerMember[]
+  memberBalanceLedgers           CustomerMemberBalanceLedger[]
+  topUpTransactions              TopUpTransaction[]
+  staffFaceTemplates             StaffFaceTemplate[]
+  categories                     Category[]
+  products                       Product[]
+  orders                         Order[]
+  transactions                   Transaction[]
+  stockLogs                      StockLog[]
+  auditLogs                      AuditLog[]
+  subscription                   Subscription?
+  createdAt                      DateTime                      @default(now())
+  updatedAt                      DateTime                      @updatedAt
 }
 
 model OutletMember {
-  id               String          @id @default(cuid())
+  id               String              @id @default(cuid())
   outletId         String
   userId           String
   role             Role
@@ -201,13 +216,13 @@ model OutletMember {
   faceDescriptor   Json?
   faceRegisteredAt DateTime?
   faceUpdatedAt    DateTime?
-  isActive         Boolean         @default(true)
-  outlet           Outlet          @relation(fields: [outletId], references: [id], onDelete: Cascade)
-  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isActive         Boolean             @default(true)
+  outlet           Outlet              @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   attendanceLogs   AttendanceLog[]
   faceTemplates    StaffFaceTemplate[]
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
 
   @@unique([outletId, userId])
   @@index([userId])
@@ -558,36 +573,45 @@ model StockLog {
 }
 
 model AttendanceLog {
-  id                  String           @id @default(cuid())
-  outletId            String
-  staffId             String?
-  userId              String?
-  type                AttendanceType
-  source              AttendanceSource @default(WHATSAPP_OPENCLAW)
-  photoPath           String?
-  faceDescriptor      Json?
-  faceDistance        Float?
-  faceVerified        Boolean          @default(false)
-  faceFailureReason   String?
-  whatsappPhone       String?
-  matchedAttendanceId String?
-  messageTimestamp    DateTime
-  recordedAt          DateTime         @default(now())
-  note                String?
-  status              AttendanceStatus @default(VALID)
-  deletedAt           DateTime?
-  deletedById         String?
-  outlet              Outlet           @relation(fields: [outletId], references: [id], onDelete: Cascade)
-  staff               OutletMember?    @relation(fields: [staffId], references: [id], onDelete: SetNull)
-  user                User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
-  createdAt           DateTime         @default(now())
-  updatedAt           DateTime         @updatedAt
+  id                       String                       @id @default(cuid())
+  outletId                 String
+  staffId                  String?
+  userId                   String?
+  type                     AttendanceType
+  source                   AttendanceSource             @default(WHATSAPP_OPENCLAW)
+  photoPath                String?
+  faceDescriptor           Json?
+  faceDistance             Float?
+  faceVerified             Boolean                      @default(false)
+  faceFailureReason        String?
+  whatsappPhone            String?
+  matchedAttendanceId      String?
+  verificationStatus       AttendanceVerificationStatus @default(PENDING)
+  verifiedAt               DateTime?
+  verifiedById             String?
+  rejectReason             String?
+  lateStatus               AttendanceLateStatus         @default(NOT_APPLICABLE)
+  scheduledClockInMinutes  Int?
+  scheduledClockOutMinutes Int?
+  messageTimestamp         DateTime
+  recordedAt               DateTime                     @default(now())
+  note                     String?
+  status                   AttendanceStatus             @default(VALID)
+  deletedAt                DateTime?
+  deletedById              String?
+  outlet                   Outlet                       @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  staff                    OutletMember?                @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  user                     User?                        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt                DateTime                     @default(now())
+  updatedAt                DateTime                     @updatedAt
 
   @@index([outletId])
   @@index([outletId, deletedAt])
   @@index([outletId, staffId, type, messageTimestamp])
   @@index([outletId, whatsappPhone, messageTimestamp])
   @@index([outletId, userId, messageTimestamp])
+  @@index([outletId, verificationStatus])
+  @@index([outletId, lateStatus])
   @@index([deletedById])
   @@index([matchedAttendanceId])
   @@index([messageTimestamp])

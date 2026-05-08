@@ -77,7 +77,10 @@ export function serializeOutlet(outlet: Outlet) {
     serviceChargePercent: outlet.serviceRate,
     qrisEnabled: outlet.qrisEnabled,
     receiptPaperSize: outlet.receiptPaperSize,
-    receiptAutoPrint: outlet.receiptAutoPrint
+    receiptAutoPrint: outlet.receiptAutoPrint,
+    attendanceClockInTime: outlet.attendanceClockInTime,
+    attendanceClockOutTime: outlet.attendanceClockOutTime,
+    attendanceLateToleranceMinutes: outlet.attendanceLateToleranceMinutes
   };
 }
 

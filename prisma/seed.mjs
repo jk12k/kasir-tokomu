@@ -78,7 +78,10 @@ async function seedOutlet() {
       serviceRate: 0,
       qrisEnabled: true,
       receiptPaperSize: "58mm",
-      receiptAutoPrint: false
+      receiptAutoPrint: false,
+      attendanceClockInTime: "08:00",
+      attendanceClockOutTime: "17:00",
+      attendanceLateToleranceMinutes: 10
     },
     create: {
       slug: DEMO_OUTLET_SLUG,
@@ -97,7 +100,10 @@ async function seedOutlet() {
       serviceRate: 0,
       qrisEnabled: true,
       receiptPaperSize: "58mm",
-      receiptAutoPrint: false
+      receiptAutoPrint: false,
+      attendanceClockInTime: "08:00",
+      attendanceClockOutTime: "17:00",
+      attendanceLateToleranceMinutes: 10
     }
   });
 }

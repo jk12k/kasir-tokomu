@@ -314,7 +314,10 @@ export const outletSettingsSchema = z.object({
   isOpen: z.boolean().optional(),
   receiptPaperSize: z.enum(["58mm", "80mm"]).optional(),
   receiptAutoPrint: z.boolean().optional(),
-  timezone: trimmedString.optional()
+  timezone: trimmedString.optional(),
+  attendanceClockInTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Jam masuk harus format HH:mm.").optional(),
+  attendanceClockOutTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Jam pulang harus format HH:mm.").optional(),
+  attendanceLateToleranceMinutes: z.coerce.number().int().min(0).max(240).optional()
 });
 
 export const orderStatusPatchSchema = z

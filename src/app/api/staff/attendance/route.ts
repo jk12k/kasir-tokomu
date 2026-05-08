@@ -1,7 +1,8 @@
 import { Role } from "@prisma/client";
 import { apiSuccess, databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
-import { FACE_MATCH_THRESHOLD, formatFaceDistance } from "@/lib/attendance-face";
+import { formatMinutesAsClockTime } from "@/lib/attendance-schedule";
 import { requireAuth } from "@/lib/auth-guard";
+import { normalizeWhatsappPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -22,7 +23,12 @@ export async function GET(request: Request) {
   try {
     const outlet = await prisma.outlet.findUnique({
       where: { id: auth.user.outletId },
-      select: { timezone: true }
+      select: {
+        timezone: true,
+        attendanceClockInTime: true,
+        attendanceClockOutTime: true,
+        attendanceLateToleranceMinutes: true
+      }
     });
     const timezone = normalizeTimezone(outlet?.timezone);
     const range = getRange(rangeKey, timezone);
@@ -67,7 +73,7 @@ export async function GET(request: Request) {
         total: current.total + 1,
         checkIn: current.checkIn + (log.type === "CHECK_IN" ? 1 : 0),
         checkOut: current.checkOut + (log.type === "CHECK_OUT" ? 1 : 0),
-        needsReview: current.needsReview + (log.status === "NEED_REVIEW" ? 1 : 0)
+        needsReview: current.needsReview + (log.verificationStatus === "PENDING" || log.status === "NEED_REVIEW" ? 1 : 0)
       }),
       { total: 0, checkIn: 0, checkOut: 0, needsReview: 0 }
     );
@@ -88,15 +94,26 @@ export async function GET(request: Request) {
         hasPhoto: Boolean(log.photoPath),
         canViewPhoto: Boolean(log.photoPath),
         canDelete: true,
+        canVerify: true,
         photoUrl: log.photoPath ? `/api/attendance/${log.id}/photo?type=${log.type === "CHECK_IN" ? "clockIn" : "clockOut"}` : null,
         faceVerified: log.faceVerified,
-        faceDistance: formatFaceDistance(log.faceDistance),
-        faceThreshold: FACE_MATCH_THRESHOLD,
+        faceDistance: null,
+        verificationStatus: log.verificationStatus,
+        verifiedAt: log.verifiedAt?.toISOString() ?? null,
+        rejectReason: log.rejectReason,
+        lateStatus: log.lateStatus,
+        scheduledClockInTime: typeof log.scheduledClockInMinutes === "number" ? formatMinutesAsClockTime(log.scheduledClockInMinutes) : null,
+        scheduledClockOutTime: typeof log.scheduledClockOutMinutes === "number" ? formatMinutesAsClockTime(log.scheduledClockOutMinutes) : null,
         whatsappPhone: log.staff?.whatsappPhone ?? null
       })),
       summary,
       range: rangeKey,
-      outletTimezone: timezone
+      outletTimezone: timezone,
+      attendanceSettings: {
+        clockInTime: outlet?.attendanceClockInTime ?? "08:00",
+        clockOutTime: outlet?.attendanceClockOutTime ?? "17:00",
+        lateToleranceMinutes: outlet?.attendanceLateToleranceMinutes ?? 10
+      }
     });
   } catch (error) {
     if (isDatabaseUnavailableError(error)) {
@@ -191,8 +208,5 @@ function normalizeTimezone(timezone?: string | null) {
 }
 
 function normalizePhoneQuery(value: string) {
-  const digits = value.replace(/\D/g, "");
-  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
-  if (digits.startsWith("8")) return `62${digits}`;
-  return digits || value;
+  return normalizeWhatsappPhone(value) || value;
 }

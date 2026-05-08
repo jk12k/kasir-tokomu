@@ -52,7 +52,10 @@ export async function PATCH(request: Request) {
     ...(typeof body.isOpen === "boolean" ? { isOpen: body.isOpen } : {}),
     ...(body.receiptPaperSize !== undefined ? { receiptPaperSize: body.receiptPaperSize } : {}),
     ...(typeof body.receiptAutoPrint === "boolean" ? { receiptAutoPrint: body.receiptAutoPrint } : {}),
-    ...(body.timezone !== undefined ? { timezone: body.timezone } : {})
+    ...(body.timezone !== undefined ? { timezone: body.timezone } : {}),
+    ...(body.attendanceClockInTime !== undefined ? { attendanceClockInTime: body.attendanceClockInTime } : {}),
+    ...(body.attendanceClockOutTime !== undefined ? { attendanceClockOutTime: body.attendanceClockOutTime } : {}),
+    ...(body.attendanceLateToleranceMinutes !== undefined ? { attendanceLateToleranceMinutes: body.attendanceLateToleranceMinutes } : {})
   };
 
   try {

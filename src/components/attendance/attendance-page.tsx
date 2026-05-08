@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Camera, CheckCircle2, Clock, ClipboardCheck, RefreshCcw, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, Clock, ClipboardCheck, RefreshCcw, Search, Trash2, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { PremiumInput, SegmentedChoice } from "@/components/ui/form";
+import { PremiumInput, PremiumTextarea, SegmentedChoice } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { DataTable, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
@@ -23,6 +23,8 @@ type AttendanceRange = "today" | "7d" | "30d";
 type AttendanceType = "CHECK_IN" | "CHECK_OUT";
 type AttendanceStatus = "VALID" | "NEED_REVIEW" | "REJECTED";
 type AttendanceSource = "WHATSAPP_OPENCLAW" | "WEB_FACE";
+type AttendanceVerificationStatus = "PENDING" | "APPROVED" | "REJECTED";
+type AttendanceLateStatus = "NOT_APPLICABLE" | "ON_TIME" | "LATE";
 
 type AttendanceSummary = {
   total: number;
@@ -46,10 +48,17 @@ type AttendanceLog = {
   hasPhoto: boolean;
   canViewPhoto?: boolean;
   canDelete?: boolean;
+  canVerify?: boolean;
   photoUrl?: string | null;
   faceVerified?: boolean;
   faceDistance?: string | null;
   faceThreshold?: number;
+  verificationStatus?: AttendanceVerificationStatus;
+  verifiedAt?: string | null;
+  rejectReason?: string | null;
+  lateStatus?: AttendanceLateStatus;
+  scheduledClockInTime?: string | null;
+  scheduledClockOutTime?: string | null;
   whatsappPhone?: string | null;
 };
 
@@ -85,6 +94,9 @@ export function AttendancePage() {
   const [photoPreview, setPhotoPreview] = useState<PhotoPreview | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AttendanceLog | null>(null);
   const [deletingAttendance, setDeletingAttendance] = useState(false);
+  const [rejectTarget, setRejectTarget] = useState<AttendanceLog | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [verifyingAttendance, setVerifyingAttendance] = useState(false);
 
   const loadAttendance = useCallback(async () => {
     setLoading(true);
@@ -211,12 +223,67 @@ export function AttendancePage() {
     }
   };
 
+  const approveAttendance = async (log: AttendanceLog) => {
+    await verifyAttendance(log, "APPROVED");
+  };
+
+  const openRejectDialog = (log: AttendanceLog) => {
+    setRejectTarget(log);
+    setRejectReason("");
+  };
+
+  const closeRejectDialog = () => {
+    if (verifyingAttendance) return;
+    setRejectTarget(null);
+    setRejectReason("");
+  };
+
+  const rejectAttendance = async () => {
+    if (!rejectTarget || !rejectReason.trim()) return;
+    await verifyAttendance(rejectTarget, "REJECTED", rejectReason.trim());
+  };
+
+  const verifyAttendance = async (log: AttendanceLog, status: "APPROVED" | "REJECTED", reason?: string) => {
+    setVerifyingAttendance(true);
+    try {
+      const response = await fetch(`/api/attendance/${log.id}/verify`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          part: log.type === "CHECK_IN" ? "clockIn" : "clockOut",
+          status,
+          reason
+        })
+      });
+      const data = (await response.json().catch(() => ({}))) as AttendanceResponse;
+
+      if (response.status === 401) {
+        window.location.href = "/login?callbackUrl=/staff/attendance";
+        return;
+      }
+
+      if (!response.ok) {
+        toast.error(status === "APPROVED" ? "Gagal menyetujui absensi." : "Gagal menolak absensi.", data.message ?? data.error);
+        return;
+      }
+
+      toast.success(status === "APPROVED" ? "Absensi disetujui." : "Absensi ditolak.");
+      setRejectTarget(null);
+      setRejectReason("");
+      await loadAttendance();
+    } catch {
+      toast.error(status === "APPROVED" ? "Gagal menyetujui absensi." : "Gagal menolak absensi.");
+    } finally {
+      setVerifyingAttendance(false);
+    }
+  };
+
   return (
     <>
       <PageHeader
         eyebrow="Staff attendance"
         title="Absensi Staff"
-        description="Pantau absen masuk dan pulang staff yang diverifikasi wajah dari WhatsApp OpenClaw dan Tokomu."
+        description="Pantau absen masuk dan pulang staff dari WhatsApp OpenClaw untuk diverifikasi manual oleh admin."
         action={
           <Button variant="outline" onClick={loadAttendance} disabled={loading}>
             <RefreshCcw className={cn("size-4", loading ? "animate-spin" : "")} />
@@ -260,7 +327,7 @@ export function AttendancePage() {
             <CardTitle className="text-lg">Riwayat absensi</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">Bukti foto disimpan internal, tanpa menampilkan path lokal.</p>
           </div>
-          <Badge variant="outline">WhatsApp OpenClaw terverifikasi</Badge>
+          <Badge variant="outline">Verifikasi manual admin</Badge>
         </CardHeader>
         <CardContent className="p-0">
           {loading ? (
@@ -278,8 +345,10 @@ export function AttendancePage() {
                     log={log}
                     timezone={outletTimezone}
                     onViewPhoto={() => openPhotoPreview(log)}
+                    onApprove={() => approveAttendance(log)}
+                    onReject={() => openRejectDialog(log)}
                     onDelete={() => openDeleteDialog(log)}
-                    deleteDisabled={deletingAttendance}
+                    actionDisabled={deletingAttendance || verifyingAttendance}
                   />
                 ))}
               </div>
@@ -290,8 +359,8 @@ export function AttendancePage() {
                       <TH className="px-3 py-3">Staff</TH>
                       <TH className="px-3 py-3">Type</TH>
                       <TH className="px-3 py-3">Waktu</TH>
-                      <TH className="px-3 py-3">Status</TH>
-                      <TH className="px-3 py-3">Verifikasi</TH>
+                      <TH className="px-3 py-3">Telat</TH>
+                      <TH className="px-3 py-3">Verifikasi manual</TH>
                       <TH className="px-3 py-3">Sumber</TH>
                       <TH className="px-3 py-3">Bukti Foto</TH>
                       <TH className="px-3 py-3">Catatan</TH>
@@ -306,6 +375,7 @@ export function AttendancePage() {
                           <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
                             {log.staffRole ?? "Staff"} · {log.staffEmail ?? "-"}
                           </p>
+                          <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{log.whatsappPhone ? `WA ${log.whatsappPhone}` : "WA belum diisi"}</p>
                         </TD>
                         <TD className="px-3 py-3">
                           <TypeBadge type={log.type} />
@@ -314,10 +384,10 @@ export function AttendancePage() {
                           {formatDateTime(log.messageTimestamp, outletTimezone)}
                         </TD>
                         <TD className="px-3 py-3">
-                          <StatusBadge status={log.status} />
+                          <LateStatusBadge status={log.lateStatus} />
                         </TD>
                         <TD className="px-3 py-3">
-                          <FaceMatchBadge log={log} />
+                          <VerificationStatusBadge status={log.verificationStatus} />
                         </TD>
                         <TD className="px-3 py-3">
                           <SourceBadge source={log.source} />
@@ -332,8 +402,10 @@ export function AttendancePage() {
                           <AttendanceActions
                             log={log}
                             onViewPhoto={() => openPhotoPreview(log)}
+                            onApprove={() => approveAttendance(log)}
+                            onReject={() => openRejectDialog(log)}
                             onDelete={() => openDeleteDialog(log)}
-                            deleteDisabled={deletingAttendance}
+                            actionDisabled={deletingAttendance || verifyingAttendance}
                           />
                         </TD>
                       </TR>
@@ -365,10 +437,15 @@ export function AttendancePage() {
         {photoPreview ? (
           <div className="space-y-4 p-4 sm:p-5">
             <div className="grid gap-2 sm:grid-cols-3">
-              <InfoPill label="Status" value={photoPreview.log.status === "VALID" ? "Valid" : photoPreview.log.status === "NEED_REVIEW" ? "Perlu review" : "Rejected"} />
-              <InfoPill label="Verifikasi wajah" value={photoPreview.log.faceVerified ? "Wajah cocok" : "Tidak diverifikasi"} />
-              <InfoPill label="Distance" value={photoPreview.log.faceDistance ?? "-"} />
+              <InfoPill label="Verifikasi" value={getVerificationLabel(photoPreview.log.verificationStatus)} />
+              <InfoPill label="Status telat" value={getLateStatusLabel(photoPreview.log.lateStatus)} />
+              <InfoPill label="Jadwal" value={getScheduleLabel(photoPreview.log)} />
             </div>
+            {photoPreview.log.rejectReason ? (
+              <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-3 text-sm leading-6 text-destructive">
+                <span className="font-semibold">Alasan ditolak:</span> {photoPreview.log.rejectReason}
+              </div>
+            ) : null}
             {photoPreview.objectUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- Protected blob URL from the attendance photo API cannot use next/image.
               <img
@@ -400,6 +477,40 @@ export function AttendancePage() {
       >
         {deleteTarget ? <DeleteAttendanceDetails log={deleteTarget} timezone={outletTimezone} /> : null}
       </ConfirmDialog>
+
+      <Modal
+        open={Boolean(rejectTarget)}
+        title="Tolak absensi?"
+        description="Isi alasan singkat agar staff tahu kenapa absensi perlu diperbaiki."
+        onClose={closeRejectDialog}
+      >
+        <div className="space-y-4 p-4 sm:p-5">
+          {rejectTarget ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <InfoPill label="Nama staff" value={rejectTarget.staffName} />
+              <InfoPill label="Jenis" value={rejectTarget.type === "CHECK_IN" ? "Masuk" : "Pulang"} />
+            </div>
+          ) : null}
+          <label className="block space-y-2">
+            <span className="text-sm font-semibold">Alasan penolakan</span>
+            <PremiumTextarea
+              value={rejectReason}
+              onChange={(event) => setRejectReason(event.target.value)}
+              maxLength={180}
+              placeholder="Contoh: Foto kurang jelas atau bukan selfie terbaru."
+            />
+          </label>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="outline" onClick={closeRejectDialog} disabled={verifyingAttendance}>
+              Batal
+            </Button>
+            <Button variant="destructive" onClick={rejectAttendance} disabled={verifyingAttendance || !rejectReason.trim()}>
+              <XCircle className="size-4" />
+              {verifyingAttendance ? "Menyimpan..." : "Tolak Absensi"}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }
@@ -408,14 +519,18 @@ function AttendanceMobileCard({
   log,
   timezone,
   onViewPhoto,
+  onApprove,
+  onReject,
   onDelete,
-  deleteDisabled
+  actionDisabled
 }: {
   log: AttendanceLog;
   timezone: string;
   onViewPhoto: () => void;
+  onApprove: () => void;
+  onReject: () => void;
   onDelete: () => void;
-  deleteDisabled?: boolean;
+  actionDisabled?: boolean;
 }) {
   return (
     <article className="rounded-2xl border border-border bg-background/72 p-3 shadow-soft dark:bg-background/34">
@@ -424,20 +539,20 @@ function AttendanceMobileCard({
           <h3 className="truncate text-sm font-semibold">{log.staffName}</h3>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">{formatDateTime(log.messageTimestamp, timezone)}</p>
         </div>
-        <StatusBadge status={log.status} />
+        <VerificationStatusBadge status={log.verificationStatus} />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <TypeBadge type={log.type} />
         <SourceBadge source={log.source} />
         <PhotoBadge hasPhoto={log.hasPhoto} />
-        <FaceMatchBadge log={log} />
+        <LateStatusBadge status={log.lateStatus} />
       </div>
       <div className="mt-3 rounded-2xl bg-secondary/60 p-3 text-xs leading-5 text-muted-foreground">
         <p className="font-semibold text-foreground">Catatan</p>
         <p className="mt-1">{log.note ?? "-"}</p>
       </div>
       <div className="mt-3 flex justify-end">
-        <AttendanceActions log={log} onViewPhoto={onViewPhoto} onDelete={onDelete} deleteDisabled={deleteDisabled} />
+        <AttendanceActions log={log} onViewPhoto={onViewPhoto} onApprove={onApprove} onReject={onReject} onDelete={onDelete} actionDisabled={actionDisabled} />
       </div>
     </article>
   );
@@ -480,10 +595,16 @@ function TypeBadge({ type }: { type: AttendanceType }) {
   return <Badge variant={type === "CHECK_IN" ? "success" : "secondary"}>{type === "CHECK_IN" ? "Masuk" : "Pulang"}</Badge>;
 }
 
-function StatusBadge({ status }: { status: AttendanceStatus }) {
-  if (status === "VALID") return <Badge variant="success">Valid</Badge>;
-  if (status === "NEED_REVIEW") return <Badge variant="warning">Perlu review</Badge>;
-  return <Badge variant="destructive">Rejected</Badge>;
+function VerificationStatusBadge({ status }: { status?: AttendanceVerificationStatus }) {
+  if (status === "APPROVED") return <Badge variant="success">Disetujui</Badge>;
+  if (status === "REJECTED") return <Badge variant="destructive">Ditolak</Badge>;
+  return <Badge variant="warning">Menunggu verifikasi</Badge>;
+}
+
+function LateStatusBadge({ status }: { status?: AttendanceLateStatus }) {
+  if (status === "ON_TIME") return <Badge variant="success">Tepat waktu</Badge>;
+  if (status === "LATE") return <Badge variant="warning">Telat</Badge>;
+  return <Badge variant="secondary">-</Badge>;
 }
 
 function SourceBadge({ source }: { source: AttendanceSource }) {
@@ -505,12 +626,6 @@ function ActionBadge({ status }: { status: AttendanceStatus }) {
   return <Badge variant="secondary">Tercatat</Badge>;
 }
 
-function FaceMatchBadge({ log }: { log: AttendanceLog }) {
-  if (log.faceVerified) return <Badge variant="success">Wajah cocok</Badge>;
-  if (log.source === "WHATSAPP_OPENCLAW") return <Badge variant="warning">Verifikasi gagal</Badge>;
-  return <Badge variant="warning">Perlu verifikasi</Badge>;
-}
-
 function PhotoAction({ log, onViewPhoto }: { log: AttendanceLog; onViewPhoto: () => void }) {
   if (!log.hasPhoto) return <ActionBadge status={log.status} />;
 
@@ -529,24 +644,46 @@ function PhotoAction({ log, onViewPhoto }: { log: AttendanceLog; onViewPhoto: ()
 function AttendanceActions({
   log,
   onViewPhoto,
+  onApprove,
+  onReject,
   onDelete,
-  deleteDisabled
+  actionDisabled
 }: {
   log: AttendanceLog;
   onViewPhoto: () => void;
+  onApprove: () => void;
+  onReject: () => void;
   onDelete: () => void;
-  deleteDisabled?: boolean;
+  actionDisabled?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <PhotoAction log={log} onViewPhoto={onViewPhoto} />
+      {log.canVerify && log.verificationStatus === "PENDING" ? (
+        <>
+          <Button variant="outline" size="sm" className="border-success/30 bg-success/5 text-success hover:bg-success/10" disabled={actionDisabled} onClick={onApprove}>
+            <CheckCircle2 className="size-4" />
+            Approve
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="border border-destructive/20 bg-destructive/5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            disabled={actionDisabled}
+            onClick={onReject}
+          >
+            <XCircle className="size-4" />
+            Reject
+          </Button>
+        </>
+      ) : null}
       {log.canDelete ? (
         <Button
           variant="ghost"
           size="sm"
           className="border border-destructive/20 bg-destructive/5 text-destructive hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive/30"
           aria-label={`Hapus absensi ${log.staffName}`}
-          disabled={deleteDisabled}
+          disabled={actionDisabled}
           onClick={onDelete}
         >
           <Trash2 className="size-4" />
@@ -564,7 +701,7 @@ function DeleteAttendanceDetails({ log, timezone }: { log: AttendanceLog; timezo
       <InfoPill label="Tanggal" value={formatDateOnly(log.messageTimestamp, timezone)} />
       <InfoPill label="Jam masuk" value={log.type === "CHECK_IN" ? formatTimeOnly(log.messageTimestamp, timezone) : "-"} />
       <InfoPill label="Jam pulang" value={log.type === "CHECK_OUT" ? formatTimeOnly(log.messageTimestamp, timezone) : "-"} />
-      <InfoPill label="Status verifikasi wajah" value={getFaceVerificationLabel(log)} />
+      <InfoPill label="Status verifikasi" value={getVerificationLabel(log.verificationStatus)} />
     </div>
   );
 }
@@ -584,7 +721,7 @@ function buildSummary(logs: AttendanceLog[]): AttendanceSummary {
       total: current.total + 1,
       checkIn: current.checkIn + (log.type === "CHECK_IN" ? 1 : 0),
       checkOut: current.checkOut + (log.type === "CHECK_OUT" ? 1 : 0),
-      needsReview: current.needsReview + (log.status === "NEED_REVIEW" ? 1 : 0)
+      needsReview: current.needsReview + (log.verificationStatus === "PENDING" || log.status === "NEED_REVIEW" ? 1 : 0)
     }),
     emptySummary
   );
@@ -614,8 +751,20 @@ function formatTimeOnly(value: string, timezone = "Asia/Jakarta") {
   }).format(new Date(value));
 }
 
-function getFaceVerificationLabel(log: AttendanceLog) {
-  if (log.faceVerified) return log.faceDistance ? `Wajah cocok · distance ${log.faceDistance}` : "Wajah cocok";
-  if (log.source === "WHATSAPP_OPENCLAW") return "Verifikasi gagal";
-  return "Perlu verifikasi";
+function getVerificationLabel(status?: AttendanceVerificationStatus) {
+  if (status === "APPROVED") return "Disetujui";
+  if (status === "REJECTED") return "Ditolak";
+  return "Menunggu verifikasi";
+}
+
+function getLateStatusLabel(status?: AttendanceLateStatus) {
+  if (status === "ON_TIME") return "Tepat waktu";
+  if (status === "LATE") return "Telat";
+  return "-";
+}
+
+function getScheduleLabel(log: AttendanceLog) {
+  if (log.type === "CHECK_IN" && log.scheduledClockInTime) return `Masuk ${log.scheduledClockInTime}`;
+  if (log.type === "CHECK_OUT" && log.scheduledClockOutTime) return `Pulang ${log.scheduledClockOutTime}`;
+  return "-";
 }

@@ -3,7 +3,8 @@ import { copyFile, mkdir, readFile } from "fs/promises";
 import { createRequire } from "module";
 import path from "path";
 import { fileURLToPath, pathToFileURL } from "url";
-import { AttendanceSource, AttendanceStatus, AttendanceType, Role } from "@prisma/client";
+import { AttendanceSource, AttendanceStatus, AttendanceType, AttendanceVerificationStatus, Role } from "@prisma/client";
+import { calculateAttendanceTiming } from "../src/lib/attendance-schedule";
 import {
   FACE_ATTENDANCE_PHOTO_DIR,
   getLocalDayRange,
@@ -28,6 +29,8 @@ const whatsappMessages = {
   missingPhoto: "Kirim foto selfie terbaru bersama teks absen masuk atau absen pulang.",
   unknownPhone: "Nomor WhatsApp belum terdaftar sebagai staff Tokomu.",
   missingFaceTemplate: "Data wajah belum terdaftar. Silakan daftar wajah terlebih dahulu.",
+  checkInSubmitted: "Absen masuk terkirim ✅ Menunggu verifikasi admin.",
+  checkOutSubmitted: "Absen pulang terkirim ✅ Menunggu verifikasi admin.",
   registerSuccess: "Data wajah berhasil disimpan ✅",
   noFace: "Wajah tidak terdeteksi. Coba ambil foto ulang di tempat yang lebih terang.",
   multipleFaces: "Pastikan hanya satu wajah terlihat di foto.",
@@ -248,26 +251,21 @@ async function main() {
     return;
   }
 
-  const faceTemplates = await loadActiveFaceTemplates(staff.member);
-  if (!faceTemplates.length) {
-    console.log(whatsappMessages.missingFaceTemplate);
+  const photoValidation = await validateAttendancePhoto(command.photoPath);
+  if (!photoValidation.ok) {
+    console.log(photoValidation.message);
     process.exitCode = 1;
     return;
   }
 
-  const faceCapture = await extractFaceDescriptor(command.photoPath);
-  if (!faceCapture.ok) {
-    console.log(faceCapture.message);
-    process.exitCode = 1;
-    return;
-  }
-
-  const faceMatch = await compareAgainstTemplates(faceTemplates, faceCapture.descriptor);
-  if (!faceMatch.ok) {
-    console.log(whatsappMessages.mismatch);
-    process.exitCode = 1;
-    return;
-  }
+  const timing = calculateAttendanceTiming({
+    type: attendanceType,
+    timestamp: command.timestamp,
+    timezone,
+    clockInTime: staff.member.outlet.attendanceClockInTime,
+    clockOutTime: staff.member.outlet.attendanceClockOutTime,
+    lateToleranceMinutes: staff.member.outlet.attendanceLateToleranceMinutes
+  });
 
   if (attendanceType === AttendanceType.CHECK_OUT) {
     if (!existingCheckIn) {
@@ -292,24 +290,19 @@ async function main() {
         type: AttendanceType.CHECK_OUT,
         source: AttendanceSource.WHATSAPP_OPENCLAW,
         photoPath,
-        faceDescriptor: faceCapture.descriptor,
-        faceDistance: faceMatch.best.distance,
-        faceVerified: true,
+        faceVerified: false,
         whatsappPhone: command.phone,
         matchedAttendanceId: existingCheckIn.id,
+        verificationStatus: AttendanceVerificationStatus.PENDING,
+        lateStatus: timing.lateStatus,
+        scheduledClockInMinutes: timing.scheduledClockInMinutes,
+        scheduledClockOutMinutes: timing.scheduledClockOutMinutes,
         messageTimestamp: command.timestamp,
         status: AttendanceStatus.VALID
       }
     });
 
-    console.log(
-      buildSuccessMessage({
-        type: AttendanceType.CHECK_OUT,
-        staffName: staff.member.user.name,
-        timestamp: command.timestamp,
-        timezone
-      })
-    );
+    console.log(whatsappMessages.checkOutSubmitted);
     return;
   }
 
@@ -329,23 +322,18 @@ async function main() {
       type: AttendanceType.CHECK_IN,
       source: AttendanceSource.WHATSAPP_OPENCLAW,
       photoPath,
-      faceDescriptor: faceCapture.descriptor,
-      faceDistance: faceMatch.best.distance,
-      faceVerified: true,
+      faceVerified: false,
       whatsappPhone: command.phone,
+      verificationStatus: AttendanceVerificationStatus.PENDING,
+      lateStatus: timing.lateStatus,
+      scheduledClockInMinutes: timing.scheduledClockInMinutes,
+      scheduledClockOutMinutes: timing.scheduledClockOutMinutes,
       messageTimestamp: command.timestamp,
       status: AttendanceStatus.VALID
     }
   });
 
-  console.log(
-    buildSuccessMessage({
-      type: AttendanceType.CHECK_IN,
-      staffName: staff.member.user.name,
-      timestamp: command.timestamp,
-      timezone
-    })
-  );
+  console.log(whatsappMessages.checkInSubmitted);
 }
 
 function parseCommand(args: string[]): ParsedCommand {
@@ -519,6 +507,15 @@ async function extractFaceDescriptor(photoPath: string) {
   }
 }
 
+async function validateAttendancePhoto(photoPath: string) {
+  const metadata = await sharp(photoPath).metadata();
+  if (!metadata.format || !ALLOWED_SHARP_FORMATS.has(metadata.format)) {
+    return { ok: false as const, message: whatsappMessages.missingPhoto };
+  }
+
+  return { ok: true as const };
+}
+
 async function getHuman() {
   if (!humanInstance) {
     humanInstance = createHuman();
@@ -628,7 +625,10 @@ async function findStaffMatchesByPhone(phone: string, options: { includeInactive
       outlet: {
         select: {
           name: true,
-          timezone: true
+          timezone: true,
+          attendanceClockInTime: true,
+          attendanceClockOutTime: true,
+          attendanceLateToleranceMinutes: true
         }
       }
     }
@@ -981,6 +981,6 @@ function buildHelpMessage() {
     "status --phone <phone>",
     "debug-compare --photo-a <path> --photo-b <path>",
     "debug-compare --phone <phone> --photo <path>",
-    "Gunakan hanya untuk foto inbound OpenClaw. Face matching diputuskan oleh sistem Tokomu."
+    "Gunakan hanya untuk foto inbound OpenClaw. Absensi WhatsApp disimpan untuk verifikasi manual admin."
   ].join("\n");
 }
