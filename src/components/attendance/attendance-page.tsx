@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PremiumInput, SegmentedChoice } from "@/components/ui/form";
+import { Modal } from "@/components/ui/modal";
 import { DataTable, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -20,7 +21,7 @@ const rangeOptions = [
 type AttendanceRange = "today" | "7d" | "30d";
 type AttendanceType = "CHECK_IN" | "CHECK_OUT";
 type AttendanceStatus = "VALID" | "NEED_REVIEW" | "REJECTED";
-type AttendanceSource = "WHATSAPP_OPENCLAW";
+type AttendanceSource = "WHATSAPP_OPENCLAW" | "WEB_FACE";
 
 type AttendanceSummary = {
   total: number;
@@ -42,6 +43,11 @@ type AttendanceLog = {
   recordedAt: string;
   note?: string | null;
   hasPhoto: boolean;
+  canViewPhoto?: boolean;
+  photoUrl?: string | null;
+  faceVerified?: boolean;
+  faceDistance?: string | null;
+  faceThreshold?: number;
   whatsappPhone?: string | null;
 };
 
@@ -60,6 +66,12 @@ const emptySummary: AttendanceSummary = {
   needsReview: 0
 };
 
+type PhotoPreview = {
+  log: AttendanceLog;
+  objectUrl?: string;
+  error?: string;
+};
+
 export function AttendancePage() {
   const toast = useToast();
   const [range, setRange] = useState<AttendanceRange>("today");
@@ -68,6 +80,7 @@ export function AttendancePage() {
   const [summary, setSummary] = useState<AttendanceSummary>(emptySummary);
   const [outletTimezone, setOutletTimezone] = useState("Asia/Jakarta");
   const [loading, setLoading] = useState(true);
+  const [photoPreview, setPhotoPreview] = useState<PhotoPreview | null>(null);
 
   const loadAttendance = useCallback(async () => {
     setLoading(true);
@@ -113,6 +126,48 @@ export function AttendancePage() {
     () => rangeOptions.find((option) => option.value === range)?.label ?? "Hari ini",
     [range]
   );
+
+  const closePhotoPreview = () => {
+    if (photoPreview?.objectUrl) URL.revokeObjectURL(photoPreview.objectUrl);
+    setPhotoPreview(null);
+  };
+
+  const openPhotoPreview = async (log: AttendanceLog) => {
+    if (!log.photoUrl || !log.canViewPhoto) {
+      toast.error("Foto absensi belum tersedia.");
+      return;
+    }
+
+    setPhotoPreview({ log });
+
+    try {
+      const response = await fetch(log.photoUrl, { cache: "no-store" });
+
+      if (response.status === 403) {
+        setPhotoPreview({ log, error: "Anda tidak punya akses untuk melihat foto absensi." });
+        return;
+      }
+
+      if (response.status === 404) {
+        setPhotoPreview({ log, error: "Foto absensi belum tersedia." });
+        return;
+      }
+
+      if (!response.ok) {
+        setPhotoPreview({ log, error: "Foto absensi belum bisa dibuka." });
+        return;
+      }
+
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      setPhotoPreview((current) => {
+        if (current?.objectUrl) URL.revokeObjectURL(current.objectUrl);
+        return { log, objectUrl };
+      });
+    } catch {
+      setPhotoPreview({ log, error: "Foto absensi belum bisa dibuka." });
+    }
+  };
 
   return (
     <>
@@ -176,18 +231,19 @@ export function AttendancePage() {
             <>
               <div className="space-y-3 p-3 md:hidden">
                 {logs.map((log) => (
-                  <AttendanceMobileCard key={log.id} log={log} timezone={outletTimezone} />
+                  <AttendanceMobileCard key={log.id} log={log} timezone={outletTimezone} onViewPhoto={() => openPhotoPreview(log)} />
                 ))}
               </div>
               <div className="hidden px-2 pb-2 pt-1 md:block">
-                <DataTable className="min-w-[1040px]">
+                <DataTable className="min-w-[1240px]">
                   <THead className="bg-secondary/45 text-xs uppercase">
                     <TR>
                       <TH className="px-3 py-3">Staff</TH>
                       <TH className="px-3 py-3">Type</TH>
                       <TH className="px-3 py-3">Waktu</TH>
                       <TH className="px-3 py-3">Status</TH>
-                      <TH className="px-3 py-3">Sumber WhatsApp OpenClaw</TH>
+                      <TH className="px-3 py-3">Verifikasi</TH>
+                      <TH className="px-3 py-3">Sumber</TH>
                       <TH className="px-3 py-3">Bukti Foto</TH>
                       <TH className="px-3 py-3">Catatan</TH>
                       <TH className="px-3 py-3 text-right">Aksi</TH>
@@ -212,7 +268,10 @@ export function AttendancePage() {
                           <StatusBadge status={log.status} />
                         </TD>
                         <TD className="px-3 py-3">
-                          <SourceBadge />
+                          <FaceMatchBadge log={log} />
+                        </TD>
+                        <TD className="px-3 py-3">
+                          <SourceBadge source={log.source} />
                         </TD>
                         <TD className="px-3 py-3">
                           <PhotoBadge hasPhoto={log.hasPhoto} />
@@ -221,7 +280,7 @@ export function AttendancePage() {
                           {log.note ?? "-"}
                         </TD>
                         <TD className="px-3 py-3 text-right">
-                          <ActionBadge status={log.status} />
+                          <PhotoAction log={log} onViewPhoto={() => openPhotoPreview(log)} />
                         </TD>
                       </TR>
                     ))}
@@ -241,11 +300,41 @@ export function AttendancePage() {
           )}
         </CardContent>
       </Card>
+
+      <Modal
+        open={Boolean(photoPreview)}
+        title={photoPreview ? (photoPreview.log.type === "CHECK_IN" ? "Foto Masuk" : "Foto Pulang") : "Foto absensi"}
+        description={photoPreview ? `${photoPreview.log.staffName} · ${formatDateTime(photoPreview.log.messageTimestamp, outletTimezone)}` : undefined}
+        onClose={closePhotoPreview}
+        className="max-w-2xl"
+      >
+        {photoPreview ? (
+          <div className="space-y-4 p-4 sm:p-5">
+            <div className="grid gap-2 sm:grid-cols-3">
+              <InfoPill label="Status" value={photoPreview.log.status === "VALID" ? "Valid" : photoPreview.log.status === "NEED_REVIEW" ? "Perlu review" : "Rejected"} />
+              <InfoPill label="Verifikasi wajah" value={photoPreview.log.faceVerified ? "Wajah cocok" : "Tidak diverifikasi"} />
+              <InfoPill label="Distance" value={photoPreview.log.faceDistance ?? "-"} />
+            </div>
+            {photoPreview.objectUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- Protected blob URL from the attendance photo API cannot use next/image.
+              <img
+                src={photoPreview.objectUrl}
+                alt={`Foto absensi ${photoPreview.log.staffName}`}
+                className="max-h-[68dvh] w-full rounded-2xl border border-border object-contain"
+              />
+            ) : (
+              <div className="flex min-h-72 items-center justify-center rounded-2xl border border-dashed border-border bg-secondary/40 p-6 text-center text-sm text-muted-foreground">
+                {photoPreview.error ?? "Memuat foto absensi..."}
+              </div>
+            )}
+          </div>
+        ) : null}
+      </Modal>
     </>
   );
 }
 
-function AttendanceMobileCard({ log, timezone }: { log: AttendanceLog; timezone: string }) {
+function AttendanceMobileCard({ log, timezone, onViewPhoto }: { log: AttendanceLog; timezone: string; onViewPhoto: () => void }) {
   return (
     <article className="rounded-2xl border border-border bg-background/72 p-3 shadow-soft dark:bg-background/34">
       <div className="flex items-start justify-between gap-3">
@@ -257,15 +346,16 @@ function AttendanceMobileCard({ log, timezone }: { log: AttendanceLog; timezone:
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <TypeBadge type={log.type} />
-        <SourceBadge />
+        <SourceBadge source={log.source} />
         <PhotoBadge hasPhoto={log.hasPhoto} />
+        <FaceMatchBadge log={log} />
       </div>
       <div className="mt-3 rounded-2xl bg-secondary/60 p-3 text-xs leading-5 text-muted-foreground">
         <p className="font-semibold text-foreground">Catatan</p>
         <p className="mt-1">{log.note ?? "-"}</p>
       </div>
       <div className="mt-3 flex justify-end">
-        <ActionBadge status={log.status} />
+        <PhotoAction log={log} onViewPhoto={onViewPhoto} />
       </div>
     </article>
   );
@@ -314,8 +404,8 @@ function StatusBadge({ status }: { status: AttendanceStatus }) {
   return <Badge variant="destructive">Rejected</Badge>;
 }
 
-function SourceBadge() {
-  return <Badge variant="outline">WhatsApp OpenClaw</Badge>;
+function SourceBadge({ source }: { source: AttendanceSource }) {
+  return <Badge variant="outline">{source === "WEB_FACE" ? "Absensi Wajah" : "WhatsApp OpenClaw"}</Badge>;
 }
 
 function PhotoBadge({ hasPhoto }: { hasPhoto: boolean }) {
@@ -331,6 +421,36 @@ function ActionBadge({ status }: { status: AttendanceStatus }) {
   if (status === "NEED_REVIEW") return <Badge variant="warning">Review manual</Badge>;
   if (status === "REJECTED") return <Badge variant="destructive">Ditolak</Badge>;
   return <Badge variant="secondary">Tercatat</Badge>;
+}
+
+function FaceMatchBadge({ log }: { log: AttendanceLog }) {
+  if (log.source !== "WEB_FACE") return <Badge variant="secondary">Tidak diverifikasi wajah</Badge>;
+  if (log.faceVerified) return <Badge variant="success">Wajah cocok</Badge>;
+  return <Badge variant="warning">Perlu verifikasi</Badge>;
+}
+
+function PhotoAction({ log, onViewPhoto }: { log: AttendanceLog; onViewPhoto: () => void }) {
+  if (!log.hasPhoto) return <ActionBadge status={log.status} />;
+
+  if (!log.canViewPhoto) {
+    return <Badge variant="secondary">Akses terbatas</Badge>;
+  }
+
+  return (
+    <Button variant="outline" size="sm" onClick={onViewPhoto}>
+      <Camera className="size-4" />
+      {log.type === "CHECK_IN" ? "Lihat Foto Masuk" : "Lihat Foto Pulang"}
+    </Button>
+  );
+}
+
+function InfoPill({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-border bg-background/72 p-3">
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      <p className="mt-1 text-sm font-semibold">{value}</p>
+    </div>
+  );
 }
 
 function buildSummary(logs: AttendanceLog[]): AttendanceSummary {

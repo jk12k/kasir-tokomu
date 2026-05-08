@@ -1,5 +1,6 @@
 import { Role } from "@prisma/client";
 import { apiSuccess, databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
+import { FACE_MATCH_THRESHOLD, formatFaceDistance } from "@/lib/attendance-face";
 import { requireAuth } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 
@@ -84,6 +85,11 @@ export async function GET(request: Request) {
         recordedAt: log.recordedAt.toISOString(),
         note: log.note,
         hasPhoto: Boolean(log.photoPath),
+        canViewPhoto: Boolean(log.photoPath),
+        photoUrl: log.photoPath ? `/api/attendance/${log.id}/photo?type=${log.type === "CHECK_IN" ? "clockIn" : "clockOut"}` : null,
+        faceVerified: log.faceVerified,
+        faceDistance: formatFaceDistance(log.faceDistance),
+        faceThreshold: FACE_MATCH_THRESHOLD,
         whatsappPhone: log.staff?.whatsappPhone ?? null
       })),
       summary,

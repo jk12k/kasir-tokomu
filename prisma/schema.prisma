@@ -108,6 +108,7 @@ enum AttendanceType {
 
 enum AttendanceSource {
   WHATSAPP_OPENCLAW
+  WEB_FACE
 }
 
 enum AttendanceStatus {
@@ -191,17 +192,20 @@ model Outlet {
 }
 
 model OutletMember {
-  id             String          @id @default(cuid())
-  outletId       String
-  userId         String
-  role           Role
-  whatsappPhone  String?
-  isActive       Boolean         @default(true)
-  outlet         Outlet          @relation(fields: [outletId], references: [id], onDelete: Cascade)
-  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  attendanceLogs AttendanceLog[]
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  id               String          @id @default(cuid())
+  outletId         String
+  userId           String
+  role             Role
+  whatsappPhone    String?
+  faceDescriptor   Json?
+  faceRegisteredAt DateTime?
+  faceUpdatedAt    DateTime?
+  isActive         Boolean         @default(true)
+  outlet           Outlet          @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attendanceLogs   AttendanceLog[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
 
   @@unique([outletId, userId])
   @@index([userId])
@@ -535,22 +539,25 @@ model StockLog {
 }
 
 model AttendanceLog {
-  id               String           @id @default(cuid())
-  outletId         String
-  staffId          String?
-  userId           String?
-  type             AttendanceType
-  source           AttendanceSource @default(WHATSAPP_OPENCLAW)
-  photoPath        String?
-  messageTimestamp DateTime
-  recordedAt       DateTime         @default(now())
-  note             String?
-  status           AttendanceStatus @default(VALID)
-  outlet           Outlet           @relation(fields: [outletId], references: [id], onDelete: Cascade)
-  staff            OutletMember?    @relation(fields: [staffId], references: [id], onDelete: SetNull)
-  user             User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  id                String           @id @default(cuid())
+  outletId          String
+  staffId           String?
+  userId            String?
+  type              AttendanceType
+  source            AttendanceSource @default(WHATSAPP_OPENCLAW)
+  photoPath         String?
+  faceDistance      Float?
+  faceVerified      Boolean          @default(false)
+  faceFailureReason String?
+  messageTimestamp  DateTime
+  recordedAt        DateTime         @default(now())
+  note              String?
+  status            AttendanceStatus @default(VALID)
+  outlet            Outlet           @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  staff             OutletMember?    @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  user              User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
   @@index([outletId])
   @@index([outletId, staffId, type, messageTimestamp])

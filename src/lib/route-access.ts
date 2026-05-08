@@ -33,6 +33,7 @@ export const protectedPageRoutes: ProtectedRoute[] = [
 
 export const protectedApiRoutes: ProtectedRoute[] = [
   { prefix: "/api/dashboard", roles: ["OWNER", "MANAGER"] },
+  { prefix: "/api/attendance", roles: ["OWNER", "MANAGER", "CASHIER", "KITCHEN", "STAFF"] },
   { prefix: "/api/pos", roles: ["OWNER", "MANAGER", "CASHIER"] },
   { prefix: "/api/orders", roles: ["OWNER", "MANAGER", "CASHIER", "KITCHEN"] },
   { prefix: "/api/members", roles: ["OWNER", "MANAGER", "CASHIER"] },

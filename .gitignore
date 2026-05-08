@@ -9,6 +9,7 @@ build
 .env.*.local
 
 .postgres
+.attendance-photos
 *.log
 *.tsbuildinfo
 .DS_Store
