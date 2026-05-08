@@ -30,6 +30,7 @@ export async function GET(request: Request) {
     const logs = await prisma.attendanceLog.findMany({
       where: {
         outletId: auth.user.outletId,
+        deletedAt: null,
         messageTimestamp: {
           gte: range.start,
           lt: range.end
@@ -86,6 +87,7 @@ export async function GET(request: Request) {
         note: log.note,
         hasPhoto: Boolean(log.photoPath),
         canViewPhoto: Boolean(log.photoPath),
+        canDelete: true,
         photoUrl: log.photoPath ? `/api/attendance/${log.id}/photo?type=${log.type === "CHECK_IN" ? "clockIn" : "clockOut"}` : null,
         faceVerified: log.faceVerified,
         faceDistance: formatFaceDistance(log.faceDistance),

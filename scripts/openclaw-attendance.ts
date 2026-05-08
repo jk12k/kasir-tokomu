@@ -72,6 +72,7 @@ async function main() {
       outletId: staff.member.outletId,
       staffId: staff.member.id,
       type: AttendanceType.CHECK_IN,
+      deletedAt: null,
       messageTimestamp: {
         gte: dayRange.start,
         lt: dayRange.end

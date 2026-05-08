@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Camera, CheckCircle2, Clock, ClipboardCheck, RefreshCcw, Search } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, Clock, ClipboardCheck, RefreshCcw, Search, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PremiumInput, SegmentedChoice } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { DataTable, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -44,6 +45,7 @@ type AttendanceLog = {
   note?: string | null;
   hasPhoto: boolean;
   canViewPhoto?: boolean;
+  canDelete?: boolean;
   photoUrl?: string | null;
   faceVerified?: boolean;
   faceDistance?: string | null;
@@ -81,6 +83,8 @@ export function AttendancePage() {
   const [outletTimezone, setOutletTimezone] = useState("Asia/Jakarta");
   const [loading, setLoading] = useState(true);
   const [photoPreview, setPhotoPreview] = useState<PhotoPreview | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AttendanceLog | null>(null);
+  const [deletingAttendance, setDeletingAttendance] = useState(false);
 
   const loadAttendance = useCallback(async () => {
     setLoading(true);
@@ -169,6 +173,44 @@ export function AttendancePage() {
     }
   };
 
+  const openDeleteDialog = (log: AttendanceLog) => {
+    if (!log.canDelete) return;
+    setDeleteTarget(log);
+  };
+
+  const closeDeleteDialog = () => {
+    if (deletingAttendance) return;
+    setDeleteTarget(null);
+  };
+
+  const deleteAttendance = async () => {
+    if (!deleteTarget) return;
+
+    setDeletingAttendance(true);
+    try {
+      const response = await fetch(`/api/attendance/${deleteTarget.id}`, { method: "DELETE" });
+      const data = (await response.json().catch(() => ({}))) as AttendanceResponse;
+
+      if (response.status === 401) {
+        window.location.href = "/login?callbackUrl=/staff/attendance";
+        return;
+      }
+
+      if (!response.ok) {
+        toast.error("Gagal menghapus data absensi.", data.message ?? data.error);
+        return;
+      }
+
+      toast.success("Data absensi berhasil dihapus.");
+      setDeleteTarget(null);
+      await loadAttendance();
+    } catch {
+      toast.error("Gagal menghapus data absensi.");
+    } finally {
+      setDeletingAttendance(false);
+    }
+  };
+
   return (
     <>
       <PageHeader
@@ -231,7 +273,14 @@ export function AttendancePage() {
             <>
               <div className="space-y-3 p-3 md:hidden">
                 {logs.map((log) => (
-                  <AttendanceMobileCard key={log.id} log={log} timezone={outletTimezone} onViewPhoto={() => openPhotoPreview(log)} />
+                  <AttendanceMobileCard
+                    key={log.id}
+                    log={log}
+                    timezone={outletTimezone}
+                    onViewPhoto={() => openPhotoPreview(log)}
+                    onDelete={() => openDeleteDialog(log)}
+                    deleteDisabled={deletingAttendance}
+                  />
                 ))}
               </div>
               <div className="hidden px-2 pb-2 pt-1 md:block">
@@ -280,7 +329,12 @@ export function AttendancePage() {
                           {log.note ?? "-"}
                         </TD>
                         <TD className="px-3 py-3 text-right">
-                          <PhotoAction log={log} onViewPhoto={() => openPhotoPreview(log)} />
+                          <AttendanceActions
+                            log={log}
+                            onViewPhoto={() => openPhotoPreview(log)}
+                            onDelete={() => openDeleteDialog(log)}
+                            deleteDisabled={deletingAttendance}
+                          />
                         </TD>
                       </TR>
                     ))}
@@ -330,11 +384,39 @@ export function AttendancePage() {
           </div>
         ) : null}
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Hapus data absensi?"
+        description="Data absensi ini akan dihapus permanen dari sistem. Tindakan ini tidak bisa dibatalkan."
+        confirmLabel="Hapus Absensi"
+        cancelLabel="Batal"
+        variant="danger"
+        isLoading={deletingAttendance}
+        requireCheckbox
+        checkboxLabel="Saya mengerti data absensi ini akan dihapus permanen."
+        onConfirm={deleteAttendance}
+        onCancel={closeDeleteDialog}
+      >
+        {deleteTarget ? <DeleteAttendanceDetails log={deleteTarget} timezone={outletTimezone} /> : null}
+      </ConfirmDialog>
     </>
   );
 }
 
-function AttendanceMobileCard({ log, timezone, onViewPhoto }: { log: AttendanceLog; timezone: string; onViewPhoto: () => void }) {
+function AttendanceMobileCard({
+  log,
+  timezone,
+  onViewPhoto,
+  onDelete,
+  deleteDisabled
+}: {
+  log: AttendanceLog;
+  timezone: string;
+  onViewPhoto: () => void;
+  onDelete: () => void;
+  deleteDisabled?: boolean;
+}) {
   return (
     <article className="rounded-2xl border border-border bg-background/72 p-3 shadow-soft dark:bg-background/34">
       <div className="flex items-start justify-between gap-3">
@@ -355,7 +437,7 @@ function AttendanceMobileCard({ log, timezone, onViewPhoto }: { log: AttendanceL
         <p className="mt-1">{log.note ?? "-"}</p>
       </div>
       <div className="mt-3 flex justify-end">
-        <PhotoAction log={log} onViewPhoto={onViewPhoto} />
+        <AttendanceActions log={log} onViewPhoto={onViewPhoto} onDelete={onDelete} deleteDisabled={deleteDisabled} />
       </div>
     </article>
   );
@@ -444,6 +526,49 @@ function PhotoAction({ log, onViewPhoto }: { log: AttendanceLog; onViewPhoto: ()
   );
 }
 
+function AttendanceActions({
+  log,
+  onViewPhoto,
+  onDelete,
+  deleteDisabled
+}: {
+  log: AttendanceLog;
+  onViewPhoto: () => void;
+  onDelete: () => void;
+  deleteDisabled?: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <PhotoAction log={log} onViewPhoto={onViewPhoto} />
+      {log.canDelete ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="border border-destructive/20 bg-destructive/5 text-destructive hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive/30"
+          aria-label={`Hapus absensi ${log.staffName}`}
+          disabled={deleteDisabled}
+          onClick={onDelete}
+        >
+          <Trash2 className="size-4" />
+          Hapus
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function DeleteAttendanceDetails({ log, timezone }: { log: AttendanceLog; timezone: string }) {
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      <InfoPill label="Nama staff" value={log.staffName} />
+      <InfoPill label="Tanggal" value={formatDateOnly(log.messageTimestamp, timezone)} />
+      <InfoPill label="Jam masuk" value={log.type === "CHECK_IN" ? formatTimeOnly(log.messageTimestamp, timezone) : "-"} />
+      <InfoPill label="Jam pulang" value={log.type === "CHECK_OUT" ? formatTimeOnly(log.messageTimestamp, timezone) : "-"} />
+      <InfoPill label="Status verifikasi wajah" value={getFaceVerificationLabel(log)} />
+    </div>
+  );
+}
+
 function InfoPill({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl border border-border bg-background/72 p-3">
@@ -472,4 +597,25 @@ function formatDateTime(value: string, timezone = "Asia/Jakarta") {
     timeStyle: "short",
     hour12: false
   }).format(new Date(value));
+}
+
+function formatDateOnly(value: string, timezone = "Asia/Jakarta") {
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: timezone,
+    dateStyle: "medium"
+  }).format(new Date(value));
+}
+
+function formatTimeOnly(value: string, timezone = "Asia/Jakarta") {
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: timezone,
+    timeStyle: "short",
+    hour12: false
+  }).format(new Date(value));
+}
+
+function getFaceVerificationLabel(log: AttendanceLog) {
+  if (log.source !== "WEB_FACE") return "Tidak diverifikasi wajah";
+  if (log.faceVerified) return log.faceDistance ? `Wajah cocok · distance ${log.faceDistance}` : "Wajah cocok";
+  return "Perlu verifikasi";
 }

@@ -24,6 +24,7 @@ export async function GET(request: Request, context: RouteContext) {
       where: {
         id,
         outletId: auth.user.outletId,
+        deletedAt: null,
         ...(photoType === "clockIn" ? { type: AttendanceType.CHECK_IN } : {}),
         ...(photoType === "clockOut" ? { type: AttendanceType.CHECK_OUT } : {})
       },

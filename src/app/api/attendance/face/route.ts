@@ -76,6 +76,7 @@ export async function POST(request: Request) {
           staffId: staff.id,
           type: AttendanceType.CHECK_IN,
           status: AttendanceStatus.VALID,
+          deletedAt: null,
           messageTimestamp: { gte: dayRange.start, lt: dayRange.end }
         },
         orderBy: { messageTimestamp: "asc" }
@@ -86,6 +87,7 @@ export async function POST(request: Request) {
           staffId: staff.id,
           type: AttendanceType.CHECK_OUT,
           status: AttendanceStatus.VALID,
+          deletedAt: null,
           messageTimestamp: { gte: dayRange.start, lt: dayRange.end }
         },
         orderBy: { messageTimestamp: "desc" }
