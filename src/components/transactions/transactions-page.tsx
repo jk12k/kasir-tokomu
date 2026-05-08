@@ -174,11 +174,11 @@ export function TransactionsPage() {
 
   return (
     <>
-      <section className="grid items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <section className="grid min-w-0 items-stretch gap-3 2xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card className="overflow-hidden border-border/80 shadow-soft">
-          <CardContent className="flex flex-col gap-3 p-3 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
-            <SegmentedChoice value={range} options={rangeOptions} onChange={setRange} className="shrink-0" />
-            <form className="flex min-w-0 flex-col gap-2 sm:flex-row lg:w-[min(100%,460px)]" onSubmit={submitSearch}>
+          <CardContent className="grid min-w-0 gap-3 p-3 sm:p-4 xl:grid-cols-[auto_minmax(280px,1fr)] xl:items-center">
+            <SegmentedChoice value={range} options={rangeOptions} onChange={setRange} className="min-w-0" />
+            <form className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] xl:justify-self-end xl:w-[min(100%,520px)]" onSubmit={submitSearch}>
               <label className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <PremiumInput
@@ -188,7 +188,7 @@ export function TransactionsPage() {
                   className="h-11 pl-9"
                 />
               </label>
-              <Button type="submit" variant="outline" className="h-11 px-5 sm:min-w-24">
+              <Button type="submit" variant="outline" className="h-11 w-full px-5 sm:w-auto sm:min-w-24">
                 Cari
               </Button>
             </form>
@@ -196,12 +196,12 @@ export function TransactionsPage() {
         </Card>
 
         <Card className="overflow-hidden border-primary/10 bg-gradient-to-br from-card to-secondary/45 shadow-soft">
-          <CardContent className="flex h-full items-center justify-between gap-3 p-4">
+          <CardContent className="flex h-full min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between 2xl:flex-col 2xl:items-stretch 2xl:justify-center">
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Total paid</p>
-              <p className="mt-1 truncate text-xl font-semibold tabular-nums tracking-normal sm:text-2xl">{formatCurrency(paidTotal)}</p>
+              <p className="mt-1 break-words text-xl font-semibold tabular-nums tracking-normal sm:text-2xl">{formatCurrency(paidTotal)}</p>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2 sm:justify-end 2xl:justify-start">
               {canExport ? (
                 <a href={`/api/export/transactions?range=${encodeURIComponent(range)}`}>
                   <Button variant="outline" size="icon" className="rounded-xl bg-background/70" aria-label="Export CSV transaksi">

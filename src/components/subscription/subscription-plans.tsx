@@ -23,7 +23,7 @@ const compactPlans = ["Starter", "POS Basic", "Pro Automation", "Business Custom
 
 export function SubscriptionPlans() {
   return (
-    <div className="mx-auto w-full max-w-7xl overflow-x-hidden">
+    <div className="mx-auto w-full max-w-7xl">
       <PageHeader
         eyebrow="Status paket outlet"
         title="Subscription"
@@ -38,23 +38,25 @@ export function SubscriptionPlans() {
         }
       />
 
-      <section className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_360px]">
-        <Card className="overflow-hidden border-primary/15 shadow-soft">
+      <section className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Card className="min-w-0 overflow-hidden rounded-[28px] border-primary/15 shadow-soft">
           <CardContent className="p-0">
-            <div className="bg-gradient-to-br from-primary via-primary to-primary/90 p-4 text-primary-foreground sm:p-5">
-              <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div className="bg-gradient-to-br from-primary via-primary to-primary/90 p-5 text-primary-foreground sm:p-6">
+              <div className="flex min-w-0 flex-col gap-4 md:flex-row md:items-start md:justify-between">
                 <div className="min-w-0">
-                  <Badge className="bg-white/14 text-white shadow-none ring-1 ring-white/15">Paket aktif outlet</Badge>
-                  <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-[1.65rem]">POS Basic</h2>
+                  <Badge className="bg-white/14 px-3 py-1 text-white shadow-none ring-1 ring-white/15">Paket aktif outlet</Badge>
+                  <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-[1.7rem]">POS Basic</h2>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-primary-foreground/80">
                     Paket operasional inti untuk kasir, QR menu, order center, dapur, inventory,
                     dan laporan dasar outlet.
                   </p>
                 </div>
-                <Badge className="w-fit shrink-0 bg-white px-3 text-primary shadow-sm">Aktif</Badge>
+                <Badge className="inline-flex min-h-8 w-fit shrink-0 items-center rounded-full bg-white px-3 text-primary shadow-sm">
+                  Aktif
+                </Badge>
               </div>
             </div>
-            <div className="grid gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-4 sm:p-4">
+            <div className="grid min-w-0 gap-2.5 p-3 sm:grid-cols-2 sm:p-4 xl:grid-cols-4">
               <StatusTile icon={PackageCheck} label="Status langganan" value="Aktif" />
               <StatusTile icon={CalendarClock} label="Renewal" value="29 Mei 2026" />
               <StatusTile icon={Store} label="Outlet aktif" value="1 outlet" />
@@ -63,7 +65,7 @@ export function SubscriptionPlans() {
           </CardContent>
         </Card>
 
-        <Card className="h-full shadow-soft">
+        <Card className="min-w-0 rounded-[28px] shadow-soft">
           <CardHeader className="p-4 pb-2 sm:p-5 sm:pb-3">
             <CardTitle>Kelola paket</CardTitle>
             <p className="text-sm leading-6 text-muted-foreground">
@@ -84,14 +86,14 @@ export function SubscriptionPlans() {
               </Button>
             </a>
             <p className="rounded-2xl border border-border/60 bg-secondary/55 p-3 text-sm leading-6 text-muted-foreground">
-              Catatan: perubahan paket, resource server, domain, dan add-ons aktif akan dikonfirmasi dulu sebelum diterapkan.
+              Catatan: perubahan paket, domain, add-ons, dan kebutuhan operasional khusus akan dikonfirmasi dulu sebelum diterapkan.
             </p>
           </CardContent>
         </Card>
       </section>
 
-      <section className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_360px]">
-        <Card className="shadow-soft">
+      <section className="mt-4 grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Card className="min-w-0 rounded-[28px] shadow-soft">
           <CardHeader className="p-4 pb-2 sm:p-5 sm:pb-3">
             <CardTitle>Fitur aktif dalam paket ini</CardTitle>
             <p className="text-sm text-muted-foreground">Fitur yang bisa digunakan outlet saat ini.</p>
@@ -110,7 +112,7 @@ export function SubscriptionPlans() {
           </CardContent>
         </Card>
 
-        <Card className="shadow-soft">
+        <Card className="min-w-0 rounded-[28px] shadow-soft">
           <CardHeader className="p-4 pb-2 sm:p-5 sm:pb-3">
             <CardTitle>Add-ons aktif</CardTitle>
             <p className="text-sm text-muted-foreground">Tambahan layanan yang terpasang pada outlet ini.</p>
@@ -133,7 +135,7 @@ export function SubscriptionPlans() {
         </Card>
       </section>
 
-      <section className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-soft dark:border-white/10">
+      <section className="mt-4 rounded-[28px] border border-border bg-card p-5 shadow-soft dark:border-white/10">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-sm font-semibold text-primary">Pilihan paket lain</p>
@@ -142,7 +144,7 @@ export function SubscriptionPlans() {
               Detail harga lengkap dipisahkan ke halaman publik. Di dashboard ini owner cukup melihat status paket aktif.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex min-w-0 flex-wrap gap-2">
             {compactPlans.map((plan) => (
               <Badge key={plan} variant={plan === "POS Basic" ? "default" : "secondary"}>
                 {plan}
@@ -170,7 +172,7 @@ function StatusTile({
         <Icon className="size-4" />
       </span>
       <p className="mt-2.5 text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-1 truncate font-semibold">{value}</p>
+      <p className="mt-1 break-words font-semibold leading-5">{value}</p>
     </div>
   );
 }

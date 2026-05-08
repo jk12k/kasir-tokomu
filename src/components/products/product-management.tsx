@@ -12,10 +12,11 @@ import {
   type ReactNode,
   type SetStateAction
 } from "react";
-import { Edit3, ImagePlus, MoreVertical, PackageOpen, Plus, Trash2, UploadCloud } from "lucide-react";
+import { CheckCircle2, Edit3, ImagePlus, MoreVertical, PackageOpen, Plus, Trash2, UploadCloud } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FormField, FormFooter, PremiumInput, PremiumSelect, PremiumTextarea, SearchInput, ToggleSwitch } from "@/components/ui/form";
 import { Modal } from "@/components/ui/modal";
 import { ReauthDialog } from "@/components/ui/reauth-dialog";
@@ -73,6 +74,10 @@ type ProductOptionValueForm = {
   priceDelta: string;
   available: boolean;
 };
+
+type OptionDeleteTarget =
+  | { type: "group"; groupClientId: string; label: string }
+  | { type: "value"; groupClientId: string; valueClientId: string; label: string };
 
 type OptionTemplate = {
   label: string;
@@ -172,6 +177,7 @@ export function ProductManagement() {
   const [reauthAfter, setReauthAfter] = useState<(() => void) | null>(null);
   const [form, setForm] = useState<ProductForm>(() => createDefaultForm());
   const [role, setRole] = useState<DashboardRole | null>(null);
+  const [optionDeleteTarget, setOptionDeleteTarget] = useState<OptionDeleteTarget | null>(null);
 
   const loadProducts = useCallback(async () => {
     setLoading(true);
@@ -381,6 +387,18 @@ export function ProductManagement() {
     } catch {
       toast.error("Produk gagal dihapus", "API belum bisa diakses.");
     }
+  };
+
+  const confirmOptionDelete = () => {
+    if (!optionDeleteTarget) return;
+
+    if (optionDeleteTarget.type === "group") {
+      removeOptionGroup(optionDeleteTarget.groupClientId, setForm);
+    } else {
+      removeOptionValue(optionDeleteTarget.groupClientId, optionDeleteTarget.valueClientId, setForm);
+    }
+
+    setOptionDeleteTarget(null);
   };
 
   return (
@@ -599,7 +617,7 @@ export function ProductManagement() {
             <ToggleSwitch label="Aktif" checked={form.isActive} onChange={(value) => setForm((current) => ({ ...current, isActive: value }))} />
             <ToggleSwitch label="Sold out" checked={form.soldOut} onChange={(value) => setForm((current) => ({ ...current, soldOut: value }))} />
           </div>
-          <div className="space-y-3 rounded-2xl border border-border bg-secondary/28 p-4 md:col-span-2 dark:border-white/10 dark:bg-white/[0.03]">
+          <div className="space-y-4 rounded-[24px] border border-border bg-secondary/24 p-4 shadow-sm md:col-span-2 sm:p-5 dark:border-white/10 dark:bg-white/[0.03]">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="text-sm font-semibold">Badge produk</p>
@@ -619,12 +637,12 @@ export function ProductManagement() {
                 }}
                 placeholder="Contoh: Promo, Signature, Paket Hemat"
               />
-              <Button variant="outline" onClick={() => addBadgeToForm(form.badgeInput, setForm)}>
+              <Button className="min-h-11" variant="outline" onClick={() => addBadgeToForm(form.badgeInput, setForm)}>
                 <Plus className="size-4" />
                 Tambah badge
               </Button>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 rounded-2xl border border-border/70 bg-background/50 p-2 dark:border-white/10">
               {badgeShortcuts.map((badge) => (
                 <button
                   key={badge}
@@ -636,9 +654,11 @@ export function ProductManagement() {
                 </button>
               ))}
             </div>
-            <ProductBadgePills badges={form.badges} onRemove={(badge) => removeBadgeFromForm(badge, setForm)} />
+            <div className="rounded-2xl border border-dashed border-border/70 bg-background/45 p-3 dark:border-white/10">
+              <ProductBadgePills badges={form.badges} onRemove={(badge) => removeBadgeFromForm(badge, setForm)} />
+            </div>
           </div>
-          <div className="space-y-3 rounded-2xl border border-border bg-secondary/28 p-4 md:col-span-2 dark:border-white/10 dark:bg-white/[0.03]">
+          <div className="space-y-4 rounded-[24px] border border-border bg-secondary/24 p-4 shadow-sm md:col-span-2 sm:p-5 dark:border-white/10 dark:bg-white/[0.03]">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="text-sm font-semibold">Opsi produk</p>
@@ -646,12 +666,12 @@ export function ProductManagement() {
                   Tambahkan pilihan seperti level gula, susu, atau add-ons dengan harga tambahan.
                 </p>
               </div>
-              <Button variant="outline" size="sm" onClick={() => addEmptyOptionGroup(setForm)}>
+              <Button className="min-h-10 w-full sm:w-auto" variant="outline" size="sm" onClick={() => addEmptyOptionGroup(setForm)}>
                 <Plus className="size-4" />
                 Tambah opsi
               </Button>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 rounded-2xl border border-border/70 bg-background/50 p-2 dark:border-white/10">
               {optionTemplates.map((template) => (
                 <button
                   key={template.label}
@@ -666,7 +686,13 @@ export function ProductManagement() {
             {form.options.length ? (
               <div className="space-y-3">
                 {form.options.map((group) => (
-                  <OptionGroupEditor key={group.clientId} group={group} setForm={setForm} />
+                  <OptionGroupEditor
+                    key={group.clientId}
+                    group={group}
+                    setForm={setForm}
+                    onRequestRemoveGroup={(target) => setOptionDeleteTarget(target)}
+                    onRequestRemoveValue={(target) => setOptionDeleteTarget(target)}
+                  />
                 ))}
               </div>
             ) : (
@@ -701,6 +727,20 @@ export function ProductManagement() {
           </Button>
         </div>
       </Modal>
+      <ConfirmDialog
+        open={Boolean(optionDeleteTarget)}
+        title={optionDeleteTarget?.type === "group" ? "Hapus group opsi?" : "Hapus pilihan opsi?"}
+        description={
+          optionDeleteTarget?.type === "group"
+            ? "Group opsi ini dan semua pilihannya akan dihapus dari form produk ini."
+            : "Pilihan ini akan dihapus dari group opsi pada form produk ini."
+        }
+        confirmLabel={optionDeleteTarget?.type === "group" ? "Hapus group" : "Hapus pilihan"}
+        cancelLabel="Batal"
+        variant="danger"
+        onCancel={() => setOptionDeleteTarget(null)}
+        onConfirm={confirmOptionDelete}
+      />
       <ReauthDialog
         open={reauthOpen}
         onCancel={() => {
@@ -981,39 +1021,46 @@ function ProductBadgePills({ badges, onRemove }: { badges?: string[]; onRemove?:
   }
 
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {badges.map((badge) => (
-        <span
-          key={badge}
-          className={`inline-flex min-h-6 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${productBadgeToneClass(badge)}`}
-        >
-          {formatProductBadgeLabel(badge)}
-          {onRemove ? (
-            <button
-              type="button"
-              className="ml-0.5 rounded-full p-0.5 transition hover:bg-black/10 dark:hover:bg-white/10"
-              onClick={() => onRemove(badge)}
-              aria-label={`Hapus badge ${formatProductBadgeLabel(badge)}`}
-            >
-              <Trash2 className="size-3" />
-            </button>
-          ) : null}
-        </span>
-      ))}
+    <div className="flex flex-wrap gap-2">
+      {badges.map((badge) =>
+        onRemove ? (
+          <button
+            key={badge}
+            type="button"
+            className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition hover:border-destructive/35 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/30 ${productBadgeToneClass(badge)}`}
+            onClick={() => onRemove(badge)}
+            aria-label={`Hapus badge ${formatProductBadgeLabel(badge)}`}
+          >
+            {formatProductBadgeLabel(badge)}
+            <Trash2 className="size-3.5" />
+          </button>
+        ) : (
+          <span
+            key={badge}
+            className={`inline-flex min-h-6 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${productBadgeToneClass(badge)}`}
+          >
+            {formatProductBadgeLabel(badge)}
+          </span>
+        )
+      )}
     </div>
   );
 }
 
 function OptionGroupEditor({
   group,
-  setForm
+  setForm,
+  onRequestRemoveGroup,
+  onRequestRemoveValue
 }: {
   group: ProductOptionGroupForm;
   setForm: Dispatch<SetStateAction<ProductForm>>;
+  onRequestRemoveGroup: (target: Extract<OptionDeleteTarget, { type: "group" }>) => void;
+  onRequestRemoveValue: (target: Extract<OptionDeleteTarget, { type: "value" }>) => void;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-background/72 p-3 dark:border-white/10 dark:bg-background/45">
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_180px_150px_auto] lg:items-end">
+    <div className="rounded-[22px] border border-border bg-background/78 p-3 shadow-sm sm:p-4 dark:border-white/10 dark:bg-background/45">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_180px_150px_118px] lg:items-end">
         <Field
           label="Nama group"
           value={group.name}
@@ -1034,14 +1081,28 @@ function OptionGroupEditor({
           checked={group.required}
           onChange={(value) => updateOptionGroup(group.clientId, { required: value }, setForm)}
         />
-        <Button variant="ghost" size="sm" className="justify-start text-destructive lg:justify-center" onClick={() => removeOptionGroup(group.clientId, setForm)}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="min-h-11 w-full justify-center border-destructive/25 bg-destructive/5 px-3 text-destructive hover:bg-destructive/10"
+          onClick={() =>
+            onRequestRemoveGroup({
+              type: "group",
+              groupClientId: group.clientId,
+              label: group.name.trim() || "Group opsi"
+            })
+          }
+        >
           <Trash2 className="size-4" />
           Hapus
         </Button>
       </div>
-      <div className="mt-3 space-y-2">
+      <div className="mt-4 space-y-2.5 rounded-2xl border border-border/70 bg-secondary/28 p-2.5 dark:border-white/10">
         {group.values.map((value) => (
-          <div key={value.clientId} className="grid gap-2 rounded-xl bg-secondary/42 p-2 sm:grid-cols-[minmax(0,1fr)_160px_92px_auto]">
+          <div
+            key={value.clientId}
+            className="grid gap-2 rounded-2xl border border-border/60 bg-background/82 p-2.5 sm:grid-cols-[minmax(0,1fr)_160px_112px_116px] lg:grid-cols-[minmax(0,1fr)_170px_118px_118px] dark:border-white/10"
+          >
             <PremiumInput
               value={value.name}
               onChange={(event) => updateOptionValue(group.clientId, value.clientId, { name: event.target.value }, setForm)}
@@ -1054,31 +1115,60 @@ function OptionGroupEditor({
               onChange={(event) => updateOptionValue(group.clientId, value.clientId, { priceDelta: event.target.value }, setForm)}
               placeholder="Harga tambahan"
             />
-            <label className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background/72 px-3 text-xs font-semibold text-muted-foreground dark:border-white/10">
-              <input
-                type="checkbox"
-                checked={value.available}
-                onChange={(event) => updateOptionValue(group.clientId, value.clientId, { available: event.target.checked }, setForm)}
-              />
-              Aktif
-            </label>
+            <OptionValueActiveToggle
+              checked={value.available}
+              onChange={(checked) => updateOptionValue(group.clientId, value.clientId, { available: checked }, setForm)}
+            />
             <Button
-              variant="ghost"
-              size="iconSm"
-              className="text-destructive"
-              onClick={() => removeOptionValue(group.clientId, value.clientId, setForm)}
+              variant="outline"
+              size="sm"
+              className="min-h-11 w-full justify-center border-destructive/25 bg-destructive/5 px-3 text-destructive hover:bg-destructive/10"
+              onClick={() =>
+                onRequestRemoveValue({
+                  type: "value",
+                  groupClientId: group.clientId,
+                  valueClientId: value.clientId,
+                  label: value.name.trim() || "Pilihan opsi"
+                })
+              }
               aria-label={`Hapus pilihan ${value.name || "opsi"}`}
             >
               <Trash2 className="size-4" />
+              Hapus
             </Button>
           </div>
         ))}
-        <Button variant="outline" size="sm" onClick={() => addOptionValue(group.clientId, setForm)}>
+        <Button className="min-h-10 w-full justify-center sm:w-auto" variant="outline" size="sm" onClick={() => addOptionValue(group.clientId, setForm)}>
           <Plus className="size-4" />
           Tambah pilihan
         </Button>
       </div>
     </div>
+  );
+}
+
+function OptionValueActiveToggle({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+        checked
+          ? "border-success/25 bg-success/10 text-success"
+          : "border-border bg-secondary/70 text-muted-foreground dark:border-white/10"
+      }`}
+      onClick={() => onChange(!checked)}
+    >
+      <span
+        className={`flex size-5 items-center justify-center rounded-full border transition ${
+          checked ? "border-success bg-success text-white dark:text-background" : "border-border bg-background dark:border-white/10"
+        }`}
+      >
+        {checked ? <CheckCircle2 className="size-3.5" /> : null}
+      </span>
+      {checked ? "Aktif" : "Nonaktif"}
+    </button>
   );
 }
 
