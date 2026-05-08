@@ -1,4 +1,4 @@
-import { Role } from "@prisma/client";
+import { AttendanceSource, Role } from "@prisma/client";
 import { apiSuccess, databaseInactiveMessage, isDatabaseUnavailableError, jsonError, parseJsonBodySafe } from "@/lib/api-utils";
 import { validateFaceCapture } from "@/lib/attendance-face";
 import { writeAuditLog } from "@/lib/audit-log";
@@ -43,6 +43,7 @@ export async function POST(request: Request, context: RouteContext) {
       },
       select: {
         id: true,
+        outletId: true,
         userId: true,
         role: true
       }
@@ -51,18 +52,30 @@ export async function POST(request: Request, context: RouteContext) {
     if (!existing) return jsonError("Staff tidak ditemukan.", 404);
 
     const now = new Date();
-    const staff = await prisma.outletMember.update({
-      where: { id: existing.id },
-      data: {
-        faceDescriptor: capture.descriptor,
-        faceRegisteredAt: now,
-        faceUpdatedAt: now
-      },
-      select: {
-        id: true,
-        faceRegisteredAt: true,
-        faceUpdatedAt: true
-      }
+    const staff = await prisma.$transaction(async (tx) => {
+      await tx.staffFaceTemplate.create({
+        data: {
+          outletId: existing.outletId,
+          staffId: existing.id,
+          label: "Web",
+          descriptor: capture.descriptor,
+          source: AttendanceSource.WEB_FACE
+        }
+      });
+
+      return tx.outletMember.update({
+        where: { id: existing.id },
+        data: {
+          faceDescriptor: capture.descriptor,
+          faceRegisteredAt: now,
+          faceUpdatedAt: now
+        },
+        select: {
+          id: true,
+          faceRegisteredAt: true,
+          faceUpdatedAt: true
+        }
+      });
     });
 
     await writeAuditLog({

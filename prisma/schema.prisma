@@ -180,6 +180,7 @@ model Outlet {
   customerMembers        CustomerMember[]
   memberBalanceLedgers   CustomerMemberBalanceLedger[]
   topUpTransactions      TopUpTransaction[]
+  staffFaceTemplates     StaffFaceTemplate[]
   categories             Category[]
   products               Product[]
   orders                 Order[]
@@ -204,6 +205,7 @@ model OutletMember {
   outlet           Outlet          @relation(fields: [outletId], references: [id], onDelete: Cascade)
   user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   attendanceLogs   AttendanceLog[]
+  faceTemplates    StaffFaceTemplate[]
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
@@ -211,6 +213,23 @@ model OutletMember {
   @@index([userId])
   @@index([outletId, role])
   @@index([outletId, whatsappPhone])
+}
+
+model StaffFaceTemplate {
+  id         String           @id @default(cuid())
+  outletId   String
+  staffId    String
+  label      String?
+  descriptor Json
+  source     AttendanceSource @default(WHATSAPP_OPENCLAW)
+  isActive   Boolean          @default(true)
+  outlet     Outlet           @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  staff      OutletMember     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  @@index([outletId, staffId, isActive])
+  @@index([staffId, isActive])
 }
 
 model OutletTable {

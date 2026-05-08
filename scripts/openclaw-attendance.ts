@@ -26,10 +26,12 @@ const WHATSAPP_FACE_MATCH_SIMILARITY_THRESHOLD = 0.75;
 const whatsappMessages = {
   missingPhoto: "Kirim foto selfie terbaru bersama teks absen masuk atau absen pulang.",
   unknownPhone: "Nomor WhatsApp belum terdaftar sebagai staff Tokomu.",
+  missingFaceTemplate: "Data wajah belum terdaftar. Silakan daftar wajah terlebih dahulu.",
+  registerSuccess: "Data wajah berhasil disimpan ✅",
   noFace: "Wajah tidak terdeteksi. Coba ambil foto ulang di tempat yang lebih terang.",
   multipleFaces: "Pastikan hanya satu wajah terlihat di foto.",
   qualityFailed: "Verifikasi wajah gagal. Coba kirim selfie ulang dengan wajah jelas dan pencahayaan cukup.",
-  mismatch: "Absen pulang ditolak. Wajah tidak cocok dengan foto absen masuk.",
+  mismatch: "Verifikasi wajah gagal. Pastikan yang absen adalah staff yang terdaftar dan foto wajah terlihat jelas.",
   noActiveCheckIn: "Belum ada absen masuk aktif untuk nomor ini.",
   alreadyCheckedIn: "Absen masuk sudah tercatat. Silakan absen pulang jika jam kerja sudah selesai.",
   alreadyCheckedOut: "Absensi hari ini sudah selesai.",
@@ -46,13 +48,42 @@ type ParsedCommand =
       photoPath: string;
     }
   | {
+      kind: "register-face";
+      phone: string;
+      timestamp: Date;
+      photoPath: string;
+      label: string | null;
+    }
+  | {
       kind: "debug-compare";
       photoAPath: string;
       photoBPath: string;
     }
+  | {
+      kind: "debug-template";
+      phone: string;
+      photoPath: string;
+    }
   | { kind: "help" }
   | { kind: "invalid-photo" }
   | null;
+
+type FaceTemplate = {
+  id: string;
+  label: string | null;
+  descriptor: number[];
+};
+
+type FaceTemplateMatch = {
+  template: FaceTemplate;
+  distance: number;
+  similarity: number;
+};
+
+type FaceTemplateMatchResult =
+  | { ok: true; reason: "matched"; best: FaceTemplateMatch }
+  | { ok: false; reason: "mismatch"; best: FaceTemplateMatch }
+  | { ok: false; reason: "missing-template" };
 
 type HumanMatchOptions = {
   order?: number;
@@ -126,6 +157,11 @@ async function main() {
     return;
   }
 
+  if (command.kind === "debug-template") {
+    await runDebugTemplateCompare(command.phone, command.photoPath);
+    return;
+  }
+
   const staff = await findStaffByPhone(command.phone);
   if (staff.status === "unknown") {
     console.log(whatsappMessages.unknownPhone);
@@ -138,6 +174,25 @@ async function main() {
   }
 
   const timezone = normalizeTimezone(staff.member.outlet.timezone);
+
+  if (command.kind === "register-face") {
+    const faceCapture = await extractFaceDescriptor(command.photoPath);
+    if (!faceCapture.ok) {
+      console.log(faceCapture.message);
+      process.exitCode = 1;
+      return;
+    }
+
+    await registerStaffFaceTemplate({
+      staff: staff.member,
+      descriptor: faceCapture.descriptor,
+      label: command.label
+    });
+
+    console.log(whatsappMessages.registerSuccess);
+    return;
+  }
+
   const dayRange = getLocalDayRange(command.timestamp, timezone);
   const attendanceType = command.kind === "check-in" ? AttendanceType.CHECK_IN : AttendanceType.CHECK_OUT;
 
@@ -183,6 +238,13 @@ async function main() {
     return;
   }
 
+  const faceTemplates = await loadActiveFaceTemplates(staff.member);
+  if (!faceTemplates.length) {
+    console.log(whatsappMessages.missingFaceTemplate);
+    process.exitCode = 1;
+    return;
+  }
+
   const faceCapture = await extractFaceDescriptor(command.photoPath);
   if (!faceCapture.ok) {
     console.log(faceCapture.message);
@@ -190,17 +252,16 @@ async function main() {
     return;
   }
 
-  if (attendanceType === AttendanceType.CHECK_OUT) {
-    const checkInDescriptor = normalizeFaceDescriptor(existingCheckIn?.faceDescriptor);
-    if (!existingCheckIn || !checkInDescriptor) {
-      console.log(whatsappMessages.noActiveCheckIn);
-      process.exitCode = 1;
-      return;
-    }
+  const faceMatch = await compareAgainstTemplates(faceTemplates, faceCapture.descriptor);
+  if (!faceMatch.ok) {
+    console.log(whatsappMessages.mismatch);
+    process.exitCode = 1;
+    return;
+  }
 
-    const faceMatch = await compareFaceDescriptors(checkInDescriptor, faceCapture.descriptor);
-    if (!faceMatch.ok) {
-      console.log(whatsappMessages.mismatch);
+  if (attendanceType === AttendanceType.CHECK_OUT) {
+    if (!existingCheckIn) {
+      console.log(whatsappMessages.noActiveCheckIn);
       process.exitCode = 1;
       return;
     }
@@ -222,7 +283,7 @@ async function main() {
         source: AttendanceSource.WHATSAPP_OPENCLAW,
         photoPath,
         faceDescriptor: faceCapture.descriptor,
-        faceDistance: faceMatch.distance,
+        faceDistance: faceMatch.best.distance,
         faceVerified: true,
         whatsappPhone: command.phone,
         matchedAttendanceId: existingCheckIn.id,
@@ -259,6 +320,7 @@ async function main() {
       source: AttendanceSource.WHATSAPP_OPENCLAW,
       photoPath,
       faceDescriptor: faceCapture.descriptor,
+      faceDistance: faceMatch.best.distance,
       faceVerified: true,
       whatsappPhone: command.phone,
       messageTimestamp: command.timestamp,
@@ -280,6 +342,20 @@ function parseCommand(args: string[]): ParsedCommand {
   const [kind] = args;
   if (!kind || kind === "help" || kind === "--help" || kind === "-h") return { kind: "help" };
   if (kind === "debug-compare") {
+    const phone = normalizePhoneNumber(readFlag(args, "phone") ?? "");
+    const photoInput = readFlag(args, "photo");
+    if (phone && photoInput) {
+      try {
+        return {
+          kind: "debug-template",
+          phone,
+          photoPath: resolveSafePhotoPath(photoInput)
+        };
+      } catch {
+        return { kind: "invalid-photo" };
+      }
+    }
+
     const photoAInput = readFlag(args, "photo-a");
     const photoBInput = readFlag(args, "photo-b");
     if (!photoAInput || !photoBInput) return { kind: "invalid-photo" };
@@ -289,6 +365,30 @@ function parseCommand(args: string[]): ParsedCommand {
         kind,
         photoAPath: resolveSafePhotoPath(photoAInput),
         photoBPath: resolveSafePhotoPath(photoBInput)
+      };
+    } catch {
+      return { kind: "invalid-photo" };
+    }
+  }
+
+  if (kind === "register-face" || kind === "daftar-wajah") {
+    const phone = normalizePhoneNumber(readFlag(args, "phone") ?? "");
+    if (phone.length < 8 || phone.length > 18) return null;
+
+    const timestampInput = readFlag(args, "timestamp");
+    const timestamp = timestampInput ? new Date(timestampInput) : new Date();
+    if (Number.isNaN(timestamp.getTime())) return null;
+
+    const photoInput = readFlag(args, "photo");
+    if (!photoInput) return { kind: "invalid-photo" };
+
+    try {
+      return {
+        kind: "register-face",
+        phone,
+        timestamp,
+        photoPath: resolveSafePhotoPath(photoInput),
+        label: normalizeTemplateLabel(readFlag(args, "label"))
       };
     } catch {
       return { kind: "invalid-photo" };
@@ -515,6 +615,76 @@ async function findStaffByPhone(phone: string) {
   return { status: "found" as const, member: matches[0] };
 }
 
+async function registerStaffFaceTemplate({
+  staff,
+  descriptor,
+  label
+}: {
+  staff: { id: string; outletId: string; faceRegisteredAt?: Date | null };
+  descriptor: number[];
+  label: string | null;
+}) {
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.staffFaceTemplate.create({
+      data: {
+        outletId: staff.outletId,
+        staffId: staff.id,
+        label,
+        descriptor,
+        source: AttendanceSource.WHATSAPP_OPENCLAW,
+        isActive: true
+      }
+    });
+
+    await tx.outletMember.update({
+      where: { id: staff.id },
+      data: {
+        faceDescriptor: descriptor,
+        faceRegisteredAt: staff.faceRegisteredAt ?? now,
+        faceUpdatedAt: now
+      }
+    });
+  });
+}
+
+async function loadActiveFaceTemplates(staff: { id: string; outletId: string; faceDescriptor?: unknown }) {
+  const rows = await prisma.staffFaceTemplate.findMany({
+    where: {
+      outletId: staff.outletId,
+      staffId: staff.id,
+      isActive: true
+    },
+    select: {
+      id: true,
+      label: true,
+      descriptor: true
+    },
+    orderBy: { createdAt: "asc" }
+  });
+
+  const templates: FaceTemplate[] = rows
+    .map((row) => ({
+      id: row.id,
+      label: row.label,
+      descriptor: normalizeFaceDescriptor(row.descriptor)
+    }))
+    .filter((row): row is FaceTemplate => Boolean(row.descriptor));
+
+  if (!templates.length) {
+    const legacyDescriptor = normalizeFaceDescriptor(staff.faceDescriptor);
+    if (legacyDescriptor) {
+      templates.push({
+        id: "legacy-faceDescriptor",
+        label: "Data wajah utama",
+        descriptor: legacyDescriptor
+      });
+    }
+  }
+
+  return templates;
+}
+
 async function compareFaceDescriptors(first: number[], second: number[]) {
   if (!isValidDescriptorPair(first, second)) {
     return { ok: false as const, reason: "invalid" as const, distance: Number.POSITIVE_INFINITY, similarity: 0 };
@@ -534,6 +704,26 @@ async function compareFaceDescriptors(first: number[], second: number[]) {
     distance,
     similarity
   };
+}
+
+async function compareAgainstTemplates(templates: FaceTemplate[], capturedDescriptor: number[]): Promise<FaceTemplateMatchResult> {
+  let best: (FaceTemplateMatch & { ok: boolean }) | null = null;
+
+  for (const template of templates) {
+    const result = await compareFaceDescriptors(template.descriptor, capturedDescriptor);
+    if (!best || result.similarity > best.similarity || (result.similarity === best.similarity && result.distance < best.distance)) {
+      best = {
+        template,
+        distance: result.distance,
+        similarity: result.similarity,
+        ok: result.ok
+      };
+    }
+  }
+
+  if (!best) return { ok: false as const, reason: "missing-template" as const };
+  if (best.ok) return { ok: true as const, reason: "matched" as const, best };
+  return { ok: false as const, reason: "mismatch" as const, best };
 }
 
 function isValidDescriptorPair(first: number[], second: number[]) {
@@ -591,6 +781,53 @@ async function runDebugCompare(photoAPath: string, photoBPath: string) {
       `matched: ${faceMatch.ok ? "true" : "false"}`
     ].join("\n")
   );
+}
+
+async function runDebugTemplateCompare(phone: string, photoPath: string) {
+  const staff = await findStaffByPhone(phone);
+  if (staff.status === "unknown") {
+    console.log(`DEBUG_TEMPLATE\nstaff: unknown\nmatched: false`);
+    process.exitCode = 1;
+    return;
+  }
+
+  if (staff.status === "ambiguous") {
+    console.log(`DEBUG_TEMPLATE\nstaff: ambiguous\nmatched: false`);
+    process.exitCode = 1;
+    return;
+  }
+
+  const templates = await loadActiveFaceTemplates(staff.member);
+  const capture = await extractFaceDescriptor(photoPath);
+  if (!templates.length || !capture.ok) {
+    console.log(
+      [
+        "DEBUG_TEMPLATE",
+        `templates: ${templates.length}`,
+        `photo: ${capture.ok ? "ok" : "rejected"}`,
+        `message: ${capture.ok ? "-" : capture.message}`,
+        "matched: false"
+      ].join("\n")
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  const match = await compareAgainstTemplates(templates, capture.descriptor);
+  const best = "best" in match ? match.best : null;
+  console.log(
+    [
+      "DEBUG_TEMPLATE",
+      `templates: ${templates.length}`,
+      `photo: ok score=${formatDebugNumber(capture.score)}`,
+      `bestTemplate: ${best ? best.template.label ?? best.template.id : "-"}`,
+      `humanDistance: ${best ? formatDebugNumber(best.distance) : "Infinity"}`,
+      `humanSimilarity: ${best ? formatDebugNumber(best.similarity) : "0.000000"}`,
+      `thresholdSimilarity: ${WHATSAPP_FACE_MATCH_SIMILARITY_THRESHOLD}`,
+      `matched: ${match.ok ? "true" : "false"}`
+    ].join("\n")
+  );
+  if (!match.ok) process.exitCode = 1;
 }
 
 function formatDebugNumber(value: number) {
@@ -658,11 +895,19 @@ function safePathSegment(value: string) {
   return value.replace(/[^a-zA-Z0-9_-]/g, "_");
 }
 
+function normalizeTemplateLabel(value: string | null) {
+  const label = value?.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim();
+  return label ? label.slice(0, 80) : null;
+}
+
 function buildHelpMessage() {
   return [
     "Tokomu attendance internal command:",
+    "register-face --phone <phone> --photo <path> [--label <label>] [--timestamp <ISO>]",
     "check-in --phone <phone> --photo <path> [--timestamp <ISO>]",
     "check-out --phone <phone> --photo <path> [--timestamp <ISO>]",
+    "debug-compare --photo-a <path> --photo-b <path>",
+    "debug-compare --phone <phone> --photo <path>",
     "Gunakan hanya untuk foto inbound OpenClaw. Face matching diputuskan oleh sistem Tokomu."
   ].join("\n");
 }
