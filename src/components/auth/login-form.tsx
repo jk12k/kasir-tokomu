@@ -124,8 +124,10 @@ export function LoginForm() {
               <ShieldCheck className="size-3.5 text-primary" />
               Akses aman
             </span>
-            <h1 className="mt-5 text-4xl font-semibold leading-tight">Masuk akun</h1>
-            <p className="mt-4 text-sm leading-7 text-muted-foreground">Masuk untuk melanjutkan.</p>
+            <h1 className="mt-5 text-4xl font-semibold leading-tight">Outletmu POS</h1>
+            <p className="mt-4 text-sm leading-7 text-muted-foreground">
+              Kelola kasir, order, dapur, stok, laporan, dan staff dari satu workspace internal.
+            </p>
           </div>
 
           <div data-animate-item className="grid gap-3">

@@ -263,7 +263,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         />
       ) : null}
 
-      <main className="xl:pl-[268px]">
+      <main className="min-w-0 overflow-x-hidden xl:pl-[268px]">
         <div className="mx-auto max-w-7xl px-3 py-4 pb-24 sm:px-6 lg:px-8 lg:py-8">{children}</div>
       </main>
       <ReauthDialog

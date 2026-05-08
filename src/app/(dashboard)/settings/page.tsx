@@ -271,25 +271,7 @@ export default function SettingsPage() {
           onToggle={() => toggleGroup("security")}
           className="xl:col-span-2"
         >
-          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-            <div className="rounded-2xl border border-border bg-card p-4 dark:border-white/10">
-              <p className="text-sm font-semibold">Two-Factor Authentication</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                Login staff wajib memakai kode authenticator. 2FA tidak bisa dinonaktifkan dari halaman ini.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Badge variant={twoFactor?.enabled ? "success" : "secondary"}>
-                  {twoFactor?.enabled ? "2FA aktif" : "Belum setup"}
-                </Badge>
-                <Badge variant={twoFactor?.required ? "success" : "secondary"}>
-                  {twoFactor?.required ? "Wajib" : "Opsional"}
-                </Badge>
-              </div>
-            </div>
-            <div className="rounded-2xl border border-border bg-secondary/60 p-4 text-sm leading-6 text-muted-foreground dark:border-white/10">
-              Reset 2FA user lain dilakukan dari halaman Staff oleh ADMIN/OWNER/MANAGER sesuai izin role.
-            </div>
-          </div>
+          <TwoFactorSecurityPanel twoFactor={twoFactor} />
         </SettingsAccordion>
 
         <SettingsAccordion
@@ -478,6 +460,35 @@ export default function SettingsPage() {
   }
 }
 
+function TwoFactorSecurityPanel({ twoFactor }: { twoFactor: TwoFactorStatusResponse["twoFactor"] | null }) {
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,420px)] lg:items-stretch">
+      <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-4 dark:border-white/10 sm:flex-row sm:p-5">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <ShieldCheck className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-semibold">Two-Factor Authentication</p>
+            <Badge variant={twoFactor?.enabled ? "success" : "secondary"}>
+              {twoFactor?.enabled ? "2FA aktif" : "Belum setup"}
+            </Badge>
+            <Badge variant={twoFactor?.required ? "success" : "secondary"}>
+              {twoFactor?.required ? "Wajib" : "Opsional"}
+            </Badge>
+          </div>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+            Login staff wajib memakai kode authenticator. 2FA tidak bisa dinonaktifkan dari halaman ini.
+          </p>
+        </div>
+      </div>
+      <div className="flex min-w-0 items-center rounded-2xl border border-border bg-secondary/60 p-4 text-sm leading-6 text-muted-foreground dark:border-white/10 sm:p-5">
+        Reset 2FA user lain dilakukan dari halaman Staff oleh ADMIN/OWNER/MANAGER sesuai izin role.
+      </div>
+    </div>
+  );
+}
+
 function Field({
   label,
   value,
@@ -547,7 +558,7 @@ function SettingsAccordion({
       <CardHeader className="p-0">
         <button
           type="button"
-          className="flex w-full items-center justify-between gap-3 rounded-2xl p-4 text-left transition hover:bg-secondary/60 sm:gap-4 sm:p-5"
+          className="flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl p-4 text-left transition hover:bg-secondary/60 sm:gap-4 sm:p-5"
           onClick={onToggle}
           aria-expanded={open}
         >
@@ -557,7 +568,7 @@ function SettingsAccordion({
             </span>
             <span className="min-w-0">
               <CardTitle className="text-base">{title}</CardTitle>
-              <span className="mt-1 block text-sm text-muted-foreground">{description}</span>
+              <span className="mt-1 block text-sm leading-6 text-muted-foreground">{description}</span>
             </span>
           </span>
           <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition", open ? "rotate-180" : "")} />
