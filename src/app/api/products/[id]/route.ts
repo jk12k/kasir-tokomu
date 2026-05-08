@@ -18,8 +18,10 @@ import {
   normalizeBadges,
   normalizeInt,
   normalizeOptionPresets,
+  normalizeProductOptions,
   normalizeSku,
-  syncOptionPresets
+  syncOptionPresets,
+  syncProductOptions
 } from "@/lib/product-api";
 import { serializeProduct } from "@/lib/serializers";
 
@@ -69,7 +71,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       body.badges !== undefined || body.bestSeller !== undefined || body.newBadge !== undefined ? "badges" : null,
       body.availability !== undefined || typeof body.soldOut === "boolean" ? "availability" : null,
       typeof body.isActive === "boolean" ? "isActive" : null,
-      body.optionPresets !== undefined ? "optionPresets" : null
+      body.options !== undefined || body.optionPresets !== undefined ? "options" : null
     ].filter(Boolean);
 
     await prisma.product.update({
@@ -99,7 +101,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       }
     });
 
-    if (body.optionPresets !== undefined) {
+    if (body.options !== undefined) {
+      await syncProductOptions(existing.id, normalizeProductOptions(body.options));
+    } else if (body.optionPresets !== undefined) {
       await syncOptionPresets(existing.id, normalizeOptionPresets(body.optionPresets));
     }
 

@@ -16,8 +16,10 @@ import {
   normalizeBadges,
   normalizeInt,
   normalizeOptionPresets,
+  normalizeProductOptions,
   normalizeSku,
-  syncOptionPresets
+  syncOptionPresets,
+  syncProductOptions
 } from "@/lib/product-api";
 import { serializeCategory, serializeProduct } from "@/lib/serializers";
 
@@ -105,7 +107,11 @@ export async function POST(request: Request) {
       }
     });
 
-    await syncOptionPresets(product.id, normalizeOptionPresets(body.optionPresets));
+    if (body.options !== undefined) {
+      await syncProductOptions(product.id, normalizeProductOptions(body.options));
+    } else {
+      await syncOptionPresets(product.id, normalizeOptionPresets(body.optionPresets));
+    }
 
     const created = await findProductForResponse(product.id, auth.user.outletId);
     await writeAuditLog({

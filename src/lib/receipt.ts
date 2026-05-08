@@ -14,6 +14,7 @@ export function printReceipt(order: Order, outlet: Pick<Outlet, "name" | "addres
   receiptWindow.document.write(buildReceiptHtml(order, outlet, width));
   receiptWindow.document.close();
   receiptWindow.focus();
+  // TODO: Direct ESC/POS printing can be added later via local print bridge/WebUSB/QZ Tray.
   receiptWindow.setTimeout(() => {
     receiptWindow.print();
   }, 250);
@@ -128,7 +129,7 @@ function buildReceiptHtml(
             <span>${item.quantity}x ${escapeHtml(item.productName)}</span>
             <span>${escapeHtml(formatCurrency(item.totalPrice * item.quantity))}</span>
           </div>
-          ${item.modifiers.length ? `<div class="muted">${escapeHtml(item.modifiers.map((modifier) => modifier.valueName).join(", "))}</div>` : ""}
+          ${item.modifiers.length ? `<div class="muted">${item.modifiers.map((modifier) => `<div>- ${escapeHtml(modifier.optionName)}: ${escapeHtml(modifier.valueName)}${modifier.priceDelta > 0 ? ` (+${escapeHtml(formatCurrency(modifier.priceDelta))})` : ""}</div>`).join("")}</div>` : ""}
           ${item.note ? `<div class="muted">Catatan: ${escapeHtml(item.note)}</div>` : ""}
         </div>
       `).join("")}
@@ -149,7 +150,7 @@ function buildReceiptHtml(
     <section class="center muted">
       Terima kasih.
       <br />
-      POSKASIR by Outletmu
+      Powered by Tokomu
     </section>
   </main>
 </body>

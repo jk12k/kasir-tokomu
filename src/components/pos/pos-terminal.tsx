@@ -18,6 +18,7 @@ import {
   writePersistedPosCart,
   type PosCartScope
 } from "@/lib/cart-persistence";
+import { formatProductBadgeLabel, productBadgeToneClass } from "@/lib/product-display";
 import { printReceipt } from "@/lib/receipt";
 import { formatCurrency } from "@/lib/utils";
 import { useOrderStore } from "@/stores/order-store";
@@ -463,6 +464,18 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                         Sold out
                       </span>
                     ) : null}
+                    {product.badges.length ? (
+                      <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] flex-wrap gap-1">
+                        {product.badges.slice(0, 2).map((badge) => (
+                          <span
+                            key={badge}
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold shadow-sm backdrop-blur-sm ${productBadgeToneClass(badge)}`}
+                          >
+                            {formatProductBadgeLabel(badge)}
+                          </span>
+                        ))}
+                      </span>
+                    ) : null}
                   </div>
                   <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 p-2.5 sm:flex sm:min-h-[130px] sm:flex-col sm:justify-between sm:p-3 md:p-4">
                     <div className="min-w-0">
@@ -470,7 +483,14 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                       <p className="mt-1 text-base font-bold leading-none text-primary tabular-nums sm:text-sm sm:text-foreground md:text-base">
                         {formatCurrency(product.price)}
                       </p>
-                      <p className="mt-1 hidden text-xs font-medium text-muted-foreground sm:block">{product.sku}</p>
+                      <div className="mt-1 hidden flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground sm:flex">
+                        <span>{product.sku}</span>
+                        {product.options?.length ? (
+                          <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold">
+                            {product.options.length} opsi
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
                     <div className="flex min-w-[92px] flex-col items-end justify-between gap-2 sm:min-w-0 sm:flex-row sm:items-center">
                       {quantityInCart ? (
@@ -590,7 +610,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                       className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-success/25 bg-background px-3 text-sm font-semibold text-foreground transition hover:bg-secondary"
                     >
                       <Printer className="size-4" />
-                      Cetak Struk
+                      Cetak struk
                     </Link>
                   ) : (
                     <button
@@ -598,7 +618,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                       onClick={() => printReceipt(lastOrder, mockOutlet)}
                     >
                       <Printer className="size-4" />
-                      Cetak Struk
+                      Cetak struk
                     </button>
                   )
                 ) : null}
@@ -767,7 +787,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                 className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-semibold transition hover:bg-secondary"
               >
                 <Printer className="size-4" />
-                Cetak Struk
+                Cetak struk
               </Link>
             ) : (
               <button
@@ -775,7 +795,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                 onClick={() => printReceipt(lastOrder, mockOutlet)}
               >
                 <Printer className="size-4" />
-                Cetak Struk
+                Cetak struk
               </button>
             )
           ) : null}

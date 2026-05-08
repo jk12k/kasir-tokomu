@@ -292,7 +292,7 @@ export function TransactionsPage() {
                             >
                               <Eye className="size-4" />
                             </Button>
-                            <Link href={`/transactions/${transaction.id}/receipt`} aria-label="Print ulang struk">
+                            <Link href={`/transactions/${transaction.id}/receipt`} aria-label="Cetak ulang struk">
                               <Button variant="ghost" size="iconSm" className="rounded-xl text-muted-foreground hover:text-foreground">
                                 <Printer className="size-4" />
                               </Button>
@@ -390,7 +390,7 @@ export function TransactionsPage() {
               <Link href={`/transactions/${selected.id}/receipt`}>
                 <Button variant="outline" className="w-full sm:w-auto">
                   <Printer className="size-4" />
-                  Print Ulang
+                  Cetak ulang
                 </Button>
               </Link>
               {canVoid && selected.status === "success" ? (

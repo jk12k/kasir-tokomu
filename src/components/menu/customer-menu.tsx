@@ -32,6 +32,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { AnimatedSection } from "@/components/ui/animated-section";
 import { ProductOptionSheet } from "@/components/menu/product-option-sheet";
+import { formatProductBadgeLabel, isBestSellerBadge, productBadgeToneClass } from "@/lib/product-display";
 import { cn, formatCurrency } from "@/lib/utils";
 import { useCartStore } from "@/stores/cart-store";
 import { useOrderStore } from "@/stores/order-store";
@@ -61,13 +62,6 @@ type RegisteredMember = {
   email?: string;
   role: "MEMBER";
   balance: number;
-};
-
-const badgeLabels: Record<Product["badges"][number], string> = {
-  "best-seller": "Best Seller",
-  new: "New",
-  promo: "Promo",
-  signature: "Signature"
 };
 
 const menuFallbackImage = "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80";
@@ -359,7 +353,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
 
   const menuProducts = useMemo(() => products.map(sanitizeMenuProduct), [products]);
   const featuredProducts = useMemo(
-    () => menuProducts.filter((product) => product.badges.includes("best-seller")).slice(0, 2),
+    () => menuProducts.filter((product) => product.badges.some(isBestSellerBadge)).slice(0, 2),
     [menuProducts]
   );
 
@@ -1064,9 +1058,13 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                 />
                 <div className="absolute left-2 top-2 flex flex-wrap gap-1.5 sm:left-3 sm:top-3 sm:gap-2">
                   {product.badges.slice(0, 2).map((badge) => (
-                    <Badge key={badge} className="bg-background/92 px-2 py-0.5 text-[10px] text-foreground shadow-sm backdrop-blur-sm sm:text-xs" variant="secondary">
-                      {badge === "best-seller" ? <Star className="mr-1 size-3 fill-current" /> : null}
-                      {badgeLabels[badge]}
+                    <Badge
+                      key={badge}
+                      className={`px-2 py-0.5 text-[10px] shadow-sm backdrop-blur-sm sm:text-xs ${productBadgeToneClass(badge)}`}
+                      variant="secondary"
+                    >
+                      {isBestSellerBadge(badge) ? <Star className="mr-1 size-3 fill-current" /> : null}
+                      {formatProductBadgeLabel(badge)}
                     </Badge>
                   ))}
                 </div>

@@ -41,6 +41,7 @@ export function ReceiptDocument({
   useEffect(() => {
     if (!autoPrint || didAutoPrint.current) return;
     didAutoPrint.current = true;
+    // TODO: Direct ESC/POS printing can be added later via local print bridge/WebUSB/QZ Tray.
     const timer = window.setTimeout(() => window.print(), 350);
     return () => window.clearTimeout(timer);
   }, [autoPrint]);
@@ -71,7 +72,10 @@ export function ReceiptDocument({
             Kembali
           </Button>
         </Link>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="w-full text-xs leading-5 text-muted-foreground sm:w-auto">
+            Untuk printer thermal, pilih printer struk dari dialog print browser.
+          </p>
           <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card p-1">
             {(["58", "80"] as const).map((value) => (
               <button
@@ -88,7 +92,7 @@ export function ReceiptDocument({
           </div>
           <Button onClick={() => window.print()}>
             <Printer className="size-4" />
-            Print Struk
+            Cetak struk
           </Button>
         </div>
       </div>
@@ -114,7 +118,14 @@ export function ReceiptDocument({
             <div key={item.id} className="py-1 text-[11px]">
               <p className="font-semibold leading-4">{item.productName}</p>
               {item.modifiers.length ? (
-                <p className="leading-4 text-slate-500">{item.modifiers.map((modifier) => modifier.valueName).join(", ")}</p>
+                <div className="leading-4 text-slate-500">
+                  {item.modifiers.map((modifier) => (
+                    <p key={`${item.id}-${modifier.optionId}-${modifier.valueId}`}>
+                      - {modifier.optionName}: {modifier.valueName}
+                      {modifier.priceDelta > 0 ? ` (+${formatCurrency(modifier.priceDelta)})` : ""}
+                    </p>
+                  ))}
+                </div>
               ) : null}
               {item.note ? <p className="leading-4 text-slate-500">Catatan: {item.note}</p> : null}
               <div className="flex justify-between gap-3">
@@ -145,7 +156,7 @@ export function ReceiptDocument({
         <footer className="pt-3 text-center text-[11px] leading-4 text-slate-600">
           <p className="font-semibold text-slate-800">Terima kasih</p>
           <p>Simpan struk ini sebagai bukti transaksi.</p>
-          <p className="mt-2 font-semibold text-slate-800">Powered by Outletmu</p>
+          <p className="mt-2 font-semibold text-slate-800">Powered by Tokomu</p>
         </footer>
       </section>
     </main>

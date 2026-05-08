@@ -51,6 +51,23 @@ const selectedOptionSchema = z.object({
   priceDelta: z.coerce.number().int().optional()
 });
 
+const productOptionValueSchema = z.object({
+  id: optionalText,
+  name: trimmedString.min(1, "Nama pilihan wajib diisi.").max(80),
+  priceDelta: nonNegativeInt.optional().default(0),
+  available: z.boolean().optional().default(true),
+  sortOrder: nonNegativeInt.optional()
+});
+
+const productOptionGroupSchema = z.object({
+  id: optionalText,
+  name: trimmedString.min(1, "Nama opsi wajib diisi.").max(80),
+  type: z.enum(["single", "multiple", "SINGLE", "MULTIPLE"]).optional().default("single"),
+  required: z.boolean().optional().default(false),
+  sortOrder: nonNegativeInt.optional(),
+  values: z.array(productOptionValueSchema).max(24).optional().default([])
+});
+
 export const orderItemSchema = z
   .object({
     productId: trimmedString.min(1, "Product wajib dipilih.").max(128),
@@ -85,7 +102,8 @@ export const productCreateSchema = z.object({
   bestSeller: z.boolean().optional().default(false),
   newBadge: z.boolean().optional().default(false),
   badges: z.array(trimmedString.max(40)).max(12).optional().default([]),
-  optionPresets: z.array(trimmedString.max(80)).max(12).optional().default([])
+  optionPresets: z.array(trimmedString.max(80)).max(12).optional().default([]),
+  options: z.array(productOptionGroupSchema).max(12).optional()
 });
 
 export const productPatchSchema = productCreateSchema.partial().extend({
@@ -100,6 +118,7 @@ export const productPatchSchema = productCreateSchema.partial().extend({
   newBadge: z.boolean().optional(),
   badges: z.array(trimmedString.max(40)).max(12).optional(),
   optionPresets: z.array(trimmedString.max(80)).max(12).optional(),
+  options: z.array(productOptionGroupSchema).max(12).optional(),
   availability: z.enum(["AVAILABLE", "SOLD_OUT", "HIDDEN", "available", "sold-out", "hidden"]).optional()
 });
 

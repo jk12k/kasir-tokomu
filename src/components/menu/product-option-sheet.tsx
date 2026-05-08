@@ -37,7 +37,7 @@ export function ProductOptionSheet({
 
     const initialSingles: Record<string, string> = {};
     product.options?.forEach((option) => {
-      if (option.required && !option.appliesWhen) {
+      if (option.required && option.type === "single" && !option.appliesWhen) {
         const firstAvailable = option.values.find((value) => value.available);
         if (firstAvailable) {
           initialSingles[option.id] = firstAvailable.id;
@@ -132,9 +132,10 @@ export function ProductOptionSheet({
   const totalPrice = unitPrice * quantity;
 
   const handleAdd = () => {
-    const missingRequired = visibleOptions.find(
-      (option) => option.required && option.type === "single" && !singleSelections[option.id]
-    );
+    const missingRequired = visibleOptions.find((option) => {
+      if (!option.required) return false;
+      return option.type === "single" ? !singleSelections[option.id] : !(multipleSelections[option.id] ?? []).length;
+    });
 
     if (missingRequired) {
       setError(`Pilih ${missingRequired.name} terlebih dahulu.`);

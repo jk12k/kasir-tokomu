@@ -23,6 +23,7 @@ import { DataTable, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { mockCategories, mockProducts } from "@/data/mock-products";
+import { formatProductBadgeLabel, productBadgeToneClass } from "@/lib/product-display";
 import { hasFreshReauth, withReauthHeader } from "@/lib/reauth-client";
 import { formatCurrency } from "@/lib/utils";
 import type { Category, Product } from "@/types/outletmu";
@@ -51,12 +52,39 @@ type ProductForm = {
   image: string;
   isActive: boolean;
   soldOut: boolean;
-  bestSeller: boolean;
-  newBadge: boolean;
-  optionPresets: string[];
+  badges: string[];
+  badgeInput: string;
+  options: ProductOptionGroupForm[];
 };
 
-const defaultForm: ProductForm = {
+type ProductOptionGroupForm = {
+  id?: string;
+  clientId: string;
+  name: string;
+  type: "single" | "multiple";
+  required: boolean;
+  values: ProductOptionValueForm[];
+};
+
+type ProductOptionValueForm = {
+  id?: string;
+  clientId: string;
+  name: string;
+  priceDelta: string;
+  available: boolean;
+};
+
+type OptionTemplate = {
+  label: string;
+  group: {
+    name: string;
+    type: "single" | "multiple";
+    required: boolean;
+    values: Array<[string, number]>;
+  };
+};
+
+const createDefaultForm = (): ProductForm => ({
   name: "",
   categoryId: "",
   sku: "",
@@ -68,18 +96,66 @@ const defaultForm: ProductForm = {
   image: "",
   isActive: true,
   soldOut: false,
-  bestSeller: false,
-  newBadge: false,
-  optionPresets: ["temperature", "sugar"]
-};
+  badges: [],
+  badgeInput: "",
+  options: []
+});
 
-const optionChoices = [
-  ["temperature", "Temperature"],
-  ["milk", "Milk"],
-  ["sugar", "Sugar"],
-  ["ice", "Ice"],
-  ["addons", "Add-ons"]
-] as const;
+const badgeShortcuts = ["Best Seller", "New", "Promo", "Recommended", "Limited", "Paket Hemat", "Favorit", "Spicy", "Signature"];
+
+const optionTemplates: OptionTemplate[] = [
+  {
+    label: "Temperature",
+    group: {
+      name: "Temperature",
+      type: "single" as const,
+      required: true,
+      values: [
+        ["Hot", 0],
+        ["Ice", 0]
+      ]
+    }
+  },
+  {
+    label: "Level gula",
+    group: {
+      name: "Level gula",
+      type: "single" as const,
+      required: false,
+      values: [
+        ["Normal", 0],
+        ["Less sugar", 0],
+        ["No sugar", 0]
+      ]
+    }
+  },
+  {
+    label: "Susu",
+    group: {
+      name: "Susu",
+      type: "single" as const,
+      required: false,
+      values: [
+        ["Fresh milk", 0],
+        ["Oat milk", 7000],
+        ["Almond milk", 8000]
+      ]
+    }
+  },
+  {
+    label: "Add-ons",
+    group: {
+      name: "Add-ons",
+      type: "multiple" as const,
+      required: false,
+      values: [
+        ["Extra shot", 8000],
+        ["Ice cream", 10000],
+        ["Whipped cream", 6000]
+      ]
+    }
+  }
+];
 
 export function ProductManagement() {
   const toast = useToast();
@@ -94,7 +170,7 @@ export function ProductManagement() {
   const [deleteProduct, setDeleteProduct] = useState<Product | null>(null);
   const [reauthOpen, setReauthOpen] = useState(false);
   const [reauthAfter, setReauthAfter] = useState<(() => void) | null>(null);
-  const [form, setForm] = useState<ProductForm>(defaultForm);
+  const [form, setForm] = useState<ProductForm>(() => createDefaultForm());
   const [role, setRole] = useState<DashboardRole | null>(null);
 
   const loadProducts = useCallback(async () => {
@@ -173,7 +249,7 @@ export function ProductManagement() {
 
   const openCreate = () => {
     setEditingProduct(null);
-    setForm({ ...defaultForm, categoryId: categories[0]?.id ?? "" });
+    setForm({ ...createDefaultForm(), categoryId: categories[0]?.id ?? "" });
     setModalOpen(true);
   };
 
@@ -191,9 +267,9 @@ export function ProductManagement() {
       image: product.image,
       isActive: product.isActive ?? true,
       soldOut: product.availability === "sold-out",
-      bestSeller: product.badges.includes("best-seller"),
-      newBadge: product.badges.includes("new"),
-      optionPresets: inferOptionPresets(product)
+      badges: product.badges ?? [],
+      badgeInput: "",
+      options: productOptionsToForm(product)
     });
     setModalOpen(true);
   };
@@ -207,17 +283,21 @@ export function ProductManagement() {
     }
 
     setSaving(true);
-    const { cost, ...formWithoutCost } = form;
+    const cost = form.cost;
     const payload = {
-      ...formWithoutCost,
+      name: form.name,
+      categoryId: form.categoryId,
+      sku: form.sku,
+      description: form.description,
+      image: form.image,
+      isActive: form.isActive,
+      soldOut: form.soldOut,
       price: Number(form.price),
       ...(canManageCost ? { cost: Number(cost) } : {}),
       stock: Number(form.stock),
       lowStockThreshold: Number(form.lowStockThreshold),
-      badges: [
-        ...(form.bestSeller ? ["best-seller"] : []),
-        ...(form.newBadge ? ["new"] : [])
-      ]
+      badges: normalizeFormBadges(form.badges),
+      options: buildProductOptionsPayload(form.options)
     };
 
     try {
@@ -376,6 +456,14 @@ export function ProductManagement() {
                             <div className="min-w-0">
                               <p className="font-semibold">{product.name}</p>
                               <p className="text-xs text-muted-foreground">{product.sku}</p>
+                              <div className="mt-1 flex flex-wrap gap-1.5">
+                                <ProductBadgePills badges={product.badges} />
+                                {product.options?.length ? (
+                                  <span className="rounded-full border border-border bg-secondary/70 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground dark:border-white/10">
+                                    {product.options.length} opsi
+                                  </span>
+                                ) : null}
+                              </div>
                             </div>
                           </div>
                         </TD>
@@ -440,7 +528,7 @@ export function ProductManagement() {
         title={editingProduct ? "Edit produk" : "Tambah produk"}
         description="Gunakan field terstruktur agar menu pelanggan dan POS tetap rapi."
         onClose={() => setModalOpen(false)}
-        className="max-w-2xl"
+        className="max-w-4xl"
       >
         <form className="grid gap-4 p-4 sm:p-5 md:grid-cols-2" onSubmit={submitProduct}>
           <Field label="Nama produk" value={form.name} onChange={(value) => setForm((current) => ({ ...current, name: value }))} />
@@ -500,30 +588,85 @@ export function ProductManagement() {
               placeholder="Deskripsi singkat yang tampil di menu pelanggan"
             />
           </FormField>
-          <div className="grid gap-2 md:col-span-2 md:grid-cols-4">
+          <div className="grid gap-2 md:col-span-2 md:grid-cols-2">
             <ToggleSwitch label="Aktif" checked={form.isActive} onChange={(value) => setForm((current) => ({ ...current, isActive: value }))} />
             <ToggleSwitch label="Sold out" checked={form.soldOut} onChange={(value) => setForm((current) => ({ ...current, soldOut: value }))} />
-            <ToggleSwitch label="Best seller" checked={form.bestSeller} onChange={(value) => setForm((current) => ({ ...current, bestSeller: value }))} />
-            <ToggleSwitch label="New badge" checked={form.newBadge} onChange={(value) => setForm((current) => ({ ...current, newBadge: value }))} />
           </div>
-          <div className="space-y-2 md:col-span-2">
-            <p className="text-sm font-medium">Options / modifiers sederhana</p>
+          <div className="space-y-3 rounded-2xl border border-border bg-secondary/28 p-4 md:col-span-2 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold">Badge produk</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Badge tampil di halaman produk, menu pelanggan, dan POS sebagai pill kecil.
+                </p>
+              </div>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <PremiumInput
+                value={form.badgeInput}
+                onChange={(event) => setForm((current) => ({ ...current, badgeInput: event.target.value }))}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  addBadgeToForm(form.badgeInput, setForm);
+                }}
+                placeholder="Contoh: Promo, Signature, Paket Hemat"
+              />
+              <Button variant="outline" onClick={() => addBadgeToForm(form.badgeInput, setForm)}>
+                <Plus className="size-4" />
+                Tambah badge
+              </Button>
+            </div>
             <div className="flex flex-wrap gap-2">
-              {optionChoices.map(([value, label]) => (
+              {badgeShortcuts.map((badge) => (
                 <button
-                  key={value}
+                  key={badge}
                   type="button"
-                  className={`premium-press min-h-10 rounded-full border px-3 text-xs font-semibold transition ${
-                    form.optionPresets.includes(value)
-                      ? "-translate-y-0.5 border-primary bg-primary/10 text-primary shadow-soft"
-                      : "border-border bg-background/72 text-muted-foreground hover:-translate-y-0.5 hover:bg-secondary hover:text-foreground"
-                  }`}
-                  onClick={() => toggleOption(value, setForm)}
+                  className="premium-press min-h-9 rounded-full border border-border bg-background/72 px-3 text-xs font-semibold text-muted-foreground transition hover:-translate-y-0.5 hover:bg-secondary hover:text-foreground dark:border-white/10"
+                  onClick={() => addBadgeToForm(badge, setForm)}
                 >
-                  {label}
+                  {badge}
                 </button>
               ))}
             </div>
+            <ProductBadgePills badges={form.badges} onRemove={(badge) => removeBadgeFromForm(badge, setForm)} />
+          </div>
+          <div className="space-y-3 rounded-2xl border border-border bg-secondary/28 p-4 md:col-span-2 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold">Opsi produk</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Tambahkan pilihan seperti level gula, susu, atau add-ons dengan harga tambahan.
+                </p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => addEmptyOptionGroup(setForm)}>
+                <Plus className="size-4" />
+                Tambah opsi
+              </Button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {optionTemplates.map((template) => (
+                <button
+                  key={template.label}
+                  type="button"
+                  className="premium-press min-h-9 rounded-full border border-border bg-background/72 px-3 text-xs font-semibold text-muted-foreground transition hover:-translate-y-0.5 hover:bg-secondary hover:text-foreground dark:border-white/10"
+                  onClick={() => addOptionTemplate(template.group, setForm)}
+                >
+                  {template.label}
+                </button>
+              ))}
+            </div>
+            {form.options.length ? (
+              <div className="space-y-3">
+                {form.options.map((group) => (
+                  <OptionGroupEditor key={group.clientId} group={group} setForm={setForm} />
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-border bg-background/50 px-3 py-4 text-sm text-muted-foreground dark:border-white/10">
+                Belum ada opsi. Produk tetap bisa dijual tanpa modifier.
+              </p>
+            )}
           </div>
           <FormFooter className="md:col-span-2">
             <Button variant="outline" onClick={() => setModalOpen(false)}>
@@ -606,6 +749,14 @@ function ProductMobileCard({
             <div className="min-w-0">
               <h3 className="line-clamp-2 text-sm font-semibold leading-snug">{product.name}</h3>
               <p className="mt-0.5 truncate text-xs text-muted-foreground">{categoryName} · {product.sku}</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                <ProductBadgePills badges={product.badges} />
+                {product.options?.length ? (
+                  <span className="rounded-full border border-border bg-secondary/70 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground dark:border-white/10">
+                    {product.options.length} opsi
+                  </span>
+                ) : null}
+              </div>
             </div>
             <Badge variant={product.availability === "available" ? "success" : "destructive"} className="shrink-0">
               {product.availability === "available" ? "Ready" : "Sold"}
@@ -817,33 +968,282 @@ function ProductDropdownButton({
   );
 }
 
-function inferOptionPresets(product: Product) {
-  const names = new Set(product.options?.map((option) => normalizeOptionName(option.name)) ?? []);
-  return optionChoices
-    .filter(([value, label]) => {
-      const aliases = [label, ...(optionPresetAliases[value] ?? [])].map(normalizeOptionName);
-      return aliases.some((alias) => names.has(alias));
-    })
-    .map(([value]) => value);
+function ProductBadgePills({ badges, onRemove }: { badges?: string[]; onRemove?: (badge: string) => void }) {
+  if (!badges?.length) {
+    return onRemove ? <p className="text-xs text-muted-foreground">Belum ada badge produk.</p> : null;
+  }
+
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {badges.map((badge) => (
+        <span
+          key={badge}
+          className={`inline-flex min-h-6 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${productBadgeToneClass(badge)}`}
+        >
+          {formatProductBadgeLabel(badge)}
+          {onRemove ? (
+            <button
+              type="button"
+              className="ml-0.5 rounded-full p-0.5 transition hover:bg-black/10 dark:hover:bg-white/10"
+              onClick={() => onRemove(badge)}
+              aria-label={`Hapus badge ${formatProductBadgeLabel(badge)}`}
+            >
+              <Trash2 className="size-3" />
+            </button>
+          ) : null}
+        </span>
+      ))}
+    </div>
+  );
 }
 
-const optionPresetAliases: Partial<Record<(typeof optionChoices)[number][0], string[]>> = {
-  milk: ["Milk option"],
-  sugar: ["Sugar level"],
-  ice: ["Ice level"]
-};
-
-function normalizeOptionName(value: string) {
-  return value.trim().toLowerCase().replaceAll(/[^a-z0-9]+/g, " ");
+function OptionGroupEditor({
+  group,
+  setForm
+}: {
+  group: ProductOptionGroupForm;
+  setForm: Dispatch<SetStateAction<ProductForm>>;
+}) {
+  return (
+    <div className="rounded-2xl border border-border bg-background/72 p-3 dark:border-white/10 dark:bg-background/45">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_180px_150px_auto] lg:items-end">
+        <Field
+          label="Nama group"
+          value={group.name}
+          onChange={(value) => updateOptionGroup(group.clientId, { name: value }, setForm)}
+        />
+        <FormField label="Jenis pilihan">
+          <PremiumSelect
+            value={group.type}
+            onChange={(value) => updateOptionGroup(group.clientId, { type: value === "multiple" ? "multiple" : "single" }, setForm)}
+            options={[
+              { value: "single", label: "Pilih satu" },
+              { value: "multiple", label: "Bisa pilih banyak" }
+            ]}
+          />
+        </FormField>
+        <ToggleSwitch
+          label="Wajib dipilih"
+          checked={group.required}
+          onChange={(value) => updateOptionGroup(group.clientId, { required: value }, setForm)}
+        />
+        <Button variant="ghost" size="sm" className="justify-start text-destructive lg:justify-center" onClick={() => removeOptionGroup(group.clientId, setForm)}>
+          <Trash2 className="size-4" />
+          Hapus
+        </Button>
+      </div>
+      <div className="mt-3 space-y-2">
+        {group.values.map((value) => (
+          <div key={value.clientId} className="grid gap-2 rounded-xl bg-secondary/42 p-2 sm:grid-cols-[minmax(0,1fr)_160px_auto]">
+            <PremiumInput
+              value={value.name}
+              onChange={(event) => updateOptionValue(group.clientId, value.clientId, { name: event.target.value }, setForm)}
+              placeholder="Nama pilihan"
+            />
+            <PremiumInput
+              type="number"
+              min={0}
+              value={value.priceDelta}
+              onChange={(event) => updateOptionValue(group.clientId, value.clientId, { priceDelta: event.target.value }, setForm)}
+              placeholder="Harga tambahan"
+            />
+            <Button
+              variant="ghost"
+              size="iconSm"
+              className="text-destructive"
+              onClick={() => removeOptionValue(group.clientId, value.clientId, setForm)}
+              aria-label={`Hapus pilihan ${value.name || "opsi"}`}
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          </div>
+        ))}
+        <Button variant="outline" size="sm" onClick={() => addOptionValue(group.clientId, setForm)}>
+          <Plus className="size-4" />
+          Tambah pilihan
+        </Button>
+      </div>
+    </div>
+  );
 }
 
-function toggleOption(value: string, setForm: Dispatch<SetStateAction<ProductForm>>) {
+function productOptionsToForm(product: Product): ProductOptionGroupForm[] {
+  return (product.options ?? []).map((option) => ({
+    id: option.id,
+    clientId: makeClientId(),
+    name: option.name,
+    type: option.type,
+    required: option.required,
+    values: option.values.map((value) => ({
+      id: value.id,
+      clientId: makeClientId(),
+      name: value.name,
+      priceDelta: String(value.priceDelta),
+      available: value.available
+    }))
+  }));
+}
+
+function buildProductOptionsPayload(options: ProductOptionGroupForm[]) {
+  return options
+    .map((group, groupIndex) => ({
+      id: group.id,
+      name: group.name.trim(),
+      type: group.type,
+      required: group.required,
+      sortOrder: groupIndex,
+      values: group.values
+        .map((value, valueIndex) => ({
+          id: value.id,
+          name: value.name.trim(),
+          priceDelta: Number(value.priceDelta || 0),
+          available: value.available,
+          sortOrder: valueIndex
+        }))
+        .filter((value) => value.name)
+    }))
+    .filter((group) => group.name && group.values.length);
+}
+
+function normalizeFormBadges(badges: string[]) {
+  const seen = new Set<string>();
+  return badges
+    .map((badge) => badge.trim().replaceAll(/\s+/g, " "))
+    .filter((badge) => {
+      const key = badge.toLowerCase();
+      if (!badge || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
+function addBadgeToForm(label: string, setForm: Dispatch<SetStateAction<ProductForm>>) {
+  const normalized = label.trim().replaceAll(/\s+/g, " ");
+  if (!normalized) return;
   setForm((current) => ({
     ...current,
-    optionPresets: current.optionPresets.includes(value)
-      ? current.optionPresets.filter((item) => item !== value)
-      : [...current.optionPresets, value]
+    badgeInput: "",
+    badges: normalizeFormBadges([...current.badges, normalized]).slice(0, 12)
   }));
+}
+
+function removeBadgeFromForm(label: string, setForm: Dispatch<SetStateAction<ProductForm>>) {
+  setForm((current) => ({
+    ...current,
+    badges: current.badges.filter((badge) => badge !== label)
+  }));
+}
+
+function addEmptyOptionGroup(setForm: Dispatch<SetStateAction<ProductForm>>) {
+  setForm((current) => ({
+    ...current,
+    options: [
+      ...current.options,
+      {
+        clientId: makeClientId(),
+        name: "",
+        type: "single",
+        required: false,
+        values: [createOptionValue()]
+      }
+    ]
+  }));
+}
+
+function addOptionTemplate(
+  template: { name: string; type: "single" | "multiple"; required: boolean; values: Array<[string, number]> },
+  setForm: Dispatch<SetStateAction<ProductForm>>
+) {
+  setForm((current) => ({
+    ...current,
+    options: [
+      ...current.options,
+      {
+        clientId: makeClientId(),
+        name: template.name,
+        type: template.type,
+        required: template.required,
+        values: template.values.map(([name, priceDelta]) => createOptionValue(name, priceDelta))
+      }
+    ]
+  }));
+}
+
+function updateOptionGroup(
+  clientId: string,
+  patch: Partial<Pick<ProductOptionGroupForm, "name" | "type" | "required">>,
+  setForm: Dispatch<SetStateAction<ProductForm>>
+) {
+  setForm((current) => ({
+    ...current,
+    options: current.options.map((group) => (group.clientId === clientId ? { ...group, ...patch } : group))
+  }));
+}
+
+function removeOptionGroup(clientId: string, setForm: Dispatch<SetStateAction<ProductForm>>) {
+  setForm((current) => ({
+    ...current,
+    options: current.options.filter((group) => group.clientId !== clientId)
+  }));
+}
+
+function addOptionValue(groupClientId: string, setForm: Dispatch<SetStateAction<ProductForm>>) {
+  setForm((current) => ({
+    ...current,
+    options: current.options.map((group) =>
+      group.clientId === groupClientId ? { ...group, values: [...group.values, createOptionValue()] } : group
+    )
+  }));
+}
+
+function updateOptionValue(
+  groupClientId: string,
+  valueClientId: string,
+  patch: Partial<Pick<ProductOptionValueForm, "name" | "priceDelta" | "available">>,
+  setForm: Dispatch<SetStateAction<ProductForm>>
+) {
+  setForm((current) => ({
+    ...current,
+    options: current.options.map((group) =>
+      group.clientId === groupClientId
+        ? {
+            ...group,
+            values: group.values.map((value) => (value.clientId === valueClientId ? { ...value, ...patch } : value))
+          }
+        : group
+    )
+  }));
+}
+
+function removeOptionValue(groupClientId: string, valueClientId: string, setForm: Dispatch<SetStateAction<ProductForm>>) {
+  setForm((current) => ({
+    ...current,
+    options: current.options.map((group) =>
+      group.clientId === groupClientId
+        ? {
+            ...group,
+            values: group.values.filter((value) => value.clientId !== valueClientId)
+          }
+        : group
+    )
+  }));
+}
+
+function createOptionValue(name = "", priceDelta = 0): ProductOptionValueForm {
+  return {
+    clientId: makeClientId(),
+    name,
+    priceDelta: String(priceDelta),
+    available: true
+  };
+}
+
+function makeClientId() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 const fallbackImage = "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80";

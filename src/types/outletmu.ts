@@ -68,7 +68,7 @@ export type Product = {
   price: number;
   cost?: number;
   image: string;
-  badges: Array<"best-seller" | "new" | "promo" | "signature">;
+  badges: string[];
   availability: "available" | "sold-out";
   stock: number;
   lowStockThreshold: number;
