@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 export const MOCK_PAYMENT_TTL_MINUTES = 10;
 
 export const mockPaymentOrderInclude = {
-  transaction: { select: { id: true } },
+  transaction: { select: { id: true, receiptToken: true } },
   table: true,
   items: {
     orderBy: { createdAt: "asc" as const },

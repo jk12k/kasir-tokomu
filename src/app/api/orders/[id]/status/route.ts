@@ -24,7 +24,7 @@ const transitions: Record<OrderStatus, OrderStatus[]> = {
 };
 
 const orderInclude = {
-  transaction: { select: { id: true } },
+  transaction: { select: { id: true, receiptToken: true } },
   table: true,
   items: {
     orderBy: { createdAt: "asc" as const },

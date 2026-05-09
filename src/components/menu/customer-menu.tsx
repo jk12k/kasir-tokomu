@@ -981,6 +981,28 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         </div>
       </section>
 
+      {lastOrder?.paymentStatus === "paid" && lastOrder.receiptToken ? (
+        <section className="mx-auto max-w-5xl px-3 pt-4 sm:px-4 sm:pt-5">
+          <div className="rounded-[22px] border border-success/25 bg-success/10 p-4 shadow-soft">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-success">Order {lastOrder.code} sudah lunas</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Struk digital tersedia untuk pesanan ini.
+                </p>
+              </div>
+              <Link
+                href={`/receipt/${encodeURIComponent(lastOrder.receiptToken)}`}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ReceiptText className="size-4" />
+                Lihat Struk
+              </Link>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       {featuredProducts.length ? (
         <section className="mx-auto max-w-5xl px-3 py-4 sm:px-4 sm:py-6">
           <div className="mb-2 flex items-end justify-between gap-3 sm:mb-3">
@@ -1689,9 +1711,20 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                 Buat pesanan ulang
               </Button>
             ) : (
-              <Button className="w-full" onClick={closePayment}>
-                {mockPayment?.status === "confirmed" ? "Selesai" : "Kembali ke menu"}
-              </Button>
+              <div className={cn("grid gap-2", mockPayment?.status === "confirmed" && lastOrder?.receiptToken ? "sm:grid-cols-2" : "")}>
+                {mockPayment?.status === "confirmed" && lastOrder?.receiptToken ? (
+                  <Link
+                    href={`/receipt/${encodeURIComponent(lastOrder.receiptToken)}`}
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ReceiptText className="size-4" />
+                    Lihat Struk
+                  </Link>
+                ) : null}
+                <Button className="w-full" variant={mockPayment?.status === "confirmed" && lastOrder?.receiptToken ? "outline" : "default"} onClick={closePayment}>
+                  {mockPayment?.status === "confirmed" ? "Selesai" : "Kembali ke menu"}
+                </Button>
+              </div>
             )}
           </div>
         </div>

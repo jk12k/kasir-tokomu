@@ -93,6 +93,16 @@ enum TransactionStatus {
   REFUNDED
 }
 
+enum ExpenseCategory {
+  RAW_MATERIAL
+  SALARY
+  RENT
+  UTILITIES
+  MARKETING
+  MAINTENANCE
+  OTHER
+}
+
 enum StockLogType {
   OPNAME
   ADJUSTMENT
@@ -144,6 +154,7 @@ model User {
   memberships            OutletMember[]
   twoFactorRecoveryCodes TwoFactorRecoveryCode[]
   orders                 Order[]                 @relation("CashierOrders")
+  expenses               Expense[]
   stockLogs              StockLog[]
   auditLogs              AuditLog[]
   attendanceLogs         AttendanceLog[]
@@ -200,6 +211,7 @@ model Outlet {
   products                       Product[]
   orders                         Order[]
   transactions                   Transaction[]
+  expenses                       Expense[]
   stockLogs                      StockLog[]
   auditLogs                      AuditLog[]
   subscription                   Subscription?
@@ -519,6 +531,7 @@ model Transaction {
   id           String            @id @default(cuid())
   outletId     String
   orderId      String            @unique
+  receiptToken String?           @unique
   amount       Int
   paidAmount   Int?
   changeAmount Int               @default(0)
@@ -534,6 +547,27 @@ model Transaction {
   createdAt    DateTime          @default(now())
 
   @@index([outletId, paidAt])
+}
+
+model Expense {
+  id            String          @id @default(cuid())
+  outletId      String
+  category      ExpenseCategory
+  amount        Int
+  date          DateTime
+  note          String?
+  attachmentUrl String?
+  createdById   String
+  deletedAt     DateTime?
+  outlet        Outlet          @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  createdBy     User            @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([outletId, date])
+  @@index([outletId, category])
+  @@index([outletId, deletedAt])
+  @@index([createdById])
 }
 
 model AuditLog {

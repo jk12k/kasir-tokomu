@@ -1,4 +1,4 @@
-import { OrderStatus, PaymentMethod, PaymentStatus, Role } from "@prisma/client";
+import { ExpenseCategory, OrderStatus, PaymentMethod, PaymentStatus, Role } from "@prisma/client";
 import { z } from "zod";
 import { normalizeWhatsappPhone } from "@/lib/phone";
 
@@ -10,6 +10,12 @@ const optionalText = z
   .optional();
 const optionalNote = z
   .preprocess((value) => (value === null || value === "" ? undefined : value), trimmedString.max(240).optional())
+  .optional();
+const nullableNote = z
+  .preprocess(
+    (value) => (value === null || value === "" ? null : value),
+    z.union([trimmedString.max(240), z.null()]).optional()
+  )
   .optional();
 const nonNegativeInt = z.coerce.number().int().min(0);
 const optionalNonNegativeInt = z
@@ -299,6 +305,16 @@ export const transactionVoidSchema = z.object({
   reason: trimmedString.min(5, "Alasan void minimal 5 karakter.").max(240)
 });
 
+export const expenseCreateSchema = z.object({
+  category: z.preprocess(normalizeExpenseCategoryInput, z.nativeEnum(ExpenseCategory)),
+  amount: positiveInt.max(1_000_000_000, "Nominal pengeluaran terlalu besar."),
+  date: z.coerce.date().refine((date) => !Number.isNaN(date.getTime()), "Tanggal pengeluaran tidak valid."),
+  note: nullableNote,
+  attachmentUrl: optionalUrlLike
+});
+
+export const expensePatchSchema = expenseCreateSchema.partial();
+
 const staffRoleSchema = z.enum(["ADMIN", "OWNER", "MANAGER", "CASHIER", "KITCHEN", "STAFF"]).transform((role) => role as Role);
 const optionalStaffWhatsappPhoneSchema = z
   .preprocess(
@@ -395,6 +411,11 @@ function normalizeCheckoutModeInput(value: unknown) {
   if (normalized === "PAY" || normalized === "PAID") return "PAY_NOW";
   if (normalized === "FINALIZE" || normalized === "SETTLE") return "FINALIZE_ORDER";
   return normalized;
+}
+
+function normalizeExpenseCategoryInput(value: unknown) {
+  if (typeof value !== "string") return value;
+  return value.trim().replaceAll("-", "_").replaceAll(" ", "_").toUpperCase();
 }
 
 function normalizeIncomingModifiers(

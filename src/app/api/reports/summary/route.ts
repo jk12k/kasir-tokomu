@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     const { start, end } = getReportRange(request, timezone);
     const todayRange = getTodayRange(timezone);
 
-    const [transactionsRange, transactionsToday, pendingOrders, stockProducts] = await Promise.all([
+    const [transactionsRange, transactionsToday, pendingOrders, stockProducts, expenseAggregate] = await Promise.all([
       prisma.transaction.findMany({
         where: buildPaidSuccessTransactionWhere({ outletId: auth.user.outletId, start, end }),
         include: { order: { include: { items: true } } }
@@ -44,6 +44,14 @@ export async function GET(request: Request) {
           availability: { not: "HIDDEN" }
         },
         select: { stock: true, lowStockThreshold: true }
+      }),
+      prisma.expense.aggregate({
+        where: {
+          outletId: auth.user.outletId,
+          deletedAt: null,
+          date: { gte: start, lt: end }
+        },
+        _sum: { amount: true }
       })
     ]);
     const lowStockCount = stockProducts.filter((product) => product.stock <= 0 || product.stock <= product.lowStockThreshold).length;
@@ -101,8 +109,7 @@ export async function GET(request: Request) {
     const revenueRange = transactionsRange.reduce((sum, transaction) => sum + transaction.amount, 0);
     const totalCostRange = transactionsRange.reduce((sum, transaction) => sum + sumOrderItemCost(transaction.order.items), 0);
     const grossProfit = revenueRange - totalCostRange;
-    // TODO: expense tracking for net profit calculation.
-    const operationalExpenses = 0;
+    const operationalExpenses = expenseAggregate._sum.amount ?? 0;
     const netProfit = grossProfit - operationalExpenses;
     const grossMargin = revenueRange > 0 ? (grossProfit / revenueRange) * 100 : 0;
     const sortedTopProducts = [...topProducts.values()].sort((a, b) => b.quantity - a.quantity);

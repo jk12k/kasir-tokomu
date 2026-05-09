@@ -55,7 +55,7 @@ export async function GET(request: Request) {
         take: pageSize,
         include: {
           table: true,
-          transaction: { select: { id: true } },
+          transaction: { select: { id: true, receiptToken: true } },
           items: {
             orderBy: { createdAt: "asc" },
             include: { modifiers: true }

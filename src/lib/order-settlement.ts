@@ -1,4 +1,5 @@
 import { OrderStatus, PaymentMethod, PaymentStatus, Prisma, StockLogType, TransactionStatus } from "@prisma/client";
+import { generateReceiptToken } from "@/lib/receipt-token";
 
 const settledOrderInclude = {
   transaction: true,
@@ -63,6 +64,7 @@ export async function settlePaidOrder(
         data: {
           outletId,
           orderId: order.id,
+          receiptToken: generateReceiptToken(),
           amount: order.total,
           paidAmount: normalizedPaidAmount,
           changeAmount: Math.max(0, normalizedPaidAmount - order.total),

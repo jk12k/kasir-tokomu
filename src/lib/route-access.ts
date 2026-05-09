@@ -26,6 +26,7 @@ export const protectedPageRoutes: ProtectedRoute[] = [
   { prefix: "/staff", roles: ["OWNER", "MANAGER"] },
   { prefix: "/settings", roles: ["OWNER", "MANAGER"] },
   { prefix: "/reports", roles: ["OWNER", "MANAGER"] },
+  { prefix: "/expenses", roles: ["OWNER", "MANAGER"] },
   { prefix: "/subscription", roles: ["OWNER", "MANAGER"] },
   { prefix: "/transactions", roles: ["OWNER", "MANAGER", "CASHIER"] },
   { prefix: "/audit-logs", roles: ["OWNER", "MANAGER"] }
@@ -43,6 +44,7 @@ export const protectedApiRoutes: ProtectedRoute[] = [
   { prefix: "/api/staff", roles: ["OWNER", "MANAGER"] },
   { prefix: "/api/settings", roles: ["OWNER", "MANAGER"] },
   { prefix: "/api/reports", roles: ["OWNER", "MANAGER"] },
+  { prefix: "/api/expenses", roles: ["OWNER", "MANAGER"] },
   { prefix: "/api/transactions", roles: ["OWNER", "MANAGER", "CASHIER"] },
   { prefix: "/api/audit-logs", roles: ["OWNER", "MANAGER"] },
   { prefix: "/api/outlets/current", roles: ["OWNER", "MANAGER"] },

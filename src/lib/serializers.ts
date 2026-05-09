@@ -33,7 +33,7 @@ type StockLogWithProductAndUser = StockLog & {
 
 type OrderWithItems = Order & {
   table?: OutletTable | null;
-  transaction?: Pick<Transaction, "id"> | null;
+  transaction?: Pick<Transaction, "id" | "receiptToken"> | null;
   items: Array<
     OrderItem & {
       modifiers: Array<{
@@ -198,6 +198,7 @@ export function serializeOrder(order: OrderWithItems) {
     paymentStatus: order.paymentStatus.toLowerCase(),
     paymentMethod: serializePaymentMethod(order.paymentMethod),
     transactionId: order.transaction?.id,
+    receiptToken: order.transaction?.receiptToken ?? undefined,
     mockPaymentExpiresAt: order.mockPaymentExpiresAt?.toISOString(),
     mockPaymentScannedAt: order.mockPaymentScannedAt?.toISOString(),
     notes: order.notes ?? undefined,
@@ -215,6 +216,7 @@ export function serializeTransaction(transaction: TransactionWithOrder, cashier?
     outletId: transaction.outletId,
     transactionNumber: transaction.order.code,
     orderCode: transaction.order.code,
+    receiptToken: transaction.receiptToken ?? undefined,
     customerName: transaction.order.customerName ?? transaction.order.table?.name ?? undefined,
     cashierId: transaction.cashierId ?? undefined,
     cashierName: cashier?.name ?? "System",

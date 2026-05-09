@@ -197,10 +197,10 @@ export function ReportCharts() {
               icon={<CreditCard className="size-5" />}
               label="Pengeluaran Operasional"
               value={formatCurrency(summary.operationalExpenses)}
-              delta="Belum dicatat"
+              delta="Expense real"
               positive
-              helper="Belum termasuk pengeluaran operasional yang belum dicatat."
-              sparkline={dailyRows.map(() => 0)}
+              helper="Diambil dari Expense Tracking pada periode laporan."
+              sparkline={dailyRows.map(() => summary.operationalExpenses)}
             />
             <KpiCard
               icon={<ReceiptText className="size-5" />}
@@ -208,7 +208,7 @@ export function ReportCharts() {
               value={formatCurrency(summary.netProfit)}
               delta={`${summary.netProfit >= 0 ? "Positif" : "Negatif"}`}
               positive={summary.netProfit >= 0}
-              helper="Belum termasuk pengeluaran operasional yang belum dicatat."
+              helper="Laba kotor dikurangi pengeluaran operasional."
               sparkline={dailyRows.map((item) => item.omzet)}
             />
             <KpiCard

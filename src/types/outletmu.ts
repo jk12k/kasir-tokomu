@@ -138,6 +138,7 @@ export type Order = {
   paymentStatus: "unpaid" | "paid" | "refunded";
   paymentMethod?: "cash" | "qris" | "card" | "transfer" | "member-balance";
   transactionId?: string;
+  receiptToken?: string;
   mockPaymentExpiresAt?: string;
   mockPaymentScannedAt?: string;
   notes?: string;
@@ -151,6 +152,7 @@ export type Transaction = {
   outletId: string;
   transactionNumber?: string;
   orderCode?: string;
+  receiptToken?: string;
   customerName?: string;
   amount: number;
   paidAmount?: number;

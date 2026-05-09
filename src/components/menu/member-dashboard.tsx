@@ -24,6 +24,7 @@ type MemberProfile = {
 type MemberTransaction = {
   id: string;
   transactionNumber: string;
+  receiptToken?: string;
   amount: number;
   method: string;
   status: string;
@@ -426,6 +427,15 @@ export function MemberDashboard({
                             .map((item) => `${item.quantity}x ${item.productName}`)
                             .join(", ")}
                         </p>
+                      ) : null}
+                      {transaction.receiptToken ? (
+                        <Link
+                          href={`/receipt/${encodeURIComponent(transaction.receiptToken)}`}
+                          className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-background px-3 text-sm font-semibold transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <ReceiptText className="size-4" />
+                          Lihat Struk
+                        </Link>
                       ) : null}
                     </article>
                   ))}

@@ -38,7 +38,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const orderInclude = {
-  transaction: { select: { id: true } },
+  transaction: { select: { id: true, receiptToken: true } },
   table: true,
   items: {
     orderBy: { createdAt: "asc" as const },
