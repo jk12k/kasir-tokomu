@@ -3,7 +3,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider, { type GoogleProfile } from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import type { Role } from "@prisma/client";
-import { writeAuditLog } from "@/lib/audit-log";
+import { maskEmail, writeAuditLog } from "@/lib/audit-log";
 import {
   createInternalSessionWindow,
   formatSessionTimestamp,
@@ -97,7 +97,7 @@ export const authOptions: NextAuthOptions = {
             action: "LOGIN_FAILED",
             entityType: "User",
             entityId: user.id,
-            metadata: { email, reason: "INVALID_PASSWORD" }
+            metadata: { emailMasked: maskEmail(email), reason: "INVALID_PASSWORD" }
           });
           return null;
         }
@@ -111,7 +111,7 @@ export const authOptions: NextAuthOptions = {
           action: "LOGIN_SUCCESS",
           entityType: "User",
           entityId: user.id,
-          metadata: { email }
+          metadata: { emailMasked: maskEmail(email) }
         });
 
         return toAuthSessionUser(user, membership);
@@ -153,7 +153,7 @@ export const authOptions: NextAuthOptions = {
         action: "LOGIN_SUCCESS",
         entityType: "User",
         entityId: authUser.id,
-        metadata: { email, provider: "google" }
+        metadata: { emailMasked: maskEmail(email), provider: "google" }
       });
 
       return true;

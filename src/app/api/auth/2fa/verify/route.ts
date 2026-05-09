@@ -93,6 +93,14 @@ export async function POST(request: Request) {
         entityType: "User",
         entityId: auth.user.id
       });
+      await writeAuditLog({
+        outletId: auth.user.outletId,
+        userId: auth.user.id,
+        action: "TWO_FACTOR_VERIFIED",
+        entityType: "User",
+        entityId: auth.user.id,
+        metadata: { method: "recovery", recoveryCodeUsed: true }
+      });
 
       await reset2faFailures(user.id);
       const response = apiSuccess({ recoveryCodeUsed: true });
@@ -110,6 +118,14 @@ export async function POST(request: Request) {
     }
 
     await reset2faFailures(user.id);
+    await writeAuditLog({
+      outletId: auth.user.outletId,
+      userId: auth.user.id,
+      action: "TWO_FACTOR_VERIFIED",
+      entityType: "User",
+      entityId: auth.user.id,
+      metadata: { method: "totp" }
+    });
     const response = apiSuccess({ recoveryCodeUsed: false });
     return writeTwoFactorSessionCookie(response, auth.session, {
       twoFactorEnabled: true,
@@ -145,9 +161,9 @@ async function writeFailedAttempt(outletId: string, userId: string, reason: stri
   await writeAuditLog({
     outletId,
     userId,
-    action: "TWO_FACTOR_VERIFY_FAILED",
+    action: "TWO_FACTOR_FAILED",
     entityType: "User",
     entityId: userId,
-    metadata: { reason }
+    metadata: { reason: reason.toLowerCase() }
   });
 }

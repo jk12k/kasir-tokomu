@@ -9,7 +9,7 @@ import {
   validateJsonBody
 } from "@/lib/api-utils";
 import { staffCreateSchema } from "@/lib/api-validation";
-import { writeAuditLog } from "@/lib/audit-log";
+import { maskEmail, maskPhone, writeAuditLog } from "@/lib/audit-log";
 import { requireAuth } from "@/lib/auth-guard";
 import { normalizeWhatsappPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
@@ -155,7 +155,12 @@ export async function POST(request: Request) {
       action: "STAFF_CREATE",
       entityType: "OutletMember",
       entityId: result.id,
-      metadata: { targetUserId: result.userId, role: result.role, email, whatsappPhone: result.whatsappPhone }
+      metadata: {
+        targetUserId: result.userId,
+        role: result.role,
+        emailMasked: maskEmail(email),
+        whatsappMasked: maskPhone(result.whatsappPhone)
+      }
     });
 
     return apiSuccess({ staff: serializeStaff(result), temporaryPassword: password }, 201);

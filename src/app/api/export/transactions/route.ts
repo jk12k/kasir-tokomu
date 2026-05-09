@@ -1,5 +1,6 @@
 import { Role } from "@prisma/client";
 import { databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
+import { writeAuditLog } from "@/lib/audit-log";
 import { requireAuth } from "@/lib/auth-guard";
 import { csvResponse, toCsv } from "@/lib/csv";
 import { getPaymentMethodLabel } from "@/lib/payment-method-labels";
@@ -57,6 +58,18 @@ export async function GET(request: Request) {
       }))
     );
 
+    await writeAuditLog({
+      outletId: auth.user.outletId,
+      userId: auth.user.id,
+      action: "EXPORT_TRANSACTIONS",
+      entityType: "Transaction",
+      metadata: {
+        dateRange: { from: start.toISOString(), to: end.toISOString() },
+        rowCount: transactions.length,
+        filters: getAppliedFilterNames(searchParams)
+      }
+    });
+
     return csvResponse(csv, `transactions-${outlet?.slug ?? "outlet"}-${range}.csv`);
   } catch (error) {
     if (isDatabaseUnavailableError(error)) {
@@ -65,4 +78,8 @@ export async function GET(request: Request) {
 
     return jsonError("Gagal export transaksi.", 500);
   }
+}
+
+function getAppliedFilterNames(searchParams: URLSearchParams) {
+  return ["range", ...(searchParams.has("start") ? ["start"] : []), ...(searchParams.has("end") ? ["end"] : [])];
 }

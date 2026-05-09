@@ -1,5 +1,6 @@
 import { Role } from "@prisma/client";
 import { databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
+import { writeAuditLog } from "@/lib/audit-log";
 import { requireAuth } from "@/lib/auth-guard";
 import { csvResponse, toCsv } from "@/lib/csv";
 import { prisma } from "@/lib/prisma";
@@ -49,6 +50,18 @@ export async function GET(request: Request) {
       }))
     );
 
+    await writeAuditLog({
+      outletId: auth.user.outletId,
+      userId: auth.user.id,
+      action: "EXPORT_STOCK_LOGS",
+      entityType: "StockLog",
+      metadata: {
+        dateRange: { from: start.toISOString(), to: end.toISOString() },
+        rowCount: logs.length,
+        filters: getAppliedFilterNames(searchParams)
+      }
+    });
+
     return csvResponse(csv, `stock-logs-${outlet?.slug ?? "outlet"}-${range}.csv`);
   } catch (error) {
     if (isDatabaseUnavailableError(error)) {
@@ -57,4 +70,8 @@ export async function GET(request: Request) {
 
     return jsonError("Gagal export stock log.", 500);
   }
+}
+
+function getAppliedFilterNames(searchParams: URLSearchParams) {
+  return ["range", ...(searchParams.has("start") ? ["start"] : []), ...(searchParams.has("end") ? ["end"] : [])];
 }

@@ -72,10 +72,10 @@ export async function POST(request: Request, context: RouteContext) {
     await writeAuditLog({
       outletId: auth.user.outletId,
       userId: auth.user.id,
-      action: "TWO_FACTOR_RESET",
+      action: "STAFF_2FA_RESET",
       entityType: "User",
       entityId: existing.userId,
-      metadata: { targetUserId: existing.userId, role: existing.role }
+      metadata: { targetUserId: existing.userId, actorUserId: auth.user.id, targetRole: existing.role }
     });
 
     return apiSuccess({});

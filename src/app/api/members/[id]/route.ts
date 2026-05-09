@@ -1,6 +1,6 @@
 import { Role } from "@prisma/client";
 import { apiSuccess, databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
-import { writeAuditLog } from "@/lib/audit-log";
+import { maskPhone, writeAuditLog } from "@/lib/audit-log";
 import { requireAuth } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
@@ -37,7 +37,7 @@ export async function DELETE(request: Request, context: RouteContext) {
       },
       select: {
         id: true,
-        name: true,
+        phone: true,
         balance: true,
         _count: {
           select: {
@@ -79,7 +79,8 @@ export async function DELETE(request: Request, context: RouteContext) {
       entityType: "CustomerMember",
       entityId: member.id,
       metadata: {
-        memberName: member.name,
+        memberId: member.id,
+        phoneMasked: maskPhone(member.phone),
         balance: member.balance,
         relationCount,
         orders: member._count.orders,
