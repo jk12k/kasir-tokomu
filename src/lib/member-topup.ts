@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
 import { MemberBalanceLedgerType, Role, TopUpTransactionStatus, type Prisma } from "@prisma/client";
+import { writeAuditLog } from "@/lib/audit-log";
 import { prisma } from "@/lib/prisma";
 
 export const MEMBER_TOPUP_TTL_MINUTES = 10;
@@ -137,7 +138,7 @@ export async function confirmMemberTopUpMockPayment({
 
   const now = new Date();
 
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const topUpTransaction = await tx.topUpTransaction.findFirst({
       where: { providerReference: token, outletId, memberId },
       select: topUpTransactionSelect
@@ -266,6 +267,24 @@ export async function confirmMemberTopUpMockPayment({
       alreadyPaid: false
     };
   });
+
+  if (result.ok && result.ledger && !result.alreadyPaid) {
+    await writeAuditLog({
+      outletId,
+      action: "MEMBER_TOPUP_CONFIRM",
+      entityType: "TopUpTransaction",
+      entityId: result.topUpTransaction.id,
+      metadata: {
+        memberId,
+        topUpTransactionId: result.topUpTransaction.id,
+        amount: result.topUpTransaction.amount,
+        status: result.topUpTransaction.status,
+        ledgerId: result.ledger.id
+      }
+    });
+  }
+
+  return result;
 }
 
 export class MemberTopUpError extends Error {

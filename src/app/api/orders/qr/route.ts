@@ -7,6 +7,7 @@ import {
   makeBackendOrderCode,
   validateJsonBody
 } from "@/lib/api-utils";
+import { writeAuditLog } from "@/lib/audit-log";
 import { qrOrderSchema } from "@/lib/api-validation";
 import {
   OrderCalculationError,
@@ -209,6 +210,19 @@ export async function POST(request: Request) {
           order: settledOrder,
           memberBalance: balanceAfter
         };
+      });
+
+      await writeAuditLog({
+        outletId: outlet.id,
+        action: "MEMBER_BALANCE_DEBIT",
+        entityType: "CustomerMember",
+        entityId: memberSession.memberId,
+        metadata: {
+          memberId: memberSession.memberId,
+          orderCode: result.order.code,
+          amount: result.order.total,
+          paymentMethod: PaymentMethod.MEMBER_BALANCE
+        }
       });
 
       return apiSuccess(

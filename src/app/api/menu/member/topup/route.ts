@@ -6,6 +6,7 @@ import {
   jsonError,
   validateJsonBody
 } from "@/lib/api-utils";
+import { writeAuditLog } from "@/lib/audit-log";
 import { memberTopUpCreateSchema } from "@/lib/api-validation";
 import { requireMemberAccess } from "@/lib/member-access";
 import {
@@ -55,6 +56,18 @@ export async function POST(request: Request) {
         paymentMethod: "QRIS_DEMO",
         providerReference: token,
         expiresAt
+      }
+    });
+    await writeAuditLog({
+      outletId: access.member.outletId,
+      action: "MEMBER_TOPUP_CREATE",
+      entityType: "TopUpTransaction",
+      entityId: topUpTransaction.id,
+      metadata: {
+        memberId: access.member.id,
+        topUpTransactionId: topUpTransaction.id,
+        amount: topUpTransaction.amount,
+        status: topUpTransaction.status
       }
     });
 
