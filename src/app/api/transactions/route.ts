@@ -26,7 +26,8 @@ export async function GET(request: Request) {
   if (!auth.ok) return auth.response;
 
   const { searchParams } = new URL(request.url);
-  const q = searchParams.get("q")?.trim();
+  const rawQuery = searchParams.get("q")?.trim();
+  const q = rawQuery && rawQuery.length >= 2 ? rawQuery : undefined;
   const status = parseTransactionStatus(searchParams.get("status")) ?? TransactionStatus.SUCCESS;
   const { page, pageSize, skip } = parsePagination(searchParams, { defaultPageSize: 30, minPageSize: 10, maxPageSize: 100 });
 

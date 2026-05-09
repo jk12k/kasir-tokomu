@@ -1,10 +1,11 @@
-import { Role, TransactionStatus } from "@prisma/client";
+import { Role } from "@prisma/client";
 import { databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
 import { requireAuth } from "@/lib/auth-guard";
 import { csvResponse, toCsv } from "@/lib/csv";
 import { getPaymentMethodLabel } from "@/lib/payment-method-labels";
 import { prisma } from "@/lib/prisma";
 import { formatOutletDateTime, getReportRange } from "@/lib/report-date";
+import { buildPaidSuccessTransactionWhere } from "@/lib/report-transactions";
 import { DEFAULT_TIMEZONE } from "@/lib/timezones";
 
 export const runtime = "nodejs";
@@ -26,11 +27,7 @@ export async function GET(request: Request) {
     const { start, end } = getReportRange(request, timezone);
 
     const transactions = await prisma.transaction.findMany({
-      where: {
-        outletId: auth.user.outletId,
-        paidAt: { gte: start, lt: end },
-        status: { in: [TransactionStatus.SUCCESS, TransactionStatus.REFUNDED] }
-      },
+      where: buildPaidSuccessTransactionWhere({ outletId: auth.user.outletId, start, end }),
       orderBy: { paidAt: "desc" },
       include: {
         order: { select: { code: true, customerName: true, subtotal: true, tax: true, serviceCharge: true } }

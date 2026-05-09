@@ -57,7 +57,8 @@ export function MemberManagement() {
     setLoading(true);
 
     try {
-      const params = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
+      const trimmedQuery = query.trim();
+      const params = trimmedQuery.length >= 2 ? `?q=${encodeURIComponent(trimmedQuery)}` : "";
       const response = await fetch(`/api/members${params}`, { cache: "no-store" });
       const data = (await response.json().catch(() => ({}))) as MembersResponse;
 
@@ -103,7 +104,7 @@ export function MemberManagement() {
   useEffect(() => {
     const timeout = window.setTimeout(() => {
       void loadMembers();
-    }, 250);
+    }, 400);
 
     return () => window.clearTimeout(timeout);
   }, [loadMembers]);

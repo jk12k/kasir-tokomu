@@ -1,3 +1,4 @@
+import { PaymentStatus, TransactionStatus } from "@prisma/client";
 import { apiSuccess, databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
 import { requireMemberAccess } from "@/lib/member-access";
 import { prisma } from "@/lib/prisma";
@@ -29,7 +30,9 @@ export async function GET(request: Request) {
     const transactions = await prisma.transaction.findMany({
       where: {
         outletId: access.member.outletId,
+        status: TransactionStatus.SUCCESS,
         order: {
+          paymentStatus: PaymentStatus.PAID,
           customerMemberId: access.member.id
         }
       },

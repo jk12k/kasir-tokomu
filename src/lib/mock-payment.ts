@@ -4,7 +4,7 @@ import {
   PAYMENT_EXPIRED_CUSTOMER_MESSAGE,
   expirePendingPaymentOrder
 } from "@/lib/order-expiry";
-import { settlePaidOrder } from "@/lib/order-settlement";
+import { OrderSettlementError, settlePaidOrder } from "@/lib/order-settlement";
 import { prisma } from "@/lib/prisma";
 
 export const MOCK_PAYMENT_TTL_MINUTES = 10;
@@ -142,6 +142,13 @@ export async function confirmMockPaymentToken(tokenInput: unknown) {
       }
 
       return { ok: false as const, status: "EXPIRED" as const, message: PAYMENT_EXPIRED_CUSTOMER_MESSAGE };
+    }
+
+    if (error instanceof OrderSettlementError && error.code === "ORDER_ALREADY_PAID") {
+      const refreshed = await getMockPaymentStatus(tokenInput);
+      if (refreshed.ok && refreshed.status === "CONFIRMED") {
+        return { ok: true as const, status: "CONFIRMED" as const, order: refreshed.order };
+      }
     }
 
     throw error;

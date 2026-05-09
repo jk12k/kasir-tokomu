@@ -58,11 +58,15 @@ export async function POST(request: Request) {
     if (body.mode === "FINALIZE_ORDER") {
       const existingOrder = await prisma.order.findFirst({
         where: { id: body.orderId!, outletId: outlet.id },
-        select: { status: true, total: true }
+        select: { status: true, total: true, paymentStatus: true, transaction: { select: { id: true } } }
       });
 
       if (!existingOrder) {
         return jsonError("Order tidak ditemukan.", 404);
+      }
+
+      if (existingOrder.paymentStatus === PaymentStatus.PAID || existingOrder.transaction) {
+        return jsonError("Order sudah dibayar.", 409);
       }
 
       if (existingOrder.status !== OrderStatus.READY && existingOrder.status !== OrderStatus.COMPLETED) {
@@ -199,6 +203,10 @@ export async function POST(request: Request) {
 
       if (error.code === "PAYMENT_UNDERPAID") {
         return jsonError("Nominal pembayaran kurang.", 400);
+      }
+
+      if (error.code === "ORDER_ALREADY_PAID") {
+        return jsonError("Order sudah dibayar.", 409);
       }
 
       return jsonError(error.message, 400);

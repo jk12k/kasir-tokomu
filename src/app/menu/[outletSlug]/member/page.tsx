@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PaymentStatus, TransactionStatus } from "@prisma/client";
 import { AlertTriangle, ArrowLeft, QrCode, UserRound } from "lucide-react";
 import { cookies } from "next/headers";
 import { MemberDashboard } from "@/components/menu/member-dashboard";
@@ -68,7 +69,9 @@ export default async function MemberDashboardPage({ params }: MemberDashboardPag
     prisma.transaction.findMany({
       where: {
         outletId: access.member.outletId,
+        status: TransactionStatus.SUCCESS,
         order: {
+          paymentStatus: PaymentStatus.PAID,
           customerMemberId: access.member.id
         }
       },

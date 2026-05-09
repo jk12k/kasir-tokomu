@@ -867,6 +867,9 @@ function Field({
   );
 }
 
+const productImageMaxBytes = 2 * 1024 * 1024;
+const allowedProductImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+
 function ProductImageUpload({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [error, setError] = useState("");
   const [dragActive, setDragActive] = useState(false);
@@ -876,8 +879,13 @@ function ProductImageUpload({ value, onChange }: { value: string; onChange: (val
   const handleFile = (file?: File) => {
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setError("File harus berupa gambar. Gunakan JPG, PNG, WebP, atau format image lain.");
+    if (!allowedProductImageTypes.has(file.type)) {
+      setError("File harus berupa JPG, PNG, atau WebP.");
+      return;
+    }
+
+    if (file.size > productImageMaxBytes) {
+      setError("Ukuran foto maksimal 2 MB.");
       return;
     }
 
@@ -944,7 +952,7 @@ function ProductImageUpload({ value, onChange }: { value: string; onChange: (val
             {hasPreview ? "Klik atau drop untuk ganti foto" : "Drag & drop foto produk di sini atau klik untuk upload"}
           </p>
           <p className={`mt-1 text-xs leading-5 ${hasPreview ? "text-white/75" : "text-muted-foreground"}`}>
-            Hanya file image. Preview akan tampil sebelum disimpan.
+            JPG, PNG, atau WebP maksimal 2 MB. Preview tampil sebelum disimpan.
           </p>
         </div>
       </label>

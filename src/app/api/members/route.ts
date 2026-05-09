@@ -12,7 +12,8 @@ export async function GET(request: Request) {
   if (!auth.ok) return auth.response;
 
   const { searchParams } = new URL(request.url);
-  const query = searchParams.get("q")?.trim();
+  const rawQuery = searchParams.get("q")?.trim();
+  const query = rawQuery && rawQuery.length >= 2 ? rawQuery : undefined;
 
   try {
     const members = await prisma.customerMember.findMany({

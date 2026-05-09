@@ -102,7 +102,8 @@ export function AttendancePage() {
     setLoading(true);
     try {
       const params = new URLSearchParams({ range });
-      if (query.trim()) params.set("q", query.trim());
+      const trimmedQuery = query.trim();
+      if (trimmedQuery.length >= 2) params.set("q", trimmedQuery);
       const response = await fetch(`/api/staff/attendance?${params.toString()}`, { cache: "no-store" });
       const data = (await response.json().catch(() => ({}))) as AttendanceResponse;
 
@@ -133,7 +134,7 @@ export function AttendancePage() {
   useEffect(() => {
     const timeout = window.setTimeout(() => {
       void loadAttendance();
-    }, 250);
+    }, 400);
 
     return () => window.clearTimeout(timeout);
   }, [loadAttendance]);

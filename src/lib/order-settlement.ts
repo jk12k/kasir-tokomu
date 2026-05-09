@@ -11,7 +11,7 @@ const settledOrderInclude = {
 
 export class OrderSettlementError extends Error {
   constructor(
-    public readonly code: "ORDER_NOT_FOUND" | "PRODUCT_NOT_FOUND" | "ORDER_CANCELLED" | "PAYMENT_UNDERPAID",
+    public readonly code: "ORDER_NOT_FOUND" | "PRODUCT_NOT_FOUND" | "ORDER_CANCELLED" | "ORDER_ALREADY_PAID" | "PAYMENT_UNDERPAID",
     message: string
   ) {
     super(message);
@@ -58,18 +58,26 @@ export async function settlePaidOrder(
       throw new OrderSettlementError("PAYMENT_UNDERPAID", "Nominal pembayaran kurang.");
     }
 
-    await tx.transaction.create({
-      data: {
-        outletId,
-        orderId: order.id,
-        amount: order.total,
-        paidAmount: normalizedPaidAmount,
-        changeAmount: Math.max(0, normalizedPaidAmount - order.total),
-        method: paymentMethod,
-        status: TransactionStatus.SUCCESS,
-        cashierId
+    try {
+      await tx.transaction.create({
+        data: {
+          outletId,
+          orderId: order.id,
+          amount: order.total,
+          paidAmount: normalizedPaidAmount,
+          changeAmount: Math.max(0, normalizedPaidAmount - order.total),
+          method: paymentMethod,
+          status: TransactionStatus.SUCCESS,
+          cashierId
+        }
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new OrderSettlementError("ORDER_ALREADY_PAID", "Order sudah dibayar.");
       }
-    });
+
+      throw error;
+    }
 
     for (const item of order.items) {
       if (!item.productId) continue;

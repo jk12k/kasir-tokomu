@@ -18,7 +18,8 @@ export async function GET(request: Request) {
 
   const searchParams = new URL(request.url).searchParams;
   const rangeKey = parseRange(searchParams.get("range"));
-  const query = searchParams.get("q")?.trim();
+  const rawQuery = searchParams.get("q")?.trim();
+  const query = rawQuery && rawQuery.length >= 2 ? rawQuery : undefined;
 
   try {
     const outlet = await prisma.outlet.findUnique({
