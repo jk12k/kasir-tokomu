@@ -166,6 +166,28 @@ export async function validateMenuSession({
   return { ok: true, session };
 }
 
+export async function validateMenuSessionToken(token?: string | null): Promise<MenuSessionFailure | MenuSessionSuccess> {
+  const normalizedToken = token?.trim();
+  if (!normalizedToken) {
+    return invalidSession();
+  }
+
+  const session = await findMenuSessionByToken(normalizedToken);
+  if (!session || session.isRevoked) {
+    return invalidSession();
+  }
+
+  if (session.expiresAt.getTime() <= Date.now()) {
+    return expiredSession();
+  }
+
+  if (!session.table || !session.table.isActive || session.table.outletId !== session.outletId) {
+    return invalidSession();
+  }
+
+  return { ok: true, session };
+}
+
 async function findMenuSessionByToken(token: string) {
   return prisma.menuSession.findUnique({
     where: { token },

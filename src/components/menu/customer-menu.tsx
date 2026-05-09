@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
+  ChevronDown,
   CheckCircle2,
   CircleAlert,
   Clock3,
@@ -65,11 +66,31 @@ type RegisteredMember = {
   balance: number;
 };
 
+type ReceiptHistoryEntry = {
+  orderCode: string;
+  receiptToken: string;
+  paidAt: string;
+  total: number;
+  createdAt: string;
+};
+
+type MenuOrderStatusPayload = {
+  code?: string;
+  paymentStatus?: Order["paymentStatus"];
+  receiptToken?: string | null;
+  total?: number;
+  paidAt?: string | null;
+};
+
 const menuFallbackImage = "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80";
 const paymentExpiredMessage = "Waktu pembayaran habis. Silakan buat pesanan ulang.";
 const invalidCartItemCode = "INVALID_CART_ITEM";
 const invalidMenuSessionCode = "INVALID_MENU_SESSION";
 const expiredMenuSessionCode = "MENU_SESSION_EXPIRED";
+const receiptHistoryLimit = 5;
+const receiptHistoryVisibleLimit = 3;
+const receiptHistoryCollapseAfterMs = 7 * 24 * 60 * 60 * 1000;
+const orderStatusPollingLimitMs = 30 * 60 * 1000;
 const blockedDemoProductNames = new Map([
   [
     "anjg",
@@ -103,12 +124,17 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
   const [checkoutError, setCheckoutError] = useState("");
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [lastOrder, setLastOrder] = useState<Order | null>(null);
+  const [receiptHistory, setReceiptHistory] = useState<ReceiptHistoryEntry[]>([]);
+  const [receiptHistoryOpen, setReceiptHistoryOpen] = useState(false);
   const [mockPayment, setMockPayment] = useState<MockPaymentState | null>(null);
   const [paymentSecondsLeft, setPaymentSecondsLeft] = useState(0);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [accessExpired, setAccessExpired] = useState(false);
   const checkoutLockRef = useRef(false);
   const paymentConfirmedRef = useRef(false);
+  const receiptBannerRef = useRef<HTMLElement | null>(null);
+  const receiptToastedOrdersRef = useRef<Set<string>>(new Set());
+  const orderStatusPollingStartedAtRef = useRef<Record<string, number>>({});
   const {
     items,
     addItem,
@@ -128,6 +154,34 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
   const tableLabel = getCustomerTableLabel(table);
   const memberStorageKey = `poskasir-member:${outlet.id}`;
 
+  const persistReceiptForOrder = useCallback(
+    (order: Order, paidAt = new Date().toISOString()) => {
+      if (order.paymentStatus !== "paid" || !order.receiptToken) return;
+
+      const existingEntry = readReceiptHistory(outlet.slug).find((entry) => entry.orderCode === order.code);
+      const updatedHistory = upsertReceiptHistory(outlet.slug, {
+        orderCode: order.code,
+        receiptToken: order.receiptToken,
+        paidAt: existingEntry?.paidAt ?? paidAt,
+        total: order.total,
+        createdAt: existingEntry?.createdAt ?? new Date().toISOString()
+      });
+
+      setReceiptHistory(updatedHistory);
+      setReceiptHistoryOpen(true);
+    },
+    [outlet.slug]
+  );
+
+  const currentReceiptOrderCode = lastOrder?.paymentStatus === "paid" && lastOrder.receiptToken ? lastOrder.code : null;
+  const visibleReceiptHistory = useMemo(
+    () =>
+      receiptHistory
+        .filter((entry) => entry.orderCode !== currentReceiptOrderCode)
+        .slice(0, receiptHistoryVisibleLimit),
+    [currentReceiptOrderCode, receiptHistory]
+  );
+
   useEffect(() => {
     const reset = syncCartScope({
       outletId: outlet.id,
@@ -146,6 +200,17 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       token: table.token
     });
   }, [outlet.id, setTable, syncCartScope, table.id, table.name, table.number, table.token, toast]);
+
+  useEffect(() => {
+    const storedHistory = readReceiptHistory(outlet.slug);
+    setReceiptHistory(storedHistory);
+    setReceiptHistoryOpen(Boolean(storedHistory[0] && isReceiptHistoryFresh(storedHistory[0].paidAt)));
+  }, [outlet.slug]);
+
+  useEffect(() => {
+    if (!lastOrder || lastOrder.paymentStatus !== "paid" || !lastOrder.receiptToken) return;
+    persistReceiptForOrder(lastOrder);
+  }, [lastOrder, persistReceiptForOrder]);
 
   useEffect(() => {
     let active = true;
@@ -309,6 +374,98 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       window.clearInterval(interval);
     };
   }, [addOrder, clearCart, mockPayment?.status, mockPayment?.token, paymentOpen]);
+
+  useEffect(() => {
+    if (!lastOrder || lastOrder.paymentStatus === "paid" || !lastOrder.code) {
+      return;
+    }
+
+    const orderCode = lastOrder.code;
+    orderStatusPollingStartedAtRef.current[orderCode] ??= Date.now();
+    let active = true;
+
+    const pollOrderStatus = async () => {
+      if (!active || document.visibilityState === "hidden") return;
+
+      const startedAt = orderStatusPollingStartedAtRef.current[orderCode] ?? Date.now();
+      if (Date.now() - startedAt > orderStatusPollingLimitMs) {
+        window.clearInterval(intervalId);
+        return;
+      }
+
+      try {
+        const response = await fetch(`/api/menu/orders/${encodeURIComponent(orderCode)}/status`, {
+          cache: "no-store"
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+          code?: string;
+          message?: string;
+          error?: string;
+          data?: MenuOrderStatusPayload;
+        } & MenuOrderStatusPayload;
+
+        if (!active) return;
+
+        if (!response.ok) {
+          if (isInvalidMenuSessionResponse(data)) {
+            setAccessExpired(true);
+          }
+          return;
+        }
+
+        const payload = data.data ?? data;
+        if (payload.paymentStatus !== "paid" || !payload.receiptToken) return;
+
+        const paidOrder: Order = {
+          ...lastOrder,
+          paymentStatus: "paid",
+          receiptToken: payload.receiptToken,
+          total: typeof payload.total === "number" ? payload.total : lastOrder.total
+        };
+
+        setLastOrder((current) =>
+          current?.code === orderCode
+            ? {
+                ...current,
+                paymentStatus: "paid",
+                receiptToken: payload.receiptToken ?? current.receiptToken,
+                total: typeof payload.total === "number" ? payload.total : current.total
+              }
+            : current
+        );
+        persistReceiptForOrder(paidOrder, payload.paidAt ?? new Date().toISOString());
+
+        if (!receiptToastedOrdersRef.current.has(orderCode)) {
+          receiptToastedOrdersRef.current.add(orderCode);
+          toast.success(`Order ${orderCode} sudah lunas`, "Struk siap dilihat.");
+        }
+
+        window.setTimeout(() => {
+          receiptBannerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 150);
+
+        window.clearInterval(intervalId);
+      } catch {
+        // Polling customer-side is best effort; the next interval will retry while the tab is visible.
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void pollOrderStatus();
+      }
+    };
+
+    const intervalId = window.setInterval(pollOrderStatus, 10 * 1000);
+    void pollOrderStatus();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [lastOrder, persistReceiptForOrder, toast]);
 
   useEffect(() => {
     if (!paymentOpen || !mockPayment?.expiresAt || mockPayment.status !== "waiting") {
@@ -982,7 +1139,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       </section>
 
       {lastOrder?.paymentStatus === "paid" && lastOrder.receiptToken ? (
-        <section className="mx-auto max-w-5xl px-3 pt-4 sm:px-4 sm:pt-5">
+        <section ref={receiptBannerRef} className="scroll-mt-4 mx-auto max-w-5xl px-3 pt-4 sm:px-4 sm:pt-5">
           <div className="rounded-[22px] border border-success/25 bg-success/10 p-4 shadow-soft">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
@@ -1001,6 +1158,14 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             </div>
           </div>
         </section>
+      ) : null}
+
+      {visibleReceiptHistory.length ? (
+        <ReceiptHistoryPanel
+          entries={visibleReceiptHistory}
+          open={receiptHistoryOpen}
+          onToggle={() => setReceiptHistoryOpen((current) => !current)}
+        />
       ) : null}
 
       {featuredProducts.length ? (
@@ -1842,6 +2007,67 @@ function PriceRow({ label, value, strong = false }: { label: string; value: numb
   );
 }
 
+function ReceiptHistoryPanel({
+  entries,
+  open,
+  onToggle
+}: {
+  entries: ReceiptHistoryEntry[];
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <section className="mx-auto max-w-5xl px-3 pt-4 sm:px-4 sm:pt-5">
+      <div className="overflow-hidden rounded-[22px] border border-border bg-card/92 shadow-soft dark:border-white/10">
+        <button
+          type="button"
+          className="flex w-full items-center justify-between gap-3 p-4 text-left transition hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={onToggle}
+          aria-expanded={open}
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/10">
+              <ReceiptText className="size-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold">Struk pesanan terakhir</span>
+              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                {entries.length} struk tersimpan di perangkat ini.
+              </span>
+            </span>
+          </span>
+          <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition", open ? "rotate-180" : "")} />
+        </button>
+
+        {open ? (
+          <div className="space-y-2 border-t border-border p-3 dark:border-white/10">
+            {entries.map((entry) => (
+              <div
+                key={entry.orderCode}
+                className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-background/72 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-white/10"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">Order {entry.orderCode}</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {formatCurrency(entry.total)} · {formatReceiptHistoryTime(entry.paidAt)}
+                  </p>
+                </div>
+                <Link
+                  href={`/receipt/${encodeURIComponent(entry.receiptToken)}`}
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-2xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ReceiptText className="size-4" />
+                  Lihat struk
+                </Link>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 function formatModifiers(item: CartItem) {
   return item.modifiers.map((modifier) => modifier.valueName).join(" · ");
 }
@@ -1949,6 +2175,93 @@ function formatAccessExpiry(value: string) {
   if (Number.isNaN(date.getTime())) return "2 jam setelah scan";
 
   return new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(date);
+}
+
+function getReceiptHistoryStorageKey(outletSlug: string) {
+  return `tokomu:receipt-history:${outletSlug}`;
+}
+
+function readReceiptHistory(outletSlug: string): ReceiptHistoryEntry[] {
+  if (typeof window === "undefined") return [];
+
+  try {
+    const rawValue = window.localStorage.getItem(getReceiptHistoryStorageKey(outletSlug));
+    if (!rawValue) return [];
+
+    const parsed = JSON.parse(rawValue);
+    if (!Array.isArray(parsed)) return [];
+
+    return parsed
+      .filter(isReceiptHistoryEntry)
+      .sort(sortReceiptHistory)
+      .slice(0, receiptHistoryLimit);
+  } catch {
+    return [];
+  }
+}
+
+function upsertReceiptHistory(outletSlug: string, entry: ReceiptHistoryEntry) {
+  if (typeof window === "undefined") return [];
+
+  const current = readReceiptHistory(outletSlug);
+  const updated = [
+    entry,
+    ...current.filter((item) => item.orderCode !== entry.orderCode)
+  ]
+    .sort(sortReceiptHistory)
+    .slice(0, receiptHistoryLimit);
+
+  try {
+    window.localStorage.setItem(getReceiptHistoryStorageKey(outletSlug), JSON.stringify(updated));
+  } catch {
+    // Receipt history is a convenience cache only; the token link remains usable from current state.
+  }
+
+  return updated;
+}
+
+function isReceiptHistoryEntry(value: unknown): value is ReceiptHistoryEntry {
+  if (!value || typeof value !== "object") return false;
+
+  const candidate = value as Partial<ReceiptHistoryEntry>;
+  return (
+    typeof candidate.orderCode === "string" &&
+    typeof candidate.receiptToken === "string" &&
+    typeof candidate.paidAt === "string" &&
+    typeof candidate.createdAt === "string" &&
+    typeof candidate.total === "number" &&
+    Number.isFinite(candidate.total)
+  );
+}
+
+function sortReceiptHistory(left: ReceiptHistoryEntry, right: ReceiptHistoryEntry) {
+  return getReceiptHistoryTime(right) - getReceiptHistoryTime(left);
+}
+
+function getReceiptHistoryTime(entry: ReceiptHistoryEntry) {
+  const paidAt = Date.parse(entry.paidAt);
+  if (Number.isFinite(paidAt)) return paidAt;
+
+  const createdAt = Date.parse(entry.createdAt);
+  return Number.isFinite(createdAt) ? createdAt : 0;
+}
+
+function isReceiptHistoryFresh(paidAt: string) {
+  const time = Date.parse(paidAt);
+  return Number.isFinite(time) && Date.now() - time <= receiptHistoryCollapseAfterMs;
+}
+
+function formatReceiptHistoryTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "baru saja";
+
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "short",
     hour: "2-digit",
     minute: "2-digit",
     hour12: false
