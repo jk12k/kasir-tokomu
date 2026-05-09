@@ -147,6 +147,11 @@ model User {
   role                   Role                    @default(STAFF)
   isActive               Boolean                 @default(true)
   isSystemAdmin          Boolean                 @default(false)
+  failedLoginAttempts    Int                     @default(0)
+  lockedUntil            DateTime?
+  lastFailedLoginAt      DateTime?
+  failed2faAttempts      Int                     @default(0)
+  twoFactorLockedUntil   DateTime?
   twoFactorEnabled       Boolean                 @default(false)
   twoFactorRequired      Boolean                 @default(true)
   twoFactorSecret        String?

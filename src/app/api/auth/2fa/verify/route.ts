@@ -8,6 +8,12 @@ import {
 } from "@/lib/api-utils";
 import { writeAuditLog } from "@/lib/audit-log";
 import { requireIdentitySession } from "@/lib/auth-guard";
+import {
+  assert2faNotLocked,
+  register2faFailure,
+  reset2faFailures,
+  TwoFactorLockoutError
+} from "@/lib/login-lockout";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
 import { recoveryCodeMatches, verifyTotpCode } from "@/lib/two-factor";
@@ -56,9 +62,12 @@ export async function POST(request: Request) {
       return jsonError(TWO_FACTOR_SETUP_REQUIRED_MESSAGE, 403);
     }
 
+    await assert2faNotLocked(user.id);
+
     if (mode === "recovery") {
       const matchedRecoveryCode = await findMatchingRecoveryCode(code, user.twoFactorRecoveryCodes);
       if (!matchedRecoveryCode) {
+        await register2faFailure(user.id);
         await writeFailedAttempt(auth.user.outletId, auth.user.id, "INVALID_RECOVERY_CODE");
         return jsonError("Kode recovery tidak valid.", 400);
       }
@@ -72,6 +81,7 @@ export async function POST(request: Request) {
       });
 
       if (recoveryCodeUpdate.count !== 1) {
+        await register2faFailure(user.id);
         await writeFailedAttempt(auth.user.outletId, auth.user.id, "RECOVERY_CODE_ALREADY_USED");
         return jsonError("Kode recovery tidak valid.", 400);
       }
@@ -84,6 +94,7 @@ export async function POST(request: Request) {
         entityId: auth.user.id
       });
 
+      await reset2faFailures(user.id);
       const response = apiSuccess({ recoveryCodeUsed: true });
       return writeTwoFactorSessionCookie(response, auth.session, {
         twoFactorEnabled: true,
@@ -93,16 +104,22 @@ export async function POST(request: Request) {
 
     const valid = await verifyTotpCode(user.twoFactorSecret, code);
     if (!valid) {
+      await register2faFailure(user.id);
       await writeFailedAttempt(auth.user.outletId, auth.user.id, "INVALID_TOTP_CODE");
       return jsonError("Kode 2FA tidak valid.", 400);
     }
 
+    await reset2faFailures(user.id);
     const response = apiSuccess({ recoveryCodeUsed: false });
     return writeTwoFactorSessionCookie(response, auth.session, {
       twoFactorEnabled: true,
       twoFactorVerified: true
     });
   } catch (error) {
+    if (error instanceof TwoFactorLockoutError) {
+      return jsonError(error.message, 429);
+    }
+
     if (isDatabaseUnavailableError(error)) {
       return jsonError(databaseInactiveMessage, 503);
     }

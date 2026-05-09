@@ -10,6 +10,12 @@ import {
   INTERNAL_SESSION_MAX_AGE_SECONDS,
   isInternalSessionExpired
 } from "@/lib/internal-session";
+import {
+  assertLoginNotLocked,
+  LoginLockoutError,
+  registerLoginFailure,
+  resetLoginFailures
+} from "@/lib/login-lockout";
 import { prisma } from "@/lib/prisma";
 
 const authSecret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET;
@@ -57,6 +63,16 @@ export const authOptions: NextAuthOptions = {
           return null;
         }
 
+        try {
+          await assertLoginNotLocked(email);
+        } catch (error) {
+          if (error instanceof LoginLockoutError) {
+            throw new Error(error.message);
+          }
+
+          throw error;
+        }
+
         const user = await prisma.user.findUnique({
           where: { email },
           include: {
@@ -74,6 +90,7 @@ export const authOptions: NextAuthOptions = {
 
         const validPassword = await bcrypt.compare(password, user.passwordHash);
         if (!validPassword) {
+          await registerLoginFailure(user.id);
           await writeAuditLog({
             outletId: user.memberships[0].outletId,
             userId: user.id,
@@ -86,6 +103,7 @@ export const authOptions: NextAuthOptions = {
         }
 
         const membership = user.memberships[0];
+        await resetLoginFailures(user.id);
 
         await writeAuditLog({
           outletId: membership.outletId,

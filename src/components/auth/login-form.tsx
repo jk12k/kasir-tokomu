@@ -69,7 +69,11 @@ export function LoginForm() {
       });
 
       if (!result || result.error || !result.ok) {
-        setError("Email atau password belum cocok.");
+        setError(
+          result?.error === "Terlalu banyak percobaan login. Akun terkunci sementara. Coba lagi nanti."
+            ? result.error
+            : "Email atau password salah."
+        );
         return;
       }
 
