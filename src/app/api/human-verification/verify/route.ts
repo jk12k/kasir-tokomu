@@ -5,6 +5,7 @@ import {
   getHumanVerificationStatus,
   verifyHumanToken
 } from "@/lib/human-verification";
+import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +16,13 @@ const verificationSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const limited = checkRateLimit({
+    key: rateLimitKey("human-verification-verify", getClientIp(request)),
+    limit: 20,
+    windowMs: 60 * 1000
+  });
+  if (limited) return limited;
+
   const body = await request.json().catch(() => ({}));
   const parsed = verificationSchema.safeParse(body);
 

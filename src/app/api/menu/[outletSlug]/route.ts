@@ -1,6 +1,7 @@
 import { apiSuccess, databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
 import { getMenuData } from "@/lib/menu-data";
 import { getMenuSessionTokenFromRequest, menuSessionJsonError } from "@/lib/menu-session";
+import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,13 @@ type RouteContext = {
 
 export async function GET(request: Request, context: RouteContext) {
   const { outletSlug } = await context.params;
+  const limited = checkRateLimit({
+    key: rateLimitKey("menu-outlet", outletSlug, getClientIp(request)),
+    limit: 120,
+    windowMs: 60 * 1000
+  });
+  if (limited) return limited;
+
   const session = getMenuSessionTokenFromRequest(request);
 
   try {

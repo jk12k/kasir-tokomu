@@ -1,13 +1,20 @@
 import { apiSuccess, databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
 import { requireIdentitySession } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requireIdentitySession();
   if (!auth.ok) return auth.response;
+  const limited = checkRateLimit({
+    key: rateLimitKey("2fa-setup-status", auth.user.id, getClientIp(request)),
+    limit: 60,
+    windowMs: 60 * 1000
+  });
+  if (limited) return limited;
 
   try {
     const user = await prisma.user.findUnique({

@@ -1,6 +1,7 @@
 import { apiSuccess, databaseInactiveMessage, isDatabaseUnavailableError, jsonError } from "@/lib/api-utils";
 import { requireMemberAccess, serializeMemberBalanceLedger } from "@/lib/member-access";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,6 +9,12 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const outletSlug = url.searchParams.get("outletSlug")?.trim();
+  const limited = checkRateLimit({
+    key: rateLimitKey("menu-member-balance-ledger", outletSlug || "unknown", getClientIp(request)),
+    limit: 30,
+    windowMs: 60 * 1000
+  });
+  if (limited) return limited;
 
   try {
     const access = await requireMemberAccess(request, outletSlug);

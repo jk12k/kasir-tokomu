@@ -11,13 +11,20 @@ import {
   createTwoFactorQrDataUrl,
   generateTwoFactorSecret
 } from "@/lib/two-factor";
+import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST() {
+export async function POST(request: Request) {
   const auth = await requireIdentitySession();
   if (!auth.ok) return auth.response;
+  const limited = checkRateLimit({
+    key: rateLimitKey("2fa-setup-start", auth.user.id, getClientIp(request)),
+    limit: 10,
+    windowMs: 60 * 1000
+  });
+  if (limited) return limited;
 
   try {
     const user = await prisma.user.findUnique({
