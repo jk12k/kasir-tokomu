@@ -11,7 +11,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "node prisma/seed.mjs",
     "outletmu:report": "tsx scripts/openclaw-pos-report.ts",
-    "tokomu:attendance": "tsx scripts/openclaw-attendance.ts"
+    "tokomu:attendance": "tsx scripts/openclaw-attendance.ts",
+    "tokomu:wa-guard": "tsx scripts/openclaw-whatsapp-guard.ts"
   },
   "prisma": {
     "seed": "node prisma/seed.mjs"
