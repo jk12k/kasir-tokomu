@@ -506,15 +506,16 @@ function SummaryCard({
   helper: string;
 }) {
   return (
-    <Card className="min-w-0 overflow-hidden">
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">{icon}</span>
-          <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">Expense</span>
+    <Card className="min-w-0 overflow-hidden rounded-[22px]">
+      <CardContent className="p-4 sm:p-5">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/10">{icon}</span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+            <p className="mt-1 break-words text-xl font-semibold tracking-tight md:text-2xl">{value}</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">{helper}</p>
+          </div>
         </div>
-        <p className="mt-3 text-sm font-semibold text-muted-foreground">{label}</p>
-        <p className="mt-1 break-words text-xl font-semibold tracking-normal">{value}</p>
-        <p className="mt-2 text-xs leading-5 text-muted-foreground">{helper}</p>
       </CardContent>
     </Card>
   );
