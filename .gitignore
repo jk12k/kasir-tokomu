@@ -10,6 +10,11 @@ build
 
 .postgres
 .attendance-photos
+db-backups
+*.sql
+!prisma/migrations/**/migration.sql
+*.dump
+*.backup
 *.log
 *.tsbuildinfo
 .DS_Store
@@ -19,3 +24,5 @@ coverage
 
 # optional local files
 .codex
+.kiro/
+.kiro*.txt
