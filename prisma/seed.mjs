@@ -32,11 +32,11 @@ const PRODUCTS = [
   ["COF-AMR-HOT", "Americano Hot", "kopi", 22000, 7000],
   ["COF-AMR-ICE", "Americano Ice", "kopi", 24000, 8000],
   ["COF-LAT-HOT", "Cafe Latte", "kopi", 28000, 10000],
-  ["COF-KSG-ARN", "Kopi Susu Gula Aren", "kopi", 29000, 10500],
+  ["COF-KSG-ARN", "Kopi Susu Gula Aren", "kopi", 29000, 10500, 35000, ["Promo"]],
   ["NCO-MAT-LAT", "Matcha Latte", "nonCoffee", 32000, 12000],
   ["NCO-CHO-LAT", "Chocolate Latte", "nonCoffee", 30000, 11000],
   ["NCO-LEM-TEA", "Lemon Tea", "nonCoffee", 20000, 6000],
-  ["SNK-FRF-REG", "French Fries", "snack", 25000, 10000],
+  ["SNK-FRF-REG", "French Fries", "snack", 25000, 10000, 30000, ["Promo"]],
   ["SNK-CHW-BBQ", "Chicken Wings", "snack", 35000, 17000],
   ["FOO-RBO-KTS", "Rice Bowl Chicken Katsu", "makanan", 42000, 21000]
 ];
@@ -220,7 +220,7 @@ async function seedCategories(outletId) {
 async function seedProducts(outletId, categories) {
   const products = [];
 
-  for (const [sku, name, categoryKey, price, cost] of PRODUCTS) {
+  for (const [sku, name, categoryKey, price, cost, compareAtPrice = null, badges = []] of PRODUCTS) {
     products.push(
       await prisma.product.upsert({
         where: { outletId_sku: { outletId, sku } },
@@ -229,9 +229,10 @@ async function seedProducts(outletId, categories) {
           name,
           description: `${name} untuk katalog awal Tokomu.`,
           price,
+          compareAtPrice,
           cost,
           image: null,
-          badges: [],
+          badges,
           availability: ProductAvailability.AVAILABLE,
           stock: 20,
           lowStockThreshold: 5,
@@ -244,9 +245,10 @@ async function seedProducts(outletId, categories) {
           name,
           description: `${name} untuk katalog awal Tokomu.`,
           price,
+          compareAtPrice,
           cost,
           image: null,
-          badges: [],
+          badges,
           availability: ProductAvailability.AVAILABLE,
           stock: 20,
           lowStockThreshold: 5,

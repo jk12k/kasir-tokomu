@@ -11,6 +11,7 @@ import { FormField, PremiumInput, SearchInput } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { ProductOptionSheet } from "@/components/menu/product-option-sheet";
+import { ProductPrice } from "@/components/products/product-price";
 import { mockCategories, mockProducts } from "@/data/mock-products";
 import { mockOutlet } from "@/data/mock-outlet";
 import {
@@ -480,9 +481,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                   <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 p-2.5 sm:flex sm:min-h-[130px] sm:flex-col sm:justify-between sm:p-3 md:p-4">
                     <div className="min-w-0">
                       <p className="line-clamp-2 text-sm font-semibold leading-snug sm:text-base">{product.name}</p>
-                      <p className="mt-1 text-base font-bold leading-none text-primary tabular-nums sm:text-sm sm:text-foreground md:text-base">
-                        {formatCurrency(product.price)}
-                      </p>
+                      <ProductPrice product={product} size="sm" className="mt-1" />
                       <div className="mt-1 hidden flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground sm:flex">
                         <span>{product.sku}</span>
                         {product.options?.length ? (

@@ -13,11 +13,15 @@ import {
   serializeMemberTopUpTransaction
 } from "@/lib/member-topup";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
+import { requireHumanVerification } from "@/lib/human-verification";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  const human = requireHumanVerification(request);
+  if (!human.ok) return human.response;
+
   const limited = checkRateLimit({
     key: rateLimitKey("member-topup-confirm", getClientIp(request)),
     limit: 60,

@@ -18,6 +18,12 @@ const optionalNonNegativeInt = z
     z.coerce.number().int().min(0).optional()
   )
   .optional();
+const nullableNonNegativeInt = z
+  .preprocess(
+    (value) => (value === "" || typeof value === "undefined" ? undefined : value),
+    z.union([z.coerce.number().int().min(0), z.null()]).optional()
+  )
+  .optional();
 const positiveInt = z.coerce.number().int().min(1);
 const optionalUrlLike = z
   .preprocess(
@@ -96,6 +102,7 @@ export const productCreateSchema = z.object({
     .optional(),
   description: trimmedString.max(1000).optional().default(""),
   price: nonNegativeInt,
+  compareAtPrice: nullableNonNegativeInt,
   cost: nonNegativeInt.optional().default(0),
   costPrice: nonNegativeInt.optional(),
   image: optionalUrlLike,
@@ -114,6 +121,7 @@ export const productCreateSchema = z.object({
 
 export const productPatchSchema = productCreateSchema.partial().extend({
   description: trimmedString.max(1000).optional(),
+  compareAtPrice: nullableNonNegativeInt,
   cost: nonNegativeInt.optional(),
   costPrice: nonNegativeInt.optional(),
   stock: nonNegativeInt.optional(),

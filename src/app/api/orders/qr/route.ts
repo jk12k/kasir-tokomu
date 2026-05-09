@@ -32,6 +32,7 @@ import { prisma } from "@/lib/prisma";
 import { generateQrPngDataUrl } from "@/lib/qr";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
 import { serializeOrder } from "@/lib/serializers";
+import { requireHumanVerification } from "@/lib/human-verification";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,6 +47,9 @@ const orderInclude = {
 };
 
 export async function POST(request: Request) {
+  const human = requireHumanVerification(request);
+  if (!human.ok) return human.response;
+
   const limited = checkRateLimit({
     key: rateLimitKey("qr-order", getClientIp(request)),
     limit: 30,

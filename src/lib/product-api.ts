@@ -43,6 +43,18 @@ export function normalizeAvailability(value: unknown, fallback: ProductAvailabil
   return enumValue(value, ["AVAILABLE", "SOLD_OUT", "HIDDEN"] as const, fallback);
 }
 
+export function normalizeCompareAtPrice(value: unknown, price: number) {
+  if (value === null) return null;
+  const normalized = normalizeInt(value, 0);
+  return normalized > price ? normalized : null;
+}
+
+export function isInvalidCompareAtPrice(value: unknown, price: number) {
+  if (value === null || typeof value === "undefined" || value === "") return false;
+  const normalized = normalizeInt(value, 0);
+  return normalized > 0 && normalized <= price;
+}
+
 type NormalizedProductOptionValue = {
   id?: string;
   name: string;

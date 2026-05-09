@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
 import { authOptions } from "@/auth";
+import { requireHumanVerification } from "@/lib/human-verification";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
 
 const handler = NextAuth(authOptions);
@@ -14,6 +15,9 @@ export async function POST(request: Request, context: AuthRouteContext) {
   const action = new URL(request.url).pathname;
 
   if (action.endsWith("/api/auth/callback/credentials")) {
+    const human = requireHumanVerification(request);
+    if (!human.ok) return human.response;
+
     const email = await readCredentialEmail(request);
     const limited = checkRateLimit({
       key: rateLimitKey("login", getClientIp(request), email),

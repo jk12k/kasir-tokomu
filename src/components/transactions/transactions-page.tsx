@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Ban, Eye, FileDown, Printer, RefreshCcw, Search, XCircle } from "lucide-react";
+import { Ban, Eye, FileDown, Printer, ReceiptText, RefreshCcw, Search, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -174,11 +174,21 @@ export function TransactionsPage() {
 
   return (
     <>
-      <section className="grid min-w-0 items-stretch gap-3 2xl:grid-cols-[minmax(0,1fr)_360px]">
+      <section className="grid min-w-0 items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card className="overflow-hidden border-border/80 shadow-soft">
-          <CardContent className="grid min-w-0 gap-3 p-3 sm:p-4 xl:grid-cols-[auto_minmax(280px,1fr)] xl:items-center">
-            <SegmentedChoice value={range} options={rangeOptions} onChange={setRange} className="min-w-0" />
-            <form className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] xl:justify-self-end xl:w-[min(100%,520px)]" onSubmit={submitSearch}>
+          <CardContent className="space-y-4 p-4 sm:p-5">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold">Filter transaksi</p>
+                <p className="text-xs leading-5 text-muted-foreground">Cari transaksi selesai berdasarkan periode atau kata kunci.</p>
+              </div>
+              <span className="w-fit rounded-full border border-primary/15 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                {rangeOptions.find((option) => option.value === range)?.label ?? "Filter aktif"}
+              </span>
+            </div>
+            <div className="grid min-w-0 gap-3 lg:grid-cols-[auto_minmax(280px,1fr)] lg:items-center">
+              <SegmentedChoice value={range} options={rangeOptions} onChange={setRange} className="min-w-0" />
+              <form className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] lg:justify-self-end lg:w-[min(100%,560px)]" onSubmit={submitSearch}>
               <label className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <PremiumInput
@@ -189,27 +199,35 @@ export function TransactionsPage() {
                 />
               </label>
               <Button type="submit" variant="outline" className="h-11 w-full px-5 sm:w-auto sm:min-w-24">
+                <Search className="size-4 sm:hidden" />
                 Cari
               </Button>
-            </form>
+              </form>
+            </div>
           </CardContent>
         </Card>
 
         <Card className="overflow-hidden border-primary/10 bg-gradient-to-br from-card to-secondary/45 shadow-soft">
-          <CardContent className="flex h-full min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between 2xl:flex-col 2xl:items-stretch 2xl:justify-center">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Total paid</p>
-              <p className="mt-1 break-words text-xl font-semibold tabular-nums tracking-normal sm:text-2xl">{formatCurrency(paidTotal)}</p>
+          <CardContent className="flex h-full min-w-0 flex-col justify-between gap-4 p-4 sm:p-5">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <ReceiptText className="size-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Total paid</p>
+                <p className="mt-1 break-words text-2xl font-semibold leading-tight tabular-nums tracking-normal">{formatCurrency(paidTotal)}</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{transactions.length} transaksi tampil</p>
+              </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2 sm:justify-end 2xl:justify-start">
+            <div className={cn("grid gap-2", canExport ? "grid-cols-2" : "grid-cols-1")}>
               {canExport ? (
                 <a href={`/api/export/transactions?range=${encodeURIComponent(range)}`}>
-                  <Button variant="outline" size="icon" className="rounded-xl bg-background/70" aria-label="Export CSV transaksi">
+                  <Button variant="outline" size="icon" className="h-11 w-full rounded-xl bg-background/70" aria-label="Export CSV transaksi">
                     <FileDown className="size-4" />
                   </Button>
                 </a>
               ) : null}
-              <Button variant="outline" size="icon" className="rounded-xl bg-background/70" aria-label="Refresh transaksi" onClick={loadTransactions} disabled={loading}>
+              <Button variant="outline" size="icon" className="h-11 w-full rounded-xl bg-background/70" aria-label="Refresh transaksi" onClick={loadTransactions} disabled={loading}>
                 <RefreshCcw className="size-4" />
               </Button>
             </div>
@@ -218,7 +236,7 @@ export function TransactionsPage() {
       </section>
 
       <Card className="mt-4 overflow-hidden border-border/80 shadow-soft">
-        <CardHeader className="flex flex-col gap-3 border-b border-border/70 p-4 sm:p-5 md:flex-row md:items-center md:justify-between">
+        <CardHeader className="flex flex-col gap-3 border-b border-border/70 bg-secondary/24 p-4 sm:p-5 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
             <CardTitle className="text-lg">Riwayat transaksi</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">{totalCount} transaksi selesai untuk filter aktif.</p>
@@ -323,7 +341,7 @@ export function TransactionsPage() {
             </>
           ) : (
             <div className="p-4 sm:p-5">
-              <EmptyState title="Belum ada transaksi" description="Transaksi paid/final akan muncul di sini." />
+              <EmptyState title="Belum ada transaksi" description="Transaksi paid/final akan muncul di sini setelah pembayaran berhasil." />
             </div>
           )}
         </CardContent>
@@ -589,8 +607,11 @@ function SkeletonRows() {
 
 function EmptyState({ title, description }: { title: string; description: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-border bg-background/60 p-8 text-center">
-      <p className="font-semibold">{title}</p>
+    <div className="rounded-[24px] border border-dashed border-border bg-secondary/24 p-8 text-center">
+      <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-background text-muted-foreground shadow-sm">
+        <ReceiptText className="size-6" />
+      </div>
+      <p className="mt-4 font-semibold">{title}</p>
       <p className="mt-1 text-sm text-muted-foreground">{description}</p>
     </div>
   );

@@ -14,8 +14,10 @@ import { prisma } from "@/lib/prisma";
 import { requireRecentReauth } from "@/lib/reauth-token";
 import {
   findProductForResponse,
+  isInvalidCompareAtPrice,
   normalizeAvailability,
   normalizeBadges,
+  normalizeCompareAtPrice,
   normalizeInt,
   normalizeOptionPresets,
   normalizeProductOptions,
@@ -59,12 +61,20 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     const nextCost =
       body.cost !== undefined || body.costPrice !== undefined ? normalizeInt(body.costPrice ?? body.cost, existing.cost) : existing.cost;
+    const nextPrice = body.price !== undefined ? normalizeInt(body.price, existing.price) : existing.price;
+    if (isInvalidCompareAtPrice(body.compareAtPrice, nextPrice)) {
+      return jsonError("Harga sebelum promo harus lebih besar dari harga jual.", 400);
+    }
+
+    const nextCompareAtPrice =
+      body.compareAtPrice !== undefined ? normalizeCompareAtPrice(body.compareAtPrice, nextPrice) : existing.compareAtPrice;
     const changedFields = [
       body.name !== undefined ? "name" : null,
       body.categoryId !== undefined ? "categoryId" : null,
       body.sku !== undefined ? "sku" : null,
       body.description !== undefined ? "description" : null,
       body.price !== undefined ? "price" : null,
+      body.compareAtPrice !== undefined ? "compareAtPrice" : null,
       body.cost !== undefined || body.costPrice !== undefined ? "cost" : null,
       body.image !== undefined || body.imageUrl !== undefined ? "image" : null,
       body.stock !== undefined ? "stock" : null,
@@ -83,7 +93,8 @@ export async function PATCH(request: Request, context: RouteContext) {
           ...(body.categoryId !== undefined ? { categoryId: stringValue(body.categoryId) } : {}),
           ...(body.sku !== undefined ? { sku: normalizeSku(stringValue(body.sku) || existing.sku) } : {}),
           ...(body.description !== undefined ? { description: stringValue(body.description) } : {}),
-          ...(body.price !== undefined ? { price: normalizeInt(body.price, existing.price) } : {}),
+          ...(body.price !== undefined ? { price: nextPrice } : {}),
+          ...(body.compareAtPrice !== undefined ? { compareAtPrice: nextCompareAtPrice } : {}),
           ...(body.cost !== undefined || body.costPrice !== undefined ? { cost: nextCost } : {}),
           ...(body.image !== undefined || body.imageUrl !== undefined ? { image: stringValue(body.image ?? body.imageUrl) || null } : {}),
           ...(body.stock !== undefined ? { stock: normalizeInt(body.stock, existing.stock) } : {}),

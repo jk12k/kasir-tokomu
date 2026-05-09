@@ -388,6 +388,7 @@ model Product {
   name              String
   description       String
   price             Int
+  compareAtPrice    Int?
   cost              Int                 @default(0)
   image             String?
   badges            String[]            @default([])

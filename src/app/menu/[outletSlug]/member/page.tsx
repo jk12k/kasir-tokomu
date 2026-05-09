@@ -3,6 +3,7 @@ import { PaymentStatus, TransactionStatus } from "@prisma/client";
 import { AlertTriangle, ArrowLeft, QrCode, UserRound } from "lucide-react";
 import { cookies } from "next/headers";
 import { MemberDashboard } from "@/components/menu/member-dashboard";
+import { HumanVerificationGate } from "@/components/security/human-verification";
 import { getMemberAccessByTokens, serializeMemberBalanceLedger, serializeMemberProfile } from "@/lib/member-access";
 import { MEMBER_SESSION_COOKIE_NAME } from "@/lib/member-session";
 import { serializeMemberTopUpTransaction } from "@/lib/member-topup";
@@ -108,24 +109,30 @@ export default async function MemberDashboardPage({ params }: MemberDashboardPag
   const cashierById = new Map(cashiers.map((cashier) => [cashier.id, cashier]));
 
   return (
-    <MemberDashboard
-      outlet={{
-        id: access.outlet.id,
-        slug: access.outlet.slug,
-        name: access.outlet.name
-      }}
-      table={{
-        number: access.table?.number ?? "",
-        name: access.table?.name ?? "Meja"
-      }}
-      member={serializeMemberProfile(access.member)}
-      transactions={transactions.map((transaction) =>
-        serializeTransaction(transaction, transaction.cashierId ? cashierById.get(transaction.cashierId) : null)
-      )}
-      ledger={ledger.map(serializeMemberBalanceLedger)}
-      topUps={topUps.map(serializeMemberTopUpTransaction)}
-      menuSessionExpiresAt={access.menuSession.expiresAt.toISOString()}
-    />
+    <HumanVerificationGate
+      action="member_dashboard"
+      title="Verifikasi member"
+      description="Verifikasi singkat ini menjaga dashboard member dan top up saldo dari request otomatis."
+    >
+      <MemberDashboard
+        outlet={{
+          id: access.outlet.id,
+          slug: access.outlet.slug,
+          name: access.outlet.name
+        }}
+        table={{
+          number: access.table?.number ?? "",
+          name: access.table?.name ?? "Meja"
+        }}
+        member={serializeMemberProfile(access.member)}
+        transactions={transactions.map((transaction) =>
+          serializeTransaction(transaction, transaction.cashierId ? cashierById.get(transaction.cashierId) : null)
+        )}
+        ledger={ledger.map(serializeMemberBalanceLedger)}
+        topUps={topUps.map(serializeMemberTopUpTransaction)}
+        menuSessionExpiresAt={access.menuSession.expiresAt.toISOString()}
+      />
+    </HumanVerificationGate>
   );
 }
 

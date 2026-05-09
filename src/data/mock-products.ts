@@ -241,6 +241,7 @@ export const mockProducts: Product[] = [
     name: "Mango Sparkling Tea",
     description: "Jasmine tea, mango puree, soda, dan lime zest.",
     price: 37000,
+    compareAtPrice: 45000,
     cost: 15500,
     image:
       "https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=900&q=80",
@@ -323,6 +324,7 @@ export const mockProducts: Product[] = [
     name: "Brunch for Two",
     description: "Dua minuman signature, satu rice bowl, satu pasta, dan dessert sharing.",
     price: 189000,
+    compareAtPrice: 225000,
     cost: 93000,
     image:
       "https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=900&q=80",

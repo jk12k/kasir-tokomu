@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { CustomerMenu } from "@/components/menu/customer-menu";
 import { ClearMenuSessionCookie } from "@/components/menu/clear-menu-session-cookie";
+import { HumanVerificationGate } from "@/components/security/human-verification";
 import { getMenuData } from "@/lib/menu-data";
 import { MENU_SESSION_COOKIE_NAME, MENU_SESSION_EXPIRED_CODE } from "@/lib/menu-session";
 
@@ -50,13 +51,19 @@ export default async function MenuPage({ params, searchParams }: MenuPageProps) 
   const { data } = menuResult;
 
   return (
-    <CustomerMenu
-      outlet={data.outlet}
-      table={data.table}
-      categories={data.categories}
-      products={data.products}
-      menuSessionExpiresAt={data.menuSessionExpiresAt}
-    />
+    <HumanVerificationGate
+      action="menu_checkout"
+      title="Verifikasi menu"
+      description="Verifikasi singkat ini hanya diminta saat sesi publik belum dikenali. Setelah lolos, menu dan checkout tetap lancar."
+    >
+      <CustomerMenu
+        outlet={data.outlet}
+        table={data.table}
+        categories={data.categories}
+        products={data.products}
+        menuSessionExpiresAt={data.menuSessionExpiresAt}
+      />
+    </HumanVerificationGate>
   );
 }
 

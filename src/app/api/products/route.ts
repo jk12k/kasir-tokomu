@@ -13,7 +13,9 @@ import { requireAuth } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import {
   findProductForResponse,
+  isInvalidCompareAtPrice,
   normalizeBadges,
+  normalizeCompareAtPrice,
   normalizeInt,
   normalizeOptionPresets,
   normalizeProductOptions,
@@ -76,6 +78,11 @@ export async function POST(request: Request) {
   const name = body.name;
   const categoryId = body.categoryId;
   const price = normalizeInt(body.price, 0);
+  if (isInvalidCompareAtPrice(body.compareAtPrice, price)) {
+    return jsonError("Harga sebelum promo harus lebih besar dari harga jual.", 400);
+  }
+
+  const compareAtPrice = normalizeCompareAtPrice(body.compareAtPrice, price);
   const cost = normalizeInt(body.costPrice ?? body.cost, 0);
   const sku = normalizeSku(body.sku || name);
   const availability = body.soldOut ? ProductAvailability.SOLD_OUT : ProductAvailability.AVAILABLE;
@@ -98,6 +105,7 @@ export async function POST(request: Request) {
           name,
           description: stringValue(body.description),
           price,
+          compareAtPrice,
           cost,
           image,
           badges,

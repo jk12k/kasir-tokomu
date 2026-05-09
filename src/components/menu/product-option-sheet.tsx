@@ -6,6 +6,7 @@ import { Check, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import { AnimatedSection } from "@/components/ui/animated-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ProductPrice } from "@/components/products/product-price";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { CartItem, CartItemModifier, Product, ProductOption } from "@/types/outletmu";
 
@@ -178,7 +179,7 @@ export function ProductOptionSheet({
             <div className="mt-4 rounded-[22px] border border-border/80 bg-secondary/70 p-4">
               <p className="text-sm font-semibold">{product.name}</p>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">{product.description}</p>
-              <p className="mt-3 font-semibold tabular-nums">{formatCurrency(product.price)}</p>
+              <ProductPrice product={product} className="mt-3" showBadge />
             </div>
           </div>
 

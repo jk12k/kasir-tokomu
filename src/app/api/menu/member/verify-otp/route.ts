@@ -17,6 +17,7 @@ import { getMenuSessionTokenFromRequest, menuSessionJsonError, validateMenuSessi
 import { appendMemberSessionCookies, createMemberSessionToken } from "@/lib/member-session";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
+import { requireHumanVerification } from "@/lib/human-verification";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,6 +28,9 @@ const memberAlreadyExistsCode = "MEMBER_ALREADY_EXISTS";
 const memberNotFoundCode = "MEMBER_NOT_FOUND";
 
 export async function POST(request: Request) {
+  const human = requireHumanVerification(request);
+  if (!human.ok) return human.response;
+
   const clientIp = getClientIp(request);
   const limited = checkRateLimit({
     key: rateLimitKey("menu-member-otp-verify", clientIp),

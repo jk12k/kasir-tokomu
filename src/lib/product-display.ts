@@ -22,6 +22,25 @@ export function isBestSellerBadge(value: string) {
   return normalized === "best seller" || normalized === "bestseller";
 }
 
+export function isPromoBadge(value: string) {
+  const normalized = normalizeBadgeText(value);
+  return normalized === "promo" || normalized === "paket hemat";
+}
+
+export function getProductPromo(product: { price: number; compareAtPrice?: number | null; badges?: string[] }) {
+  const compareAtPrice = product.compareAtPrice ?? null;
+  const hasPromoBadge = (product.badges ?? []).some(isPromoBadge);
+  const hasDiscountPrice = typeof compareAtPrice === "number" && compareAtPrice > product.price;
+
+  return {
+    active: hasDiscountPrice,
+    hasPromoBadge: hasPromoBadge || hasDiscountPrice,
+    compareAtPrice: hasDiscountPrice ? compareAtPrice : null,
+    price: product.price,
+    saving: hasDiscountPrice ? compareAtPrice - product.price : 0
+  };
+}
+
 export function productBadgeToneClass(value: string) {
   const normalized = normalizeBadgeText(value);
 

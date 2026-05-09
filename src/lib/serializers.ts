@@ -114,6 +114,7 @@ export function serializeProduct(product: ProductWithOptions, options: Serialize
     name: product.name,
     description: product.description,
     price: product.price,
+    compareAtPrice: product.compareAtPrice,
     image: product.image ?? "",
     badges: product.badges,
     availability: product.availability === "SOLD_OUT" ? "sold-out" : "available",

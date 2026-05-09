@@ -8,6 +8,7 @@ import { ArrowLeft, Chrome, Eye, EyeOff, LockKeyhole, ShieldCheck, Store } from 
 import { Button } from "@/components/ui/button";
 import { PremiumInput } from "@/components/ui/form";
 import { AnimatedSection } from "@/components/ui/animated-section";
+import { HumanVerificationPanel } from "@/components/security/human-verification";
 import { getSafeInternalPath } from "@/lib/safe-callback";
 import { getTwoFactorLoginPath } from "@/lib/two-factor-status";
 
@@ -38,12 +39,17 @@ export function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [humanVerified, setHumanVerified] = useState(false);
 
   const callbackUrl = getSafeInternalPath(rawCallbackUrl, "/dashboard");
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (loading || googleLoading) return;
+    if (!humanVerified) {
+      setError("Selesaikan verifikasi keamanan terlebih dahulu.");
+      return;
+    }
 
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !password.trim()) {
@@ -93,6 +99,10 @@ export function LoginForm() {
 
   const handleGoogleSignIn = async () => {
     if (loading || googleLoading) return;
+    if (!humanVerified) {
+      setError("Selesaikan verifikasi keamanan terlebih dahulu.");
+      return;
+    }
 
     setError("");
     setGoogleLoading(true);
@@ -171,7 +181,7 @@ export function LoginForm() {
               size="lg"
               type="button"
               variant="outline"
-              disabled={loading || googleLoading}
+              disabled={loading || googleLoading || !humanVerified}
               onClick={handleGoogleSignIn}
             >
               <Chrome className="size-4" />
@@ -220,13 +230,22 @@ export function LoginForm() {
               </label>
             </div>
 
+            <HumanVerificationPanel
+              action="login"
+              compact
+              className="mt-5"
+              title="Verifikasi login"
+              description="Cukup sekali untuk sesi ini, lalu login bisa dilanjutkan."
+              onVerified={() => setHumanVerified(true)}
+            />
+
             {error ? (
               <p className="mt-4 rounded-2xl border border-destructive/20 bg-destructive/10 p-3 text-sm leading-6 text-destructive">
                 {error}
               </p>
             ) : null}
 
-            <Button className="mt-5 w-full rounded-2xl shadow-sm" size="lg" type="submit" disabled={loading || googleLoading}>
+            <Button className="mt-5 w-full rounded-2xl shadow-sm" size="lg" type="submit" disabled={loading || googleLoading || !humanVerified}>
               {loading ? "Memproses..." : "Login"}
             </Button>
 

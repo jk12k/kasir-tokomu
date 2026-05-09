@@ -23,10 +23,10 @@ import { ReauthDialog } from "@/components/ui/reauth-dialog";
 import { DataTable, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { ProductPrice } from "@/components/products/product-price";
 import { mockCategories, mockProducts } from "@/data/mock-products";
 import { formatProductBadgeLabel, productBadgeToneClass } from "@/lib/product-display";
 import { hasFreshReauth, withReauthHeader } from "@/lib/reauth-client";
-import { formatCurrency } from "@/lib/utils";
 import type { Category, Product } from "@/types/outletmu";
 
 type ProductsResponse = {
@@ -46,6 +46,7 @@ type ProductForm = {
   categoryId: string;
   sku: string;
   price: string;
+  compareAtPrice: string;
   cost: string;
   stock: string;
   lowStockThreshold: string;
@@ -94,6 +95,7 @@ const createDefaultForm = (): ProductForm => ({
   categoryId: "",
   sku: "",
   price: "",
+  compareAtPrice: "",
   cost: "0",
   stock: "0",
   lowStockThreshold: "5",
@@ -266,6 +268,7 @@ export function ProductManagement() {
       categoryId: product.categoryId,
       sku: product.sku,
       price: String(product.price),
+      compareAtPrice: product.compareAtPrice ? String(product.compareAtPrice) : "",
       cost: String(product.cost ?? 0),
       stock: String(product.stock),
       lowStockThreshold: String(product.lowStockThreshold),
@@ -306,6 +309,7 @@ export function ProductManagement() {
       isActive: form.isActive,
       soldOut: form.soldOut,
       price: Number(form.price),
+      compareAtPrice: form.compareAtPrice.trim() ? Number(form.compareAtPrice) : null,
       ...(canManageCost ? { cost: Number(cost) } : {}),
       stock: Number(form.stock),
       lowStockThreshold: Number(form.lowStockThreshold),
@@ -493,7 +497,9 @@ export function ProductManagement() {
                           </div>
                         </TD>
                         <TD>{categoryById.get(product.categoryId) ?? "Tanpa kategori"}</TD>
-                        <TD className="font-semibold tabular-nums">{formatCurrency(product.price)}</TD>
+                        <TD>
+                          <ProductPrice product={product} size="sm" showBadge />
+                        </TD>
                         <TD className="tabular-nums">{product.stock}</TD>
                         <TD>
                           <div className="flex flex-wrap gap-2">
@@ -572,6 +578,18 @@ export function ProductManagement() {
             value={form.price}
             onChange={(value) => setForm((current) => ({ ...current, price: value }))}
           />
+          <FormField
+            label="Harga sebelum promo"
+            helper="Opsional. Isi lebih besar dari harga dasar untuk menampilkan harga coret dan hemat."
+          >
+            <PremiumInput
+              type="number"
+              min={0}
+              value={form.compareAtPrice}
+              onChange={(event) => setForm((current) => ({ ...current, compareAtPrice: event.target.value }))}
+              placeholder="Contoh: 35000"
+            />
+          </FormField>
           {canManageCost ? (
             <FormField
               label="HPP / Modal per item"
@@ -810,7 +828,7 @@ function ProductMobileCard({
             </Badge>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <MetricPill label="Harga" value={formatCurrency(product.price)} />
+            <MetricPill label="Harga" value={<ProductPrice product={product} size="sm" showBadge showSavings={false} />} />
             <MetricPill label="Stok" value={`${product.stock}`} />
           </div>
         </div>
@@ -837,11 +855,11 @@ function ProductMobileCard({
   );
 }
 
-function MetricPill({ label, value }: { label: string; value: string }) {
+function MetricPill({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="rounded-xl bg-secondary/70 px-3 py-2">
       <p className="text-[11px] font-semibold uppercase text-muted-foreground">{label}</p>
-      <p className="mt-0.5 truncate font-semibold tabular-nums">{value}</p>
+      <div className="mt-0.5 min-w-0 font-semibold tabular-nums">{value}</div>
     </div>
   );
 }

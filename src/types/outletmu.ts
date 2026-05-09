@@ -66,6 +66,7 @@ export type Product = {
   name: string;
   description: string;
   price: number;
+  compareAtPrice?: number | null;
   cost?: number;
   image: string;
   badges: string[];

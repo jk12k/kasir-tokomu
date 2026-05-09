@@ -32,6 +32,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { AnimatedSection } from "@/components/ui/animated-section";
 import { ProductOptionSheet } from "@/components/menu/product-option-sheet";
+import { ProductPrice } from "@/components/products/product-price";
 import { formatProductBadgeLabel, isBestSellerBadge, productBadgeToneClass } from "@/lib/product-display";
 import { cn, formatCurrency } from "@/lib/utils";
 import { useCartStore } from "@/stores/cart-store";
@@ -1017,8 +1018,8 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                     <h3 className="mt-2 line-clamp-2 text-sm font-semibold sm:mt-3 sm:text-lg">{product.name}</h3>
                     <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
                   </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-semibold tabular-nums sm:text-base">{formatCurrency(product.price)}</p>
+                  <div className="flex items-end justify-between gap-3">
+                    <ProductPrice product={product} size="sm" showBadge />
                     <span className="inline-flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition group-hover:scale-105 sm:size-10 sm:rounded-2xl">
                       <Plus className="size-4 sm:size-5" />
                     </span>
@@ -1081,8 +1082,8 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                   <h2 className="line-clamp-2 text-sm font-semibold sm:text-base">{product.name}</h2>
                   <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
                 </div>
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-semibold tabular-nums sm:text-base">{formatCurrency(product.price)}</p>
+                <div className="flex items-end justify-between gap-3">
+                  <ProductPrice product={product} size="sm" showBadge />
                   <Button
                     size="iconSm"
                     className="size-9 rounded-full shadow-sm sm:size-10"

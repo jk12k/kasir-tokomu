@@ -19,6 +19,7 @@ import {
 import { getMenuSessionTokenFromRequest, menuSessionJsonError, validateMenuSession } from "@/lib/menu-session";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
+import { requireHumanVerification } from "@/lib/human-verification";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,6 +32,9 @@ const minFormTimeMs = 2 * 1000;
 const maxOtpPerEmailPerHour = 5;
 
 export async function POST(request: Request) {
+  const human = requireHumanVerification(request);
+  if (!human.ok) return human.response;
+
   const clientIp = getClientIp(request);
   const parsed = await validateJsonBody(request, menuMemberSendOtpSchema);
   if (!parsed.ok) return parsed.response;
