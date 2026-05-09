@@ -7,6 +7,7 @@ import {
   validateJsonBody
 } from "@/lib/api-utils";
 import { tablePatchSchema } from "@/lib/api-validation";
+import { writeAuditLog } from "@/lib/audit-log";
 import { requireAuth } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { buildTableMenuUrl } from "@/lib/qr";
@@ -47,6 +48,19 @@ export async function PATCH(request: Request, context: RouteContext) {
       }
     });
 
+    await writeAuditLog({
+      outletId: auth.user.outletId,
+      userId: auth.user.id,
+      action: "TABLE_UPDATE",
+      entityType: "OutletTable",
+      entityId: table.id,
+      metadata: {
+        tableId: table.id,
+        tableNumber: table.number,
+        changedFields: getTableChangedFields(body)
+      }
+    });
+
     return apiSuccess({
       table: {
         ...serializeTable(table),
@@ -76,6 +90,18 @@ export async function DELETE(_request: Request, context: RouteContext) {
 
     await prisma.outletTable.delete({ where: { id: existing.id } });
 
+    await writeAuditLog({
+      outletId: auth.user.outletId,
+      userId: auth.user.id,
+      action: "TABLE_DELETE",
+      entityType: "OutletTable",
+      entityId: existing.id,
+      metadata: {
+        tableId: existing.id,
+        tableNumber: existing.number
+      }
+    });
+
     return apiSuccess({});
   } catch (error) {
     if (isDatabaseUnavailableError(error)) {
@@ -84,4 +110,20 @@ export async function DELETE(_request: Request, context: RouteContext) {
 
     return jsonError("Gagal menghapus meja.", 500);
   }
+}
+
+function getTableChangedFields(body: {
+  number?: string;
+  name?: string;
+  capacity?: number;
+  area?: string;
+  isActive?: boolean;
+}) {
+  const fields: string[] = [];
+  if (body.number !== undefined) fields.push("number");
+  if (body.name !== undefined) fields.push("name");
+  if (body.capacity !== undefined) fields.push("capacity");
+  if (body.area !== undefined) fields.push("area");
+  if (body.isActive !== undefined) fields.push("isActive");
+  return fields;
 }

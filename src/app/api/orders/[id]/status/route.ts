@@ -112,6 +112,22 @@ export async function PATCH(request: Request, context: RouteContext) {
       });
     }
 
+    if (nextStatus && nextStatus !== order.status && nextStatus !== OrderStatus.CANCELLED) {
+      await writeAuditLog({
+        outletId: auth.user.outletId,
+        userId: auth.user.id,
+        action: "ORDER_STATUS_UPDATE",
+        entityType: "Order",
+        entityId: order.id,
+        metadata: {
+          orderId: order.id,
+          orderCode: order.code,
+          previousStatus: order.status,
+          nextStatus
+        }
+      });
+    }
+
     return apiSuccess({ order: serializeOrder(updated) });
   } catch (error) {
     if (isDatabaseUnavailableError(error)) {

@@ -7,7 +7,7 @@ import {
   validateJsonBody
 } from "@/lib/api-utils";
 import { transactionVoidSchema } from "@/lib/api-validation";
-import { writeAuditLog } from "@/lib/audit-log";
+import { truncateAuditText, writeAuditLog } from "@/lib/audit-log";
 import { requireAuth } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { requireRecentReauth } from "@/lib/reauth-token";
@@ -146,7 +146,12 @@ export async function POST(request: Request, context: RouteContext) {
       entityType: "Transaction",
       entityId: transaction.id,
       message: `Void transaksi ${transaction.order.code}`,
-      metadata: { reason: parsed.data.reason, amount: transaction.amount, orderCode: transaction.order.code }
+      metadata: {
+        transactionId: transaction.id,
+        orderCode: transaction.order.code,
+        total: transaction.amount,
+        reason: truncateAuditText(parsed.data.reason, 180)
+      }
     });
 
     const cashier = transaction.cashierId

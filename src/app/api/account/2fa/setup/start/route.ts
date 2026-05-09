@@ -4,6 +4,7 @@ import {
   isDatabaseUnavailableError,
   jsonError
 } from "@/lib/api-utils";
+import { writeAuditLog } from "@/lib/audit-log";
 import { requireIdentitySession } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import {
@@ -51,6 +52,18 @@ export async function POST(request: Request) {
         twoFactorEnabled: false,
         twoFactorSecret: secret,
         twoFactorConfirmedAt: null
+      }
+    });
+
+    await writeAuditLog({
+      outletId: auth.user.outletId,
+      userId: auth.user.id,
+      action: "TWO_FACTOR_SETUP_STARTED",
+      entityType: "User",
+      entityId: auth.user.id,
+      metadata: {
+        started: true,
+        method: "totp"
       }
     });
 

@@ -7,7 +7,7 @@ import {
   jsonError,
   validateJsonBody
 } from "@/lib/api-utils";
-import { writeAuditLog } from "@/lib/audit-log";
+import { truncateAuditText, writeAuditLog } from "@/lib/audit-log";
 import { requireAuth } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
@@ -99,7 +99,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         previousVerificationStatus: attendance.verificationStatus,
         nextVerificationStatus: nextStatus,
         verifiedAt: verifiedAt.toISOString(),
-        ...(nextStatus === AttendanceVerificationStatus.REJECTED ? { reason } : {})
+        ...(nextStatus === AttendanceVerificationStatus.REJECTED ? { reason: truncateAuditText(reason, 180) } : {})
       }
     });
 
