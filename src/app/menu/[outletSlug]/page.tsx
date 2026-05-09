@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { CustomerMenu } from "@/components/menu/customer-menu";
 import { ClearMenuSessionCookie } from "@/components/menu/clear-menu-session-cookie";
 import { HumanVerificationGate } from "@/components/security/human-verification";
+import { isTurnstileConfigured } from "@/lib/human-verification";
 import { getMenuData } from "@/lib/menu-data";
 import { MENU_SESSION_COOKIE_NAME, MENU_SESSION_EXPIRED_CODE } from "@/lib/menu-session";
 
@@ -49,6 +50,19 @@ export default async function MenuPage({ params, searchParams }: MenuPageProps) 
   }
 
   const { data } = menuResult;
+  const menu = (
+    <CustomerMenu
+      outlet={data.outlet}
+      table={data.table}
+      categories={data.categories}
+      products={data.products}
+      menuSessionExpiresAt={data.menuSessionExpiresAt}
+    />
+  );
+
+  if (!isTurnstileConfigured()) {
+    return menu;
+  }
 
   return (
     <HumanVerificationGate
@@ -56,13 +70,7 @@ export default async function MenuPage({ params, searchParams }: MenuPageProps) 
       title="Verifikasi menu"
       description="Verifikasi singkat ini hanya diminta saat sesi publik belum dikenali. Setelah lolos, menu dan checkout tetap lancar."
     >
-      <CustomerMenu
-        outlet={data.outlet}
-        table={data.table}
-        categories={data.categories}
-        products={data.products}
-        menuSessionExpiresAt={data.menuSessionExpiresAt}
-      />
+      {menu}
     </HumanVerificationGate>
   );
 }

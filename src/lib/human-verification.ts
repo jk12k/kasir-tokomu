@@ -6,6 +6,7 @@ export const HUMAN_VERIFICATION_COOKIE_NAME = "tokomu_human_verified";
 
 const defaultHumanVerificationTtlSeconds = 24 * 60 * 60;
 const siteverifyUrl = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+let missingTurnstileWarningLogged = false;
 
 type TurnstileSiteverifyResponse = {
   success: boolean;
@@ -20,14 +21,22 @@ export type HumanVerificationStatus = {
   enabled: boolean;
   verified: boolean;
   ttlSeconds: number;
+  siteKey?: string;
 };
 
 export function getHumanVerificationStatus(request: Request): HumanVerificationStatus {
+  const enabled = isHumanVerificationEnabled();
+
   return {
-    enabled: isHumanVerificationEnabled(),
+    enabled,
     verified: hasValidHumanVerificationCookie(request),
-    ttlSeconds: getHumanVerificationTtlSeconds()
+    ttlSeconds: getHumanVerificationTtlSeconds(),
+    ...(enabled ? { siteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() } : {})
   };
+}
+
+export function isTurnstileConfigured() {
+  return Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()) && Boolean(process.env.TURNSTILE_SECRET_KEY?.trim());
 }
 
 export async function verifyHumanToken({
@@ -151,8 +160,12 @@ export function hasValidHumanVerificationCookie(request: Request) {
 
 export function isHumanVerificationEnabled() {
   if (process.env.HUMAN_VERIFICATION_DISABLED === "true") return false;
-  if (process.env.NODE_ENV !== "production" && !process.env.TURNSTILE_SECRET_KEY) return false;
-  return true;
+  const configured = isTurnstileConfigured();
+  if (!configured && process.env.NODE_ENV !== "test" && !missingTurnstileWarningLogged) {
+    missingTurnstileWarningLogged = true;
+    console.warn("Turnstile human verification is bypassed because NEXT_PUBLIC_TURNSTILE_SITE_KEY or TURNSTILE_SECRET_KEY is not configured.");
+  }
+  return configured;
 }
 
 function createHumanVerificationCookieValue() {

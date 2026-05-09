@@ -48,8 +48,6 @@ declare global {
   }
 }
 
-const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
-
 export function HumanVerificationPanel({
   action,
   title = "Verifikasi keamanan",
@@ -62,12 +60,13 @@ export function HumanVerificationPanel({
   const widgetIdRef = useRef<string | null>(null);
   const [state, setState] = useState<VerificationState>("checking");
   const [message, setMessage] = useState("Memeriksa status verifikasi...");
+  const [siteKey, setSiteKey] = useState("");
 
   useEffect(() => {
     let active = true;
 
     fetch("/api/human-verification/status", { cache: "no-store" })
-      .then((response) => response.json() as Promise<{ enabled?: boolean; verified?: boolean }>)
+      .then((response) => response.json() as Promise<{ enabled?: boolean; verified?: boolean; siteKey?: string }>)
       .then((data) => {
         if (!active) return;
         if (data.verified || data.enabled === false) {
@@ -75,11 +74,12 @@ export function HumanVerificationPanel({
           setMessage("Perangkat sudah terverifikasi.");
           return;
         }
-        if (!turnstileSiteKey) {
-          setState("setup");
-          setMessage("Turnstile belum dikonfigurasi. Isi site key dan secret di environment.");
+        if (!data.siteKey) {
+          setState("verified");
+          setMessage("Perangkat sudah terverifikasi.");
           return;
         }
+        setSiteKey(data.siteKey);
         setState("ready");
         setMessage("Selesaikan verifikasi untuk melanjutkan.");
       })
@@ -127,7 +127,7 @@ export function HumanVerificationPanel({
   }, [action]);
 
   useEffect(() => {
-    if (state !== "ready" || !containerRef.current || widgetIdRef.current || !turnstileSiteKey) return;
+    if (state !== "ready" || !containerRef.current || widgetIdRef.current || !siteKey) return;
     let cancelled = false;
 
     loadTurnstileScript()
@@ -136,7 +136,7 @@ export function HumanVerificationPanel({
         window.turnstile.ready(() => {
           if (cancelled || !window.turnstile || !containerRef.current || widgetIdRef.current) return;
           widgetIdRef.current = window.turnstile.render(containerRef.current, {
-            sitekey: turnstileSiteKey,
+            sitekey: siteKey,
             action,
             theme: "auto",
             size: compact ? "compact" : "flexible",
@@ -161,7 +161,7 @@ export function HumanVerificationPanel({
     return () => {
       cancelled = true;
     };
-  }, [action, compact, handleToken, state]);
+  }, [action, compact, handleToken, siteKey, state]);
 
   useEffect(() => {
     return () => {
@@ -174,8 +174,8 @@ export function HumanVerificationPanel({
 
   function retry() {
     if (state === "setup") return;
-    setState(turnstileSiteKey ? "ready" : "setup");
-    setMessage(turnstileSiteKey ? "Selesaikan verifikasi untuk melanjutkan." : "Turnstile belum dikonfigurasi.");
+    setState(siteKey ? "ready" : "verified");
+    setMessage(siteKey ? "Selesaikan verifikasi untuk melanjutkan." : "Perangkat sudah terverifikasi.");
     if (widgetIdRef.current) window.turnstile?.reset(widgetIdRef.current);
   }
 
