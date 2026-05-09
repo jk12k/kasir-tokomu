@@ -42,19 +42,45 @@ export function SubscriptionPlans() {
         <Card className="min-w-0 overflow-hidden rounded-[30px] border-primary/15 shadow-soft">
           <CardContent className="p-0">
             <div className="bg-gradient-to-br from-primary via-primary to-primary/90 p-5 text-primary-foreground sm:p-6">
-              <div className="flex min-w-0 flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0 flex-1">
-                  <Badge className="bg-white/14 px-3 py-1 text-[11px] text-white shadow-none ring-1 ring-white/15">Paket aktif outlet</Badge>
+              <div className="flex min-w-0 flex-col gap-5 lg:flex-row lg:items-stretch lg:gap-6">
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+                    <Badge className="bg-white/14 px-3 py-1 text-[11px] text-white shadow-none ring-1 ring-white/15">
+                      Paket aktif outlet
+                    </Badge>
+                    <Badge className="inline-flex h-9 w-fit shrink-0 items-center gap-2 rounded-full bg-white px-3.5 text-primary shadow-sm ring-1 ring-white/70 lg:hidden">
+                      <span className="size-2 rounded-full bg-success" />
+                      Aktif
+                    </Badge>
+                  </div>
                   <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-[1.7rem]">POS Basic</h2>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-primary-foreground/80">
                     Paket operasional inti untuk kasir, QR menu, order center, dapur, inventory,
                     dan laporan dasar outlet.
                   </p>
                 </div>
-                <Badge className="inline-flex h-9 w-fit shrink-0 items-center gap-2 rounded-full bg-white px-3.5 text-primary shadow-sm ring-1 ring-white/70">
-                  <span className="size-2 rounded-full bg-success" />
-                  Aktif
-                </Badge>
+                <div className="hidden min-w-0 flex-col gap-3 rounded-[22px] bg-white/10 p-4 ring-1 ring-white/15 lg:flex lg:w-[260px] xl:w-[300px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-primary-foreground/75">
+                      Termasuk di paket
+                    </span>
+                    <Badge className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-white px-2.5 text-xs text-primary shadow-sm">
+                      <span className="size-1.5 rounded-full bg-success" />
+                      Aktif
+                    </Badge>
+                  </div>
+                  <ul className="flex min-w-0 flex-wrap gap-1.5">
+                    {activeFeatures.slice(0, 6).map((feature) => (
+                      <li
+                        key={feature}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-1 text-[11px] font-medium text-white ring-1 ring-white/15"
+                      >
+                        <Check className="size-3" />
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </div>
             <div className="grid min-w-0 gap-3 p-3 sm:grid-cols-2 sm:p-4 xl:grid-cols-4">
