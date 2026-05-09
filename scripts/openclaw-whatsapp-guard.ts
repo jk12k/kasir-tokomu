@@ -1,7 +1,13 @@
-import { spawnSync } from "node:child_process";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { loadProjectEnv } from "./lib/load-project-env.js";
+
+loadProjectEnv();
+
 import process from "node:process";
+import {
+  disconnectTokomuPrisma,
+  runTokomuReport,
+  type ParsedCommand
+} from "./lib/tokomu-report.js";
 
 const FALLBACK_REFUSAL =
   "Maaf, saya hanya bisa membantu laporan Tokomu POS seperti omzet, stok, transaksi, produk terlaris, dan absensi.";
@@ -13,22 +19,28 @@ const REPORT_ERROR_MESSAGE =
 type SimpleArg = "help" | "low-stock" | "stock-available";
 type RangeReport = "report" | "revenue" | "transactions" | "profit" | "top-products";
 type RangeKey = "today" | "7d" | "30d";
-type ReportCommand =
-  | { kind: "simple"; args: [SimpleArg] }
-  | { kind: "range"; args: [RangeReport, RangeKey] };
-
-const ALLOWED_SIMPLE: readonly SimpleArg[] = ["help", "low-stock", "stock-available"];
-const ALLOWED_RANGE_REPORTS: readonly RangeReport[] = [
-  "report",
-  "revenue",
-  "transactions",
-  "profit",
-  "top-products"
-];
-const ALLOWED_RANGE_KEYS: readonly RangeKey[] = ["today", "7d", "30d"];
 
 const MAX_INPUT_LENGTH = 400;
-const REPORT_TIMEOUT_MS = 45_000;
+
+function debug(event: string, detail: Record<string, unknown> = {}): void {
+  if (process.env.TOKOMU_WA_DEBUG !== "1") return;
+  try {
+    const safe: Record<string, unknown> = { event };
+    for (const [key, value] of Object.entries(detail)) {
+      if (value === undefined) continue;
+      if (typeof value === "string") {
+        safe[key] = value.slice(0, 120);
+      } else if (typeof value === "number" || typeof value === "boolean" || value === null) {
+        safe[key] = value;
+      } else {
+        safe[key] = String(value).slice(0, 120);
+      }
+    }
+    process.stderr.write(`[tokomu-wa-guard] ${JSON.stringify(safe)}\n`);
+  } catch {
+    // ignore logging failure
+  }
+}
 
 function normalize(input: string): string {
   if (!input) return "";
@@ -99,7 +111,10 @@ const REPORT_SYNONYMS: readonly { pattern: RegExp; report: RangeReport; defaultR
   }
 ];
 
-function matchReport(message: string): ReportCommand | null {
+function matchReport(message: string):
+  | { kind: "simple"; args: [SimpleArg] }
+  | { kind: "range"; args: [RangeReport, RangeKey] }
+  | null {
   if (matchHelp(message)) return { kind: "simple", args: ["help"] };
   if (matchLowStock(message)) return { kind: "simple", args: ["low-stock"] };
   if (matchStockAvailable(message)) return { kind: "simple", args: ["stock-available"] };
@@ -110,7 +125,6 @@ function matchReport(message: string): ReportCommand | null {
       return { kind: "range", args: [matcher.report, range] };
     }
   }
-
   return null;
 }
 
@@ -118,48 +132,13 @@ function matchAttendanceText(message: string): boolean {
   return /\babsen(si)?\b|\bstaff\s+(masuk|pulang)\b|\bclock[-\s]?(in|out)\b|\bdaftar\s+wajah\b/.test(message);
 }
 
-function isSafeArg(value: string): boolean {
-  return (
-    (ALLOWED_SIMPLE as readonly string[]).includes(value) ||
-    (ALLOWED_RANGE_REPORTS as readonly string[]).includes(value) ||
-    (ALLOWED_RANGE_KEYS as readonly string[]).includes(value)
-  );
-}
-
-function getProjectRoot(): string {
-  try {
-    const here = dirname(fileURLToPath(import.meta.url));
-    return resolve(here, "..");
-  } catch {
-    return "/home/Jaki/kasir";
+function toParsedCommand(
+  match: { kind: "simple"; args: [SimpleArg] } | { kind: "range"; args: [RangeReport, RangeKey] }
+): ParsedCommand {
+  if (match.kind === "simple") {
+    return { kind: match.args[0] };
   }
-}
-
-function runReport(command: ReportCommand): string {
-  for (const arg of command.args) {
-    if (!isSafeArg(arg)) return REPORT_ERROR_MESSAGE;
-  }
-
-  const safeArgs = [...command.args] as string[];
-  const result = spawnSync(
-    "npm",
-    ["run", "outletmu:report", "--silent", "--", ...safeArgs],
-    {
-      cwd: getProjectRoot(),
-      env: process.env,
-      encoding: "utf8",
-      timeout: REPORT_TIMEOUT_MS,
-      shell: false,
-      stdio: ["ignore", "pipe", "pipe"]
-    }
-  );
-
-  if (result.error || typeof result.status !== "number" || result.status !== 0) {
-    return REPORT_ERROR_MESSAGE;
-  }
-  const stdout = (result.stdout ?? "").trim();
-  if (!stdout) return REPORT_ERROR_MESSAGE;
-  return stdout;
+  return { kind: "range", report: match.args[0], rangeKey: match.args[1] };
 }
 
 function reply(text: string): void {
@@ -202,25 +181,50 @@ async function main(): Promise<void> {
     const raw = envInput || stdinInput || argvInput;
     const message = normalize(raw);
 
+    debug("received", { length: raw.length, normalized: message, cwd: process.cwd() });
+
     if (!message) {
       reply(FALLBACK_REFUSAL);
       return;
     }
 
-    const report = matchReport(message);
-    if (report) {
-      reply(runReport(report));
+    const match = matchReport(message);
+    if (match) {
+      const parsed = toParsedCommand(match);
+      debug("intent", {
+        kind: parsed.kind,
+        ...(parsed.kind === "range"
+          ? { report: parsed.report, range: parsed.rangeKey }
+          : {})
+      });
+
+      try {
+        const output = await runTokomuReport(parsed);
+        reply(output);
+      } catch (error) {
+        debug("report-error", {
+          message: error instanceof Error ? error.message : String(error)
+        });
+        reply(REPORT_ERROR_MESSAGE);
+      }
       return;
     }
 
     if (matchAttendanceText(message)) {
+      debug("intent", { kind: "attendance-hint" });
       reply(ATTENDANCE_PHOTO_HINT);
       return;
     }
 
+    debug("intent", { kind: "refusal" });
     reply(FALLBACK_REFUSAL);
-  } catch {
+  } catch (error) {
+    debug("fatal", {
+      message: error instanceof Error ? error.message : String(error)
+    });
     reply(REPORT_ERROR_MESSAGE);
+  } finally {
+    await disconnectTokomuPrisma();
   }
 }
 
