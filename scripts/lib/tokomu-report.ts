@@ -280,7 +280,10 @@ async function buildProfitReport(outlet: OutletContext, range: Range) {
   const hasIncompleteCost = items.some((item) => Math.max(0, item.totalCost ?? 0) <= 0 && Math.max(0, item.unitCost ?? 0) <= 0);
   const totalCost = sumOrderItemCost(items);
   const grossProfit = revenue - totalCost;
-  const margin = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
+  const operationalExpenses = await getOperationalExpenses(outlet.id, range);
+  const netProfit = grossProfit - operationalExpenses;
+  const grossMargin = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
+  const netMargin = revenue > 0 ? (netProfit / revenue) * 100 : 0;
 
   const lines = [
     `Laba Bersih Tokomu — ${range.title}`,
@@ -291,23 +294,51 @@ async function buildProfitReport(outlet: OutletContext, range: Range) {
   ];
 
   if (!transactions.length) {
-    lines.push("HPP/modal terhitung: Rp0", "Estimasi laba kotor: Rp0", "Estimasi laba bersih: Rp0", "Margin: 0%");
+    lines.push(
+      "HPP/modal terhitung: Rp0",
+      "Estimasi laba kotor: Rp0",
+      `Biaya operasional: ${formatIdr(operationalExpenses)}`,
+      `Estimasi laba bersih: ${formatIdr(-operationalExpenses)}`,
+      "Margin kotor: 0%"
+    );
     return lines.join("\n");
   }
 
   if (!items.length || hasIncompleteCost) {
-    lines.push("", "Laba bersih belum bisa dihitung akurat karena data HPP/modal produk belum lengkap.");
+    lines.push(
+      "",
+      `Biaya operasional: ${formatIdr(operationalExpenses)}`,
+      "Laba bersih belum bisa dihitung akurat karena data HPP/modal produk belum lengkap."
+    );
     return lines.join("\n");
   }
 
   lines.push(
     `HPP/modal terhitung: ${formatIdr(totalCost)}`,
     `Estimasi laba kotor: ${formatIdr(grossProfit)}`,
-    `Estimasi laba bersih: ${formatIdr(grossProfit)} (belum termasuk biaya operasional)`,
-    `Margin: ${formatPercent(margin)}`
+    `Biaya operasional: ${formatIdr(operationalExpenses)}`,
+    `Estimasi laba bersih: ${formatIdr(netProfit)}`,
+    `Margin kotor: ${formatPercent(grossMargin)}`,
+    `Margin bersih: ${formatPercent(netMargin)}`
   );
 
   return lines.join("\n");
+}
+
+async function getOperationalExpenses(outletId: string, range: Pick<Range, "start" | "end">): Promise<number> {
+  try {
+    const aggregate = await prisma.expense.aggregate({
+      where: {
+        outletId,
+        deletedAt: null,
+        date: { gte: range.start, lt: range.end }
+      },
+      _sum: { amount: true }
+    });
+    return aggregate._sum.amount ?? 0;
+  } catch {
+    return 0;
+  }
 }
 
 async function buildTopProductsReport(outlet: OutletContext, range: Range) {
