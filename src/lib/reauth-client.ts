@@ -2,6 +2,8 @@
 
 export const REAUTH_TOKEN_KEY = "poskasir.reauthToken";
 export const REAUTH_UNTIL_KEY = "poskasir.reauthUntil";
+export const REAUTH_REQUIRED_KEY = "tokomu:reauth-required";
+export const REAUTH_LOCKED_AT_KEY = "tokomu:reauth-locked-at";
 
 export function getStoredReauthToken() {
   if (typeof window === "undefined") return "";
@@ -22,6 +24,7 @@ export function storeReauthSession(token: string, reauthUntil: string) {
   const expiresAt = new Date(reauthUntil).getTime();
   window.sessionStorage.setItem(REAUTH_TOKEN_KEY, token);
   window.sessionStorage.setItem(REAUTH_UNTIL_KEY, String(expiresAt));
+  clearReauthLock();
 }
 
 export function clearReauthSession() {
@@ -33,6 +36,23 @@ export function clearReauthSession() {
 export function withReauthHeader(headers: HeadersInit = {}) {
   const token = getStoredReauthToken();
   return token ? { ...headers, "x-reauth-token": token } : headers;
+}
+
+export function isReauthLockRequired() {
+  if (typeof window === "undefined") return false;
+  return window.localStorage.getItem(REAUTH_REQUIRED_KEY) === "1";
+}
+
+export function setReauthLock(timestamp = Date.now()) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(REAUTH_REQUIRED_KEY, "1");
+  window.localStorage.setItem(REAUTH_LOCKED_AT_KEY, String(timestamp));
+}
+
+export function clearReauthLock() {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(REAUTH_REQUIRED_KEY);
+  window.localStorage.removeItem(REAUTH_LOCKED_AT_KEY);
 }
 
 export const LAST_ACTIVITY_KEY = "poskasir.lastActivityAt";

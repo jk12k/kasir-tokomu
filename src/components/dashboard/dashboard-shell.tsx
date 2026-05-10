@@ -30,10 +30,13 @@ import { Button } from "@/components/ui/button";
 import { ReauthDialog } from "@/components/ui/reauth-dialog";
 import { ThemeToggle } from "@/components/dashboard/theme-toggle";
 import {
+  clearReauthLock,
   clearReauthSession,
   clearStoredLastActivity,
   getStoredLastActivity,
   getStoredReauthUntil,
+  isReauthLockRequired,
+  setReauthLock,
   setStoredLastActivity
 } from "@/lib/reauth-client";
 import { roleHome } from "@/lib/route-access";
@@ -75,6 +78,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const quickLink = role === "KITCHEN" ? { href: "/kitchen", label: "Kitchen" } : { href: "/pos", label: "POS" };
 
   const handleLogout = () => {
+    clearReauthLock();
     clearReauthSession();
     clearStoredLastActivity();
     signOut({ callbackUrl: "/login" });
@@ -141,17 +145,32 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     const checkIntervalMs = 30 * 1000;
     let timeout: number | undefined;
 
+    const showIdleReauth = () => {
+      clearReauthSession();
+      setIdleReauthOpen(true);
+    };
+
     const triggerIdleIfStale = () => {
+      if (isReauthLockRequired()) {
+        showIdleReauth();
+        return;
+      }
+
       const last = getStoredLastActivity();
       if (last > 0 && Date.now() - last > idleMs) {
         if (getStoredReauthUntil() <= Date.now()) {
-          clearReauthSession();
-          setIdleReauthOpen(true);
+          setReauthLock();
+          showIdleReauth();
         }
       }
     };
 
     const bumpActivity = () => {
+      if (isReauthLockRequired()) {
+        showIdleReauth();
+        return;
+      }
+
       setStoredLastActivity();
       if (timeout) window.clearTimeout(timeout);
       timeout = window.setTimeout(triggerIdleIfStale, idleMs);
@@ -159,7 +178,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
     // On mount: kalau sudah lama idle sebelum refresh, langsung trigger modal
     triggerIdleIfStale();
-    if (getStoredLastActivity() === 0) {
+    if (!isReauthLockRequired() && getStoredLastActivity() === 0) {
       setStoredLastActivity();
     }
     if (timeout) window.clearTimeout(timeout);
@@ -307,6 +326,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           handleLogout();
         }}
         onVerified={() => {
+          clearReauthLock();
           setStoredLastActivity();
           setIdleReauthOpen(false);
         }}
