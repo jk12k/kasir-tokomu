@@ -29,7 +29,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ReauthDialog } from "@/components/ui/reauth-dialog";
 import { ThemeToggle } from "@/components/dashboard/theme-toggle";
-import { clearReauthSession, getStoredReauthUntil } from "@/lib/reauth-client";
+import {
+  clearReauthSession,
+  clearStoredLastActivity,
+  getStoredLastActivity,
+  getStoredReauthUntil,
+  setStoredLastActivity
+} from "@/lib/reauth-client";
 import { roleHome } from "@/lib/route-access";
 import { getTwoFactorLoginPath } from "@/lib/two-factor-status";
 import { cn } from "@/lib/utils";
@@ -70,6 +76,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   const handleLogout = () => {
     clearReauthSession();
+    clearStoredLastActivity();
     signOut({ callbackUrl: "/login" });
   };
 
@@ -131,25 +138,48 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const idleMs = 15 * 60 * 1000;
+    const checkIntervalMs = 30 * 1000;
     let timeout: number | undefined;
 
-    const armTimer = () => {
-      if (timeout) window.clearTimeout(timeout);
-      timeout = window.setTimeout(() => {
+    const triggerIdleIfStale = () => {
+      const last = getStoredLastActivity();
+      if (last > 0 && Date.now() - last > idleMs) {
         if (getStoredReauthUntil() <= Date.now()) {
           clearReauthSession();
           setIdleReauthOpen(true);
         }
-      }, idleMs);
+      }
     };
 
+    const bumpActivity = () => {
+      setStoredLastActivity();
+      if (timeout) window.clearTimeout(timeout);
+      timeout = window.setTimeout(triggerIdleIfStale, idleMs);
+    };
+
+    // On mount: kalau sudah lama idle sebelum refresh, langsung trigger modal
+    triggerIdleIfStale();
+    if (getStoredLastActivity() === 0) {
+      setStoredLastActivity();
+    }
+    if (timeout) window.clearTimeout(timeout);
+    timeout = window.setTimeout(triggerIdleIfStale, idleMs);
+
     const events = ["mousemove", "keydown", "pointerdown", "touchstart", "scroll"];
-    events.forEach((event) => window.addEventListener(event, armTimer, { passive: true }));
-    armTimer();
+    events.forEach((event) => window.addEventListener(event, bumpActivity, { passive: true }));
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") triggerIdleIfStale();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    const interval = window.setInterval(triggerIdleIfStale, checkIntervalMs);
 
     return () => {
       if (timeout) window.clearTimeout(timeout);
-      events.forEach((event) => window.removeEventListener(event, armTimer));
+      window.clearInterval(interval);
+      events.forEach((event) => window.removeEventListener(event, bumpActivity));
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 
@@ -276,7 +306,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         onCancel={() => {
           handleLogout();
         }}
-        onVerified={() => setIdleReauthOpen(false)}
+        onVerified={() => {
+          setStoredLastActivity();
+          setIdleReauthOpen(false);
+        }}
       />
     </div>
   );

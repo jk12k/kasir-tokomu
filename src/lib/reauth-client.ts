@@ -34,3 +34,22 @@ export function withReauthHeader(headers: HeadersInit = {}) {
   const token = getStoredReauthToken();
   return token ? { ...headers, "x-reauth-token": token } : headers;
 }
+
+export const LAST_ACTIVITY_KEY = "poskasir.lastActivityAt";
+
+export function getStoredLastActivity() {
+  if (typeof window === "undefined") return 0;
+  const raw = window.localStorage.getItem(LAST_ACTIVITY_KEY);
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+export function setStoredLastActivity(timestamp = Date.now()) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(LAST_ACTIVITY_KEY, String(timestamp));
+}
+
+export function clearStoredLastActivity() {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(LAST_ACTIVITY_KEY);
+}
