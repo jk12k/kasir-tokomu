@@ -38,8 +38,8 @@ export function SubscriptionPlans() {
         }
       />
 
-      <section className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,780px)_320px] xl:grid-cols-[minmax(0,840px)_360px] 2xl:grid-cols-[minmax(0,900px)_400px]">
-        <Card className="min-w-0 w-full overflow-hidden rounded-[30px] border-primary/15 shadow-soft lg:max-w-[760px] xl:max-w-[820px]">
+      <section className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
+        <Card className="min-w-0 w-full overflow-hidden rounded-[30px] border-primary/15 shadow-soft">
           <CardContent className="p-0">
             <div className="bg-gradient-to-br from-primary via-primary to-primary/90 p-5 text-primary-foreground sm:p-6">
               <div className="flex min-w-0 flex-wrap items-start justify-between gap-4">
@@ -95,8 +95,8 @@ export function SubscriptionPlans() {
         </Card>
       </section>
 
-      <section className="mt-4 grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,780px)_320px] xl:grid-cols-[minmax(0,840px)_360px] 2xl:grid-cols-[minmax(0,900px)_400px]">
-        <Card className="min-w-0 w-full rounded-[30px] shadow-soft lg:max-w-[760px] xl:max-w-[820px]">
+      <section className="mt-4 grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
+        <Card className="min-w-0 w-full rounded-[30px] shadow-soft">
           <CardHeader className="p-4 pb-2 sm:p-5 sm:pb-3">
             <CardTitle>Fitur aktif dalam paket ini</CardTitle>
             <p className="text-sm text-muted-foreground">Fitur yang bisa digunakan outlet saat ini.</p>

@@ -276,7 +276,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </span>
             <span>
               <span className="block text-base font-semibold leading-tight">Outletmu</span>
-              <span className="block text-xs font-medium text-muted-foreground">POS Basic</span>
+              <span className="block text-xs font-medium text-muted-foreground">POS Cafe & Resto</span>
             </span>
           </Link>
           <Button className="xl:hidden" variant="ghost" size="icon" aria-label="Tutup navigasi" onClick={() => setOpen(false)}>
