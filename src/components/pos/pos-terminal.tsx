@@ -353,7 +353,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
 
   return (
     <>
-      <div className="w-full min-w-0 max-w-full overflow-x-hidden px-3 sm:px-0 lg:overflow-visible">
+      <div className="w-full min-w-0 max-w-full overflow-x-hidden px-3 sm:px-0 xl:overflow-visible">
         <div className="mb-3 flex min-w-0 flex-col gap-2 sm:mb-6 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div className="min-w-0 max-w-3xl">
             <Badge className="mb-2 sm:mb-3">Kasir manual</Badge>
@@ -364,7 +364,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           </div>
         </div>
 
-        <section className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_420px]">
+        <section className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-8">
           <div className="min-w-0 space-y-4">
             <div className="hidden gap-3 2xl:grid 2xl:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card p-4 shadow-soft dark:border-white/10">
@@ -445,7 +445,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
               </CardContent>
             </Card>
 
-          <div className="!mt-5 grid min-w-0 grid-cols-1 gap-3 pb-[calc(11rem+env(safe-area-inset-bottom))] sm:gap-4 md:grid-cols-2 lg:pb-0 xl:grid-cols-3 xl:gap-5">
+          <div className="!mt-5 grid min-w-0 grid-cols-1 gap-3 pb-[calc(11rem+env(safe-area-inset-bottom))] sm:gap-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-5 xl:pb-0">
             {filteredProducts.map((product) => {
               const quantityInCart = productCartQuantities.get(product.id) ?? 0;
               const soldOut = product.availability === "sold-out";
@@ -519,8 +519,9 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           </div>
         </div>
 
-        <aside className="hidden min-w-0 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto">
-          <Card>
+        <aside className="hidden min-w-0 xl:block xl:self-start">
+          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
+            <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-3 p-4">
               <div>
                 <CardTitle className="text-base">Keranjang kasir</CardTitle>
@@ -652,12 +653,13 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
               </Button>
             </div>
             </CardContent>
-          </Card>
+            </Card>
+          </div>
         </aside>
         </section>
       </div>
       {cart.length ? (
-        <div className="fixed bottom-3 left-3 right-3 z-50 mx-auto max-w-md lg:hidden">
+        <div className="fixed bottom-3 left-3 right-3 z-50 mx-auto max-w-md xl:hidden">
           <div className="rounded-2xl border border-primary/20 bg-card/94 p-3 shadow-panel backdrop-blur-xl">
             <div className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2 sm:gap-2.5">
@@ -695,7 +697,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
       ) : null}
 
       {mobileCartOpen ? (
-        <div className="premium-dim fixed inset-0 z-40 flex items-end backdrop-blur-[2px] lg:hidden">
+        <div className="premium-dim fixed inset-0 z-40 flex items-end backdrop-blur-[2px] xl:hidden">
           <div className="max-h-[calc(92dvh-env(safe-area-inset-bottom))] w-full overflow-auto rounded-t-[28px] border border-border bg-popover shadow-panel">
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-popover/96 p-4">
               <div>
@@ -784,7 +786,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
         </div>
       ) : null}
       {lastOrder && !cart.length ? (
-        <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 rounded-2xl border border-success/20 bg-card/94 p-3 shadow-panel backdrop-blur-xl lg:hidden">
+        <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 rounded-2xl border border-success/20 bg-card/94 p-3 shadow-panel backdrop-blur-xl xl:hidden">
           <p className="text-sm font-semibold text-success">
             {lastOrder.paymentStatus === "paid"
               ? `Transaksi ${lastOrder.code} berhasil.`
