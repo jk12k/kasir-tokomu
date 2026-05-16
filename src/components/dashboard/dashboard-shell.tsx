@@ -217,16 +217,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               height={395}
               priority
               sizes="132px"
-              className="h-7 w-auto object-contain dark:hidden"
-            />
-            <Image
-              src="/branding/outletmu-full-dark.png"
-              alt="Outletmu"
-              width={1889}
-              height={384}
-              priority
-              sizes="132px"
-              className="hidden h-7 w-auto object-contain dark:block"
+              className="h-7 w-auto object-contain"
             />
           </Link>
         </div>
@@ -263,16 +254,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 height={395}
                 priority
                 sizes="168px"
-                className="h-8 w-auto object-contain dark:hidden"
-              />
-              <Image
-                src="/branding/outletmu-full-dark.png"
-                alt="Outletmu"
-                width={1889}
-                height={384}
-                priority
-                sizes="168px"
-                className="hidden h-8 w-auto object-contain dark:block"
+                className="h-8 w-auto object-contain"
               />
               <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">POS Cafe & Resto</span>
             </span>

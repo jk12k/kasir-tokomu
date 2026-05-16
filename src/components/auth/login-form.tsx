@@ -133,16 +133,7 @@ export function LoginForm() {
                 height={395}
                 priority
                 sizes="180px"
-                className="h-9 w-auto object-contain dark:hidden"
-              />
-              <Image
-                src="/branding/outletmu-full-dark.png"
-                alt="Outletmu"
-                width={1889}
-                height={384}
-                priority
-                sizes="180px"
-                className="hidden h-9 w-auto object-contain dark:block"
+                className="h-9 w-auto object-contain"
               />
               <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Akses akun</span>
             </span>

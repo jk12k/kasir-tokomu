@@ -31,7 +31,7 @@ type EmailLogoVariant = {
   width: number;
 };
 
-const MEMBER_OTP_EMAIL_LOGO_FILE = "outletmu-full-dark.png";
+const MEMBER_OTP_EMAIL_LOGO_FILE = "outletmu-full-light.png";
 const MEMBER_OTP_EMAIL_LOGO_WIDTH = 168;
 
 export function buildMemberOtpEmail({
