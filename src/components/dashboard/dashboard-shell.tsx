@@ -216,8 +216,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               width={1945}
               height={395}
               priority
-              sizes="132px"
-              className="h-7 w-auto object-contain"
+              sizes="108px"
+              className="h-6 w-auto object-contain"
             />
           </Link>
         </div>
@@ -246,18 +246,15 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       >
         <div className="flex shrink-0 items-center justify-between gap-3">
           <Link href={homeHref} className="flex items-center gap-3">
-            <span className="flex flex-col gap-1">
-              <Image
-                src="/branding/outletmu-full-light.png"
-                alt="Outletmu"
-                width={1945}
-                height={395}
-                priority
-                sizes="168px"
-                className="h-8 w-auto object-contain"
-              />
-              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">POS Cafe & Resto</span>
-            </span>
+            <Image
+              src="/branding/outletmu-full-light.png"
+              alt="Outletmu"
+              width={1945}
+              height={395}
+              priority
+              sizes="128px"
+              className="h-7 w-auto object-contain"
+            />
           </Link>
           <Button className="xl:hidden" variant="ghost" size="icon" aria-label="Tutup navigasi" onClick={() => setOpen(false)}>
             <X className="size-5" />

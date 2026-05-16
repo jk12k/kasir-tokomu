@@ -38,7 +38,7 @@ export function SubscriptionPlans() {
         }
       />
 
-      <section className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
+      <section className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
         <Card className="min-w-0 w-full overflow-hidden rounded-[30px] border-primary/15 shadow-soft">
           <CardContent className="p-0">
             <div className="bg-gradient-to-br from-primary via-primary to-primary/90 p-5 text-primary-foreground sm:p-6">
@@ -68,7 +68,7 @@ export function SubscriptionPlans() {
           </CardContent>
         </Card>
 
-        <Card className="min-w-0 rounded-[30px] shadow-soft lg:sticky lg:top-4">
+        <Card className="min-w-0 rounded-[30px] shadow-soft xl:sticky xl:top-4">
           <CardHeader className="p-5 pb-3">
             <CardTitle>Kelola paket</CardTitle>
             <p className="text-sm leading-6 text-muted-foreground">
@@ -95,7 +95,7 @@ export function SubscriptionPlans() {
         </Card>
       </section>
 
-      <section className="mt-4 grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
+      <section className="mt-4 grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
         <Card className="min-w-0 w-full rounded-[30px] shadow-soft">
           <CardHeader className="p-4 pb-2 sm:p-5 sm:pb-3">
             <CardTitle>Fitur aktif dalam paket ini</CardTitle>
