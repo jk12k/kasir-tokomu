@@ -353,7 +353,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
 
   return (
     <>
-      <div className="w-full min-w-0 max-w-full overflow-x-hidden px-3 sm:px-0">
+      <div className="w-full min-w-0 max-w-full overflow-x-hidden px-3 sm:px-0 lg:overflow-visible">
         <div className="mb-3 flex min-w-0 flex-col gap-2 sm:mb-6 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div className="min-w-0 max-w-3xl">
             <Badge className="mb-2 sm:mb-3">Kasir manual</Badge>
@@ -364,7 +364,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           </div>
         </div>
 
-        <section className="grid min-w-0 gap-6 overflow-hidden lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_420px]">
+        <section className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_420px]">
           <div className="min-w-0 space-y-4">
             <div className="hidden gap-3 2xl:grid 2xl:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card p-4 shadow-soft dark:border-white/10">
@@ -519,48 +519,49 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           </div>
         </div>
 
-        <Card className="hidden min-w-0 lg:block lg:self-start">
-          <CardHeader className="flex flex-row items-center justify-between gap-3 p-4">
-            <div>
-              <CardTitle className="text-base">Keranjang kasir</CardTitle>
-              <p className="text-xs text-muted-foreground">
-                {orderMode === "walk-in" ? "Walk-in / POS" : "Takeaway / POS"} · {cart.length} jenis
-              </p>
-            </div>
-            <ShoppingCart className="size-5 text-muted-foreground" />
-          </CardHeader>
-          <CardContent className="space-y-3 p-4 pt-0">
-            <div className="min-h-[148px] space-y-2">
-              {cart.length ? (
-                cart.map((item) => (
-                  <div key={item.id} className="flex items-center gap-2 rounded-xl border border-border bg-background p-2.5">
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-sm font-semibold leading-snug">{item.productName}</p>
-                      {item.modifiers.length ? (
-                        <p className="mt-0.5 line-clamp-1 text-xs leading-5 text-muted-foreground">
-                          {formatModifiers(item)}
-                        </p>
-                      ) : null}
-                      {item.note ? <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">Catatan: {item.note}</p> : null}
-                      <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{formatCurrency(item.totalPrice)} / item</p>
+        <aside className="hidden min-w-0 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-3 p-4">
+              <div>
+                <CardTitle className="text-base">Keranjang kasir</CardTitle>
+                <p className="text-xs text-muted-foreground">
+                  {orderMode === "walk-in" ? "Walk-in / POS" : "Takeaway / POS"} · {cart.length} jenis
+                </p>
+              </div>
+              <ShoppingCart className="size-5 text-muted-foreground" />
+            </CardHeader>
+            <CardContent className="space-y-3 p-4 pt-0">
+              <div className="min-h-[148px] space-y-2">
+                {cart.length ? (
+                  cart.map((item) => (
+                    <div key={item.id} className="flex items-center gap-2 rounded-xl border border-border bg-background p-2.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 text-sm font-semibold leading-snug">{item.productName}</p>
+                        {item.modifiers.length ? (
+                          <p className="mt-0.5 line-clamp-1 text-xs leading-5 text-muted-foreground">
+                            {formatModifiers(item)}
+                          </p>
+                        ) : null}
+                        {item.note ? <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">Catatan: {item.note}</p> : null}
+                        <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{formatCurrency(item.totalPrice)} / item</p>
+                      </div>
+                      <Button variant="outline" size="icon" aria-label="Kurangi" onClick={() => decrease(item.id)}>
+                        <Minus className="size-4" />
+                      </Button>
+                      <span className="w-5 text-center text-sm font-semibold tabular-nums">{item.quantity}</span>
+                      <Button variant="outline" size="icon" aria-label="Tambah" onClick={() => increase(item.id)}>
+                        <Plus className="size-4" />
+                      </Button>
                     </div>
-                    <Button variant="outline" size="icon" aria-label="Kurangi" onClick={() => decrease(item.id)}>
-                      <Minus className="size-4" />
-                    </Button>
-                    <span className="w-5 text-center text-sm font-semibold tabular-nums">{item.quantity}</span>
-                    <Button variant="outline" size="icon" aria-label="Tambah" onClick={() => increase(item.id)}>
-                      <Plus className="size-4" />
-                    </Button>
+                  ))
+                ) : (
+                  <div className="flex h-[148px] flex-col items-center justify-center rounded-xl border border-dashed border-border text-center">
+                    <ShoppingCart className="size-7 text-muted-foreground" />
+                    <p className="mt-2 text-sm font-semibold">Belum ada item</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Tap produk untuk menambah transaksi.</p>
                   </div>
-                ))
-              ) : (
-                <div className="flex h-[148px] flex-col items-center justify-center rounded-xl border border-dashed border-border text-center">
-                  <ShoppingCart className="size-7 text-muted-foreground" />
-                  <p className="mt-2 text-sm font-semibold">Belum ada item</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Tap produk untuk menambah transaksi.</p>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
 
             <div className="grid grid-cols-4 gap-2">
               {(["qris", "cash", "card", "transfer"] as const).map((method) => (
@@ -650,8 +651,9 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                 Kosongkan
               </Button>
             </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </aside>
         </section>
       </div>
       {cart.length ? (
