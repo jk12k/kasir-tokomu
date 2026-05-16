@@ -1,36 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Moon, Sun } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useEffect } from "react";
 
-export function ThemeToggle({
-  variant = "outline",
-  size = "icon"
-}: {
+/**
+ * Dark mode dimatikan sepenuhnya — komponen ini sengaja tidak merender apa-apa
+ * supaya call site existing (mis. dashboard-shell, mobile header) tetap kompil
+ * tanpa harus mengubah importnya. Ada juga side effect ringan untuk
+ * memastikan kalau user sebelumnya pernah menyimpan preferensi "dark", kelas
+ * `dark` dilepas saat komponen mount.
+ */
+export function ThemeToggle(_: {
   variant?: "default" | "secondary" | "outline" | "ghost" | "destructive";
   size?: "sm" | "md" | "lg" | "icon" | "iconSm";
 }) {
-  const [dark, setDark] = useState(false);
-
   useEffect(() => {
-    const saved = localStorage.getItem("poskasir-theme");
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const shouldUseDark = saved ? saved === "dark" : prefersDark;
-    setDark(shouldUseDark);
-    document.documentElement.classList.toggle("dark", shouldUseDark);
+    try {
+      document.documentElement.classList.remove("dark");
+      localStorage.setItem("poskasir-theme", "light");
+    } catch (_err) {
+      // ignore
+    }
   }, []);
 
-  const toggle = () => {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("poskasir-theme", next ? "dark" : "light");
-  };
-
-  return (
-    <Button variant={variant} size={size} aria-label="Ubah tema" onClick={toggle}>
-      {dark ? <Sun className="size-5" /> : <Moon className="size-5" />}
-    </Button>
-  );
+  return null;
 }
