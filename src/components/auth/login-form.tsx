@@ -125,27 +125,26 @@ export function LoginForm() {
       <section className="hidden p-5 lg:flex">
         <AnimatedSection className="premium-surface flex min-h-[calc(100dvh-2.5rem)] w-full flex-col justify-between rounded-[28px] p-8">
           <Link data-animate-item href={defaultMenuUrl} className="flex w-fit items-center gap-3">
-            <span className="flex size-11 items-center justify-center overflow-hidden rounded-xl bg-background">
+            <span className="flex flex-col gap-1">
               <Image
-                src="/branding/outletmu-icon-light.png"
+                src="/branding/outletmu-full-light.png"
                 alt="Outletmu"
-                width="44"
-                height="44"
+                width={1945}
+                height={395}
                 priority
-                className="size-11 object-contain dark:hidden"
+                sizes="180px"
+                className="h-9 w-auto object-contain dark:hidden"
               />
               <Image
-                src="/branding/outletmu-icon-dark.png"
+                src="/branding/outletmu-full-dark.png"
                 alt="Outletmu"
-                width="44"
-                height="44"
+                width={1889}
+                height={384}
                 priority
-                className="hidden size-11 object-contain dark:block"
+                sizes="180px"
+                className="hidden h-9 w-auto object-contain dark:block"
               />
-            </span>
-            <span>
-              <span className="block text-lg font-semibold leading-tight">Outletmu</span>
-              <span className="block text-xs text-muted-foreground">Akses akun</span>
+              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">Akses akun</span>
             </span>
           </Link>
 

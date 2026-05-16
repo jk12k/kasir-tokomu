@@ -210,25 +210,24 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <Menu className="size-5" />
           </Button>
           <Link href={homeHref} className="flex min-w-0 items-center gap-2 font-semibold">
-            <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-background">
-              <Image
-                src="/branding/outletmu-icon-light.png"
-                alt="Outletmu"
-                width="36"
-                height="36"
-                priority
-                className="size-9 object-contain dark:hidden"
-              />
-              <Image
-                src="/branding/outletmu-icon-dark.png"
-                alt="Outletmu"
-                width="36"
-                height="36"
-                priority
-                className="hidden size-9 object-contain dark:block"
-              />
-            </span>
-            <span className="truncate">Outletmu</span>
+            <Image
+              src="/branding/outletmu-full-light.png"
+              alt="Outletmu"
+              width={1945}
+              height={395}
+              priority
+              sizes="132px"
+              className="h-7 w-auto object-contain dark:hidden"
+            />
+            <Image
+              src="/branding/outletmu-full-dark.png"
+              alt="Outletmu"
+              width={1889}
+              height={384}
+              priority
+              sizes="132px"
+              className="hidden h-7 w-auto object-contain dark:block"
+            />
           </Link>
         </div>
         <div className="flex items-center gap-1.5">
@@ -256,27 +255,26 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       >
         <div className="flex shrink-0 items-center justify-between gap-3">
           <Link href={homeHref} className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center overflow-hidden rounded-xl bg-background">
+            <span className="flex flex-col gap-1">
               <Image
-                src="/branding/outletmu-icon-light.png"
+                src="/branding/outletmu-full-light.png"
                 alt="Outletmu"
-                width="40"
-                height="40"
+                width={1945}
+                height={395}
                 priority
-                className="size-10 object-contain dark:hidden"
+                sizes="168px"
+                className="h-8 w-auto object-contain dark:hidden"
               />
               <Image
-                src="/branding/outletmu-icon-dark.png"
+                src="/branding/outletmu-full-dark.png"
                 alt="Outletmu"
-                width="40"
-                height="40"
+                width={1889}
+                height={384}
                 priority
-                className="hidden size-10 object-contain dark:block"
+                sizes="168px"
+                className="hidden h-8 w-auto object-contain dark:block"
               />
-            </span>
-            <span>
-              <span className="block text-base font-semibold leading-tight">Outletmu</span>
-              <span className="block text-xs font-medium text-muted-foreground">POS Cafe & Resto</span>
+              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">POS Cafe & Resto</span>
             </span>
           </Link>
           <Button className="xl:hidden" variant="ghost" size="icon" aria-label="Tutup navigasi" onClick={() => setOpen(false)}>
