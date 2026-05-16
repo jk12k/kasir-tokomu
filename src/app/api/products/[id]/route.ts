@@ -39,7 +39,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
-  const parsed = await validateJsonBody(request, productPatchSchema);
+  const parsed = await validateJsonBody(request, productPatchSchema, { exposeValidationDetails: true });
   if (!parsed.ok) return parsed.response;
 
   const body = parsed.data;

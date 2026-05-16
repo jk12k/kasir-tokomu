@@ -8,6 +8,11 @@ type PaginationOptions = {
   maxPageSize?: number;
 };
 
+type ValidateJsonBodyOptions = {
+  exposeValidationDetails?: boolean;
+  invalidMessage?: string;
+};
+
 export function apiSuccess<T extends Record<string, unknown>>(data: T, status = 200) {
   return Response.json({ ok: true, data, ...data }, { status });
 }
@@ -42,7 +47,7 @@ export async function parseJsonBodySafe(request: Request) {
 
 export const readJson = parseJsonBodySafe;
 
-export async function validateJsonBody<T>(request: Request, schema: ZodSchema<T>) {
+export async function validateJsonBody<T>(request: Request, schema: ZodSchema<T>, options: ValidateJsonBodyOptions = {}) {
   const body = await parseJsonBodySafe(request);
   const parsed = schema.safeParse(body);
 
@@ -55,7 +60,11 @@ export async function validateJsonBody<T>(request: Request, schema: ZodSchema<T>
 
     return {
       ok: false as const,
-      response: apiError("Input tidak valid.", 400, process.env.NODE_ENV !== "production" ? details : undefined)
+      response: apiError(
+        options.invalidMessage ?? "Input tidak valid.",
+        400,
+        options.exposeValidationDetails || process.env.NODE_ENV !== "production" ? details : undefined
+      )
     };
   }
 

@@ -71,7 +71,7 @@ export async function POST(request: Request) {
   const auth = await requireAuth([Role.OWNER, Role.MANAGER]);
   if (!auth.ok) return auth.response;
 
-  const parsed = await validateJsonBody(request, productCreateSchema);
+  const parsed = await validateJsonBody(request, productCreateSchema, { exposeValidationDetails: true });
   if (!parsed.ok) return parsed.response;
 
   const body = parsed.data;

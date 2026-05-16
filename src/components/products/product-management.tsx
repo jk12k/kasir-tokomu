@@ -5,14 +5,12 @@ import {
   useEffect,
   useMemo,
   useState,
-  type ChangeEvent,
   type Dispatch,
-  type DragEvent,
   type FormEvent,
   type ReactNode,
   type SetStateAction
 } from "react";
-import { CheckCircle2, Edit3, ImagePlus, MoreVertical, PackageOpen, Plus, Trash2, UploadCloud } from "lucide-react";
+import { CheckCircle2, Edit3, ImagePlus, MoreVertical, PackageOpen, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,6 +31,15 @@ type ProductsResponse = {
   error?: string;
   categories?: Category[];
   products?: Product[];
+};
+
+type ProductSaveResponse = {
+  error?: string;
+  message?: string;
+  details?: Array<{
+    path?: string;
+    message?: string;
+  }>;
 };
 
 type DashboardRole = "ADMIN" | "OWNER" | "MANAGER" | "CASHIER" | "KITCHEN" | "STAFF";
@@ -58,6 +65,19 @@ type ProductForm = {
   badgeInput: string;
   options: ProductOptionGroupForm[];
 };
+
+type ProductFormErrorField =
+  | "name"
+  | "categoryId"
+  | "sku"
+  | "price"
+  | "compareAtPrice"
+  | "cost"
+  | "stock"
+  | "lowStockThreshold"
+  | "image";
+
+type ProductFormErrors = Partial<Record<ProductFormErrorField, string>>;
 
 type ProductOptionGroupForm = {
   id?: string;
@@ -178,6 +198,7 @@ export function ProductManagement() {
   const [reauthOpen, setReauthOpen] = useState(false);
   const [reauthAfter, setReauthAfter] = useState<(() => void) | null>(null);
   const [form, setForm] = useState<ProductForm>(() => createDefaultForm());
+  const [formErrors, setFormErrors] = useState<ProductFormErrors>({});
   const [role, setRole] = useState<DashboardRole | null>(null);
   const [optionDeleteTarget, setOptionDeleteTarget] = useState<OptionDeleteTarget | null>(null);
 
@@ -257,12 +278,14 @@ export function ProductManagement() {
 
   const openCreate = () => {
     setEditingProduct(null);
+    setFormErrors({});
     setForm({ ...createDefaultForm(), categoryId: categories[0]?.id ?? "" });
     setModalOpen(true);
   };
 
   const openEdit = (product: Product) => {
     setEditingProduct(product);
+    setFormErrors({});
     setForm({
       name: product.name,
       categoryId: product.categoryId,
@@ -283,11 +306,23 @@ export function ProductManagement() {
     setModalOpen(true);
   };
 
+  const updateFormValue = <K extends keyof ProductForm>(field: K, value: ProductForm[K]) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    clearProductFormError(field, setFormErrors);
+  };
+
   const submitProduct = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (source === "mock") {
       toast.error("Database belum aktif", "Tambah/edit produk butuh PostgreSQL dan session login.");
+      return;
+    }
+
+    const nextFormErrors = validateProductForm(form, canManageCost);
+    if (Object.keys(nextFormErrors).length) {
+      setFormErrors(nextFormErrors);
+      toast.error("Produk gagal disimpan", getFirstProductFormError(nextFormErrors));
       return;
     }
 
@@ -323,10 +358,14 @@ export function ProductManagement() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      const data = (await response.json().catch(() => ({}))) as ProductSaveResponse;
 
       if (!response.ok) {
-        toast.error("Produk gagal disimpan", data.error ?? "Periksa input produk.");
+        const serverFormErrors = getProductFormErrorsFromDetails(data.details);
+        if (Object.keys(serverFormErrors).length) {
+          setFormErrors(serverFormErrors);
+        }
+        toast.error("Produk gagal disimpan", getProductSaveErrorMessage(data, serverFormErrors));
         return;
       }
 
@@ -558,35 +597,41 @@ export function ProductManagement() {
         open={modalOpen}
         title={editingProduct ? "Edit produk" : "Tambah produk"}
         description="Gunakan field terstruktur agar menu pelanggan dan POS tetap rapi."
-        onClose={() => setModalOpen(false)}
-        className="max-w-4xl"
+        onClose={() => {
+          setModalOpen(false);
+          setFormErrors({});
+        }}
+        className="max-h-[90vh] max-w-4xl overflow-hidden"
       >
-        <form className="grid gap-4 p-4 sm:p-5 md:grid-cols-2" onSubmit={submitProduct}>
-          <Field label="Nama produk" value={form.name} onChange={(value) => setForm((current) => ({ ...current, name: value }))} />
-          <FormField label="Kategori">
-            <PremiumSelect
-              value={form.categoryId}
-              onChange={(categoryId) => setForm((current) => ({ ...current, categoryId }))}
-              options={categories.map((category) => ({ value: category.id, label: category.name }))}
-              placeholder="Pilih kategori"
-            />
-          </FormField>
-          <Field label="SKU opsional" value={form.sku} onChange={(value) => setForm((current) => ({ ...current, sku: value }))} />
+        <form className="flex max-h-[calc(90vh-96px)] min-h-0 flex-col" onSubmit={submitProduct}>
+          <div className="grid min-h-0 min-w-0 flex-1 gap-4 overflow-y-auto p-4 sm:p-5 md:grid-cols-2">
+            <Field label="Nama produk" value={form.name} error={formErrors.name} onChange={(value) => updateFormValue("name", value)} />
+            <FormField label="Kategori" error={formErrors.categoryId}>
+              <PremiumSelect
+                value={form.categoryId}
+                onChange={(categoryId) => updateFormValue("categoryId", categoryId)}
+                options={categories.map((category) => ({ value: category.id, label: category.name }))}
+                placeholder="Pilih kategori"
+              />
+            </FormField>
+            <Field label="SKU opsional" value={form.sku} error={formErrors.sku} onChange={(value) => updateFormValue("sku", value)} />
           <Field
             label="Harga dasar"
             type="number"
             value={form.price}
-            onChange={(value) => setForm((current) => ({ ...current, price: value }))}
+            error={formErrors.price}
+            onChange={(value) => updateFormValue("price", value)}
           />
           <FormField
             label="Harga sebelum promo"
             helper="Opsional. Isi lebih besar dari harga dasar untuk menampilkan harga coret dan hemat."
+            error={formErrors.compareAtPrice}
           >
             <PremiumInput
               type="number"
               min={0}
               value={form.compareAtPrice}
-              onChange={(event) => setForm((current) => ({ ...current, compareAtPrice: event.target.value }))}
+              onChange={(event) => updateFormValue("compareAtPrice", event.target.value)}
               placeholder="Contoh: 35000"
             />
           </FormField>
@@ -599,8 +644,13 @@ export function ProductManagement() {
                 type="number"
                 min={0}
                 value={form.cost}
-                onChange={(event) => setForm((current) => ({ ...current, cost: event.target.value }))}
+                onChange={(event) => updateFormValue("cost", event.target.value)}
               />
+              {formErrors.cost ? (
+                <p className="rounded-xl bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive">
+                  {formErrors.cost}
+                </p>
+              ) : null}
               {showCostWarning ? (
                 <p className="rounded-xl bg-warning/10 px-3 py-2 text-xs leading-5 text-amber-800 dark:text-amber-200">
                   Harga jual lebih kecil dari HPP. Produk tetap bisa disimpan, tetapi margin akan negatif.
@@ -612,28 +662,31 @@ export function ProductManagement() {
             label="Stok awal"
             type="number"
             value={form.stock}
-            onChange={(value) => setForm((current) => ({ ...current, stock: value }))}
+            error={formErrors.stock}
+            onChange={(value) => updateFormValue("stock", value)}
           />
           <Field
             label="Low stock threshold"
             type="number"
             value={form.lowStockThreshold}
-            onChange={(value) => setForm((current) => ({ ...current, lowStockThreshold: value }))}
+            error={formErrors.lowStockThreshold}
+            onChange={(value) => updateFormValue("lowStockThreshold", value)}
           />
           <ProductImageUpload
             value={form.image}
-            onChange={(value) => setForm((current) => ({ ...current, image: value }))}
+            error={formErrors.image}
+            onChange={(value) => updateFormValue("image", value)}
           />
           <FormField label="Deskripsi" helper="Tampil di menu pelanggan, jaga tetap singkat." className="md:col-span-2">
             <PremiumTextarea
               value={form.description}
-              onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
+              onChange={(event) => updateFormValue("description", event.target.value)}
               placeholder="Deskripsi singkat yang tampil di menu pelanggan"
             />
           </FormField>
           <div className="grid gap-2 md:col-span-2 md:grid-cols-2">
-            <ToggleSwitch label="Aktif" checked={form.isActive} onChange={(value) => setForm((current) => ({ ...current, isActive: value }))} />
-            <ToggleSwitch label="Sold out" checked={form.soldOut} onChange={(value) => setForm((current) => ({ ...current, soldOut: value }))} />
+            <ToggleSwitch label="Aktif" checked={form.isActive} onChange={(value) => updateFormValue("isActive", value)} />
+            <ToggleSwitch label="Sold out" checked={form.soldOut} onChange={(value) => updateFormValue("soldOut", value)} />
           </div>
           <div className="space-y-4 rounded-[24px] border border-border bg-secondary/24 p-4 shadow-sm md:col-span-2 sm:p-5 dark:border-white/10 dark:bg-white/[0.03]">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -647,7 +700,7 @@ export function ProductManagement() {
             <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
               <PremiumInput
                 value={form.badgeInput}
-                onChange={(event) => setForm((current) => ({ ...current, badgeInput: event.target.value }))}
+                onChange={(event) => updateFormValue("badgeInput", event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key !== "Enter") return;
                   event.preventDefault();
@@ -719,8 +772,15 @@ export function ProductManagement() {
               </p>
             )}
           </div>
-          <FormFooter className="md:col-span-2">
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
+          </div>
+          <FormFooter className="mx-0 mb-0 shrink-0 sm:mx-0 sm:mb-0">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setModalOpen(false);
+                setFormErrors({});
+              }}
+            >
               Batal
             </Button>
             <Button type="submit" disabled={saving}>
@@ -869,75 +929,47 @@ function Field({
   value,
   onChange,
   type = "text",
+  error,
+  helper,
   className
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   type?: string;
+  error?: string;
+  helper?: string;
   className?: string;
 }) {
   return (
-    <label className={`block space-y-2 ${className ?? ""}`}>
-      <span className="text-sm font-medium">{label}</span>
+    <FormField label={label} error={error} helper={helper} className={className}>
       <PremiumInput type={type} value={value} onChange={(event) => onChange(event.target.value)} />
-    </label>
+    </FormField>
   );
 }
 
-const productImageMaxBytes = 2 * 1024 * 1024;
-const allowedProductImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
-
-function ProductImageUpload({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const [error, setError] = useState("");
-  const [dragActive, setDragActive] = useState(false);
-  const hasPreview = Boolean(value);
-  const isUploadedDataUrl = value.startsWith("data:image/");
-
-  const handleFile = (file?: File) => {
-    if (!file) return;
-
-    if (!allowedProductImageTypes.has(file.type)) {
-      setError("File harus berupa JPG, PNG, atau WebP.");
-      return;
-    }
-
-    if (file.size > productImageMaxBytes) {
-      setError("Ukuran foto maksimal 2 MB.");
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        onChange(reader.result);
-        setError("");
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleInput = (event: ChangeEvent<HTMLInputElement>) => {
-    handleFile(event.target.files?.[0]);
-  };
-
-  const handleDrop = (event: DragEvent<HTMLLabelElement>) => {
-    event.preventDefault();
-    setDragActive(false);
-    handleFile(event.dataTransfer.files?.[0]);
-  };
+function ProductImageUpload({
+  value,
+  error,
+  onChange
+}: {
+  value: string;
+  error?: string;
+  onChange: (value: string) => void;
+}) {
+  const trimmedValue = value.trim();
+  const hasPreview = isHttpImageUrl(trimmedValue);
 
   return (
     <div className="space-y-3 md:col-span-2">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium">Foto produk</span>
-        {hasPreview ? (
+        {trimmedValue ? (
           <button
             type="button"
             className="text-xs font-semibold text-destructive transition hover:opacity-80"
             onClick={() => {
               onChange("");
-              setError("");
             }}
           >
             Hapus foto
@@ -945,53 +977,44 @@ function ProductImageUpload({ value, onChange }: { value: string; onChange: (val
         ) : null}
       </div>
 
-      <label
-        className={`group premium-press relative flex min-h-40 cursor-pointer overflow-hidden rounded-[24px] border border-dashed p-4 transition sm:min-h-48 dark:border-white/10 dark:bg-white/[0.03] ${
-          dragActive ? "border-primary bg-primary/10 shadow-panel" : "border-border bg-secondary/45 hover:border-primary/50 hover:bg-secondary"
-        }`}
-        onDragEnter={() => setDragActive(true)}
-        onDragLeave={() => setDragActive(false)}
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={handleDrop}
-      >
-        <input type="file" accept="image/*" className="sr-only" onChange={handleInput} />
-        {hasPreview ? (
-          <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${value})` }} />
-        ) : null}
-        <div
-          className={`relative z-10 flex w-full flex-col items-center justify-center rounded-xl text-center transition ${
-            hasPreview ? "bg-slate-950/48 p-4 text-white opacity-0 backdrop-blur-sm group-hover:opacity-100" : "text-muted-foreground"
-          }`}
-        >
-          <span className={`flex size-12 items-center justify-center rounded-2xl ${hasPreview ? "bg-white/15" : "bg-background"}`}>
-            {hasPreview ? <ImagePlus className="size-5" /> : <UploadCloud className="size-5 text-primary" />}
-          </span>
-          <p className={`mt-3 text-sm font-semibold ${hasPreview ? "text-white" : "text-foreground"}`}>
-            {hasPreview ? "Klik atau drop untuk ganti foto" : "Drag & drop foto produk di sini atau klik untuk upload"}
-          </p>
-          <p className={`mt-1 text-xs leading-5 ${hasPreview ? "text-white/75" : "text-muted-foreground"}`}>
-            JPG, PNG, atau WebP maksimal 2 MB. Preview tampil sebelum disimpan.
-          </p>
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.72fr)]">
+        <div className="relative h-40 overflow-hidden rounded-[24px] border border-dashed border-border bg-secondary/45 sm:h-48 dark:border-white/10 dark:bg-white/[0.03]">
+          {hasPreview ? (
+            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${value})` }} />
+          ) : null}
+          <div
+            className={`relative z-10 flex h-full w-full flex-col items-center justify-center rounded-xl p-4 text-center transition ${
+              hasPreview ? "bg-slate-950/24 text-white opacity-0 backdrop-blur-sm hover:opacity-100" : "text-muted-foreground"
+            }`}
+          >
+            <span className={`flex size-12 items-center justify-center rounded-2xl ${hasPreview ? "bg-white/15" : "bg-background"}`}>
+              <ImagePlus className={`size-5 ${hasPreview ? "" : "text-primary"}`} />
+            </span>
+            <p className={`mt-3 text-sm font-semibold ${hasPreview ? "text-white" : "text-foreground"}`}>
+              {hasPreview ? "Preview gambar produk" : "Preview URL gambar"}
+            </p>
+            <p className={`mt-1 text-xs leading-5 ${hasPreview ? "text-white/75" : "text-muted-foreground"}`}>
+              Upload lokal belum didukung. Gunakan URL gambar yang diawali http:// atau https://.
+            </p>
+          </div>
         </div>
-      </label>
 
-      {error ? (
-        <p className="rounded-2xl bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{error}</p>
-      ) : null}
+        <FormField
+          label="URL gambar"
+          helper="Tempel URL gambar publik. Kosongkan jika produk belum punya foto."
+          error={error}
+        >
+          <PremiumInput
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder="https://images.unsplash.com/..."
+          />
+        </FormField>
+      </div>
 
-      <label className="block space-y-2">
-        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-          Atau pakai URL gambar
-        </span>
-        <PremiumInput
-          value={isUploadedDataUrl ? "" : value}
-          onChange={(event) => {
-            onChange(event.target.value);
-            setError("");
-          }}
-          placeholder={isUploadedDataUrl ? "Foto upload lokal sudah dipilih" : "https://images.unsplash.com/..."}
-        />
-      </label>
+      <p className="rounded-2xl border border-dashed border-border/70 bg-background/50 px-3 py-2 text-xs leading-5 text-muted-foreground dark:border-white/10">
+        Upload file lokal dinonaktifkan sementara agar produk tidak gagal validasi. Simpan foto di URL publik dulu, lalu tempel link-nya di sini.
+      </p>
     </div>
   );
 }
@@ -1235,6 +1258,174 @@ function buildProductOptionsPayload(options: ProductOptionGroupForm[]) {
         .filter((value) => value.name)
     }))
     .filter((group) => group.name && group.values.length);
+}
+
+function validateProductForm(form: ProductForm, canManageCost: boolean): ProductFormErrors {
+  const errors: ProductFormErrors = {};
+  const name = form.name.trim();
+  const sku = form.sku.trim();
+  const price = parseRequiredInteger(form.price);
+  const compareAtPrice = parseOptionalInteger(form.compareAtPrice);
+  const cost = parseOptionalInteger(form.cost);
+  const stock = parseRequiredInteger(form.stock);
+  const lowStockThreshold = parseRequiredInteger(form.lowStockThreshold);
+  const image = form.image.trim();
+
+  if (!name) {
+    errors.name = "Nama produk wajib diisi.";
+  } else if (name.length > 120) {
+    errors.name = "Nama produk maksimal 120 karakter.";
+  }
+
+  if (!form.categoryId.trim()) {
+    errors.categoryId = "Kategori wajib dipilih.";
+  }
+
+  if (sku.length > 64) {
+    errors.sku = "SKU maksimal 64 karakter.";
+  }
+
+  if (price === null) {
+    errors.price = "Harga dasar wajib diisi dengan angka.";
+  } else if (price <= 0) {
+    errors.price = "Harga dasar harus lebih dari 0.";
+  }
+
+  if (compareAtPrice === "invalid") {
+    errors.compareAtPrice = "Harga sebelum promo harus angka 0 atau lebih.";
+  } else if (typeof compareAtPrice === "number" && price !== null && compareAtPrice <= price) {
+    errors.compareAtPrice = "Harga sebelum promo harus lebih besar dari harga dasar.";
+  }
+
+  if (canManageCost && cost === "invalid") {
+    errors.cost = "HPP harus angka 0 atau lebih.";
+  }
+
+  if (stock === null) {
+    errors.stock = "Stok awal wajib diisi dengan angka 0 atau lebih.";
+  }
+
+  if (lowStockThreshold === null) {
+    errors.lowStockThreshold = "Low stock threshold wajib diisi dengan angka 0 atau lebih.";
+  }
+
+  if (image.startsWith("data:image/") || image.startsWith("blob:")) {
+    errors.image = "Upload foto lokal belum didukung, gunakan URL gambar.";
+  } else if (image && !isHttpImageUrl(image)) {
+    errors.image = "Gunakan URL gambar valid yang diawali http:// atau https://.";
+  }
+
+  return errors;
+}
+
+function parseRequiredInteger(value: string) {
+  if (!value.trim()) return null;
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < 0) return null;
+  return number;
+}
+
+function parseOptionalInteger(value: string): number | "invalid" | null {
+  if (!value.trim()) return null;
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < 0) return "invalid";
+  return number;
+}
+
+function getFirstProductFormError(errors: ProductFormErrors) {
+  return Object.values(errors).find(Boolean) ?? "Periksa field produk yang ditandai.";
+}
+
+function clearProductFormError(field: keyof ProductForm, setFormErrors: Dispatch<SetStateAction<ProductFormErrors>>) {
+  if (!isProductFormErrorField(field)) return;
+
+  setFormErrors((current) => {
+    if (!current[field]) return current;
+    const next = { ...current };
+    delete next[field];
+    return next;
+  });
+}
+
+function isProductFormErrorField(field: keyof ProductForm): field is ProductFormErrorField {
+  return [
+    "name",
+    "categoryId",
+    "sku",
+    "price",
+    "compareAtPrice",
+    "cost",
+    "stock",
+    "lowStockThreshold",
+    "image"
+  ].includes(field);
+}
+
+function getProductFormErrorsFromDetails(details: ProductSaveResponse["details"]): ProductFormErrors {
+  if (!Array.isArray(details)) return {};
+
+  return details.reduce<ProductFormErrors>((errors, detail) => {
+    const field = getProductErrorFieldFromPath(detail.path);
+    if (!field || errors[field]) return errors;
+    errors[field] = getFriendlyProductValidationMessage(field, detail.message);
+    return errors;
+  }, {});
+}
+
+function getProductErrorFieldFromPath(path?: string): ProductFormErrorField | null {
+  const field = path?.split(".")[0];
+
+  if (field === "imageUrl") return "image";
+  if (field === "costPrice") return "cost";
+  if (
+    field === "name" ||
+    field === "categoryId" ||
+    field === "sku" ||
+    field === "price" ||
+    field === "compareAtPrice" ||
+    field === "cost" ||
+    field === "stock" ||
+    field === "lowStockThreshold" ||
+    field === "image"
+  ) {
+    return field;
+  }
+
+  return null;
+}
+
+function getFriendlyProductValidationMessage(field: ProductFormErrorField, message?: string) {
+  if (message && !message.toLowerCase().includes("invalid")) return message;
+
+  const fallback: Record<ProductFormErrorField, string> = {
+    name: "Nama produk wajib diisi.",
+    categoryId: "Kategori wajib dipilih.",
+    sku: "SKU maksimal 64 karakter.",
+    price: "Harga dasar harus lebih dari 0.",
+    compareAtPrice: "Harga sebelum promo harus lebih besar dari harga dasar.",
+    cost: "HPP harus angka 0 atau lebih.",
+    stock: "Stok awal harus angka 0 atau lebih.",
+    lowStockThreshold: "Low stock threshold harus angka 0 atau lebih.",
+    image: "Gunakan URL gambar valid."
+  };
+
+  return fallback[field];
+}
+
+function getProductSaveErrorMessage(data: ProductSaveResponse, fieldErrors: ProductFormErrors) {
+  const fieldError = getFirstProductFormError(fieldErrors);
+  if (fieldError !== "Periksa field produk yang ditandai.") return fieldError;
+
+  const message = data.error ?? data.message;
+  if (!message || message === "Input tidak valid.") {
+    return "Periksa nama, kategori, harga, stok, dan URL gambar.";
+  }
+
+  return message;
+}
+
+function isHttpImageUrl(value: string) {
+  return value.startsWith("http://") || value.startsWith("https://");
 }
 
 function validateProductOptionForm(options: ProductOptionGroupForm[]) {
