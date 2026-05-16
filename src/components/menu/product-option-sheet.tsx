@@ -237,7 +237,7 @@ export function ProductOptionSheet({
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            size="icon"
+            size={containedScroll ? "iconSm" : "icon"}
             aria-label="Kurangi quantity"
             onClick={() => setQuantity((current) => Math.max(1, current - 1))}
           >
@@ -246,7 +246,7 @@ export function ProductOptionSheet({
           <span key={quantity} className="w-8 text-center font-semibold tabular-nums transition">{quantity}</span>
           <Button
             variant="outline"
-            size="icon"
+            size={containedScroll ? "iconSm" : "icon"}
             aria-label="Tambah quantity"
             onClick={() => setQuantity((current) => current + 1)}
           >
@@ -254,7 +254,7 @@ export function ProductOptionSheet({
           </Button>
         </div>
       </div>
-      <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
+      <div className={cn("flex items-center justify-between border-t border-border", containedScroll ? "mt-3 pt-3" : "mt-4 pt-4")}>
         <span className="text-sm font-medium text-muted-foreground">Total item</span>
         <span className="text-lg font-semibold tabular-nums">{formatCurrency(totalPrice)}</span>
       </div>
@@ -264,7 +264,7 @@ export function ProductOptionSheet({
   const addButton = (
     <Button
       data-sheet-item
-      className={cn("w-full rounded-2xl shadow-sm", containedScroll && "h-11 md:h-12")}
+      className={cn("w-full rounded-2xl shadow-sm", containedScroll && "h-11")}
       size={containedScroll ? "md" : "lg"}
       onClick={handleAdd}
     >
@@ -284,13 +284,13 @@ export function ProductOptionSheet({
         className={cn(
           "w-full border border-border bg-popover shadow-panel",
           containedScroll
-            ? "flex max-h-[calc(100dvh-1.5rem)] max-w-md flex-col overflow-hidden rounded-3xl md:max-h-[calc(100dvh-3rem)] md:max-w-2xl xl:max-w-3xl"
+            ? "flex max-h-[calc(100dvh-2rem)] max-w-lg flex-col overflow-hidden rounded-3xl shadow-xl sm:max-w-xl"
             : "max-h-[92dvh] overflow-auto rounded-t-[28px] sm:max-w-2xl sm:rounded-[28px]"
         )}
         y={16}
         itemSelector="[data-sheet-item]"
       >
-        <div className={cn("flex items-center justify-between border-b border-border bg-popover/96 p-4 sm:p-5", containedScroll ? "shrink-0" : "sticky top-0 z-10")}>
+        <div className={cn("flex items-center justify-between border-b border-border bg-popover/96 p-4", containedScroll ? "shrink-0" : "sticky top-0 z-10 sm:p-5")}>
           <div>
             <p data-sheet-item className="text-xs font-semibold uppercase text-primary">{contextLabel}</p>
             <h2 data-sheet-item className="mt-1 text-lg font-semibold">Pilih detail produk</h2>
@@ -303,19 +303,19 @@ export function ProductOptionSheet({
         <div
           className={cn(
             containedScroll
-              ? "min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-6"
+              ? "min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4"
               : "grid gap-5 p-4 sm:p-5 md:grid-cols-[220px_1fr]"
           )}
         >
-          <div className={cn(containedScroll && "grid gap-4 md:grid-cols-[260px_minmax(0,1fr)] md:gap-6")}>
+          <div className={cn(containedScroll && "space-y-4")}>
           <div data-sheet-item>
-            <div className={cn("relative overflow-hidden bg-muted shadow-soft", containedScroll ? "h-32 rounded-[20px] sm:h-44 md:h-56" : "aspect-[4/3] rounded-[24px] md:aspect-square")}>
+            <div className={cn("relative overflow-hidden bg-muted shadow-soft", containedScroll ? "h-32 rounded-2xl sm:h-40" : "aspect-[4/3] rounded-[24px] md:aspect-square")}>
               <Image src={product.image || productFallbackImage} alt={product.name} fill sizes="260px" className="object-cover" />
             </div>
             <div className={cn("mt-4 rounded-[22px] border border-border/80 bg-secondary/70 p-4", containedScroll && "mt-3 rounded-2xl p-3")}>
-              <p className="text-sm font-semibold">{product.name}</p>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">{product.description}</p>
-              <ProductPrice product={product} className="mt-3" showBadge />
+              <p className={cn("font-semibold", containedScroll ? "text-base" : "text-sm")}>{product.name}</p>
+              <p className={cn("mt-1 text-sm text-muted-foreground", containedScroll ? "line-clamp-2 leading-5" : "leading-6")}>{product.description}</p>
+              <ProductPrice product={product} size={containedScroll ? "lg" : "md"} className={containedScroll ? "mt-2" : "mt-3"} showBadge />
             </div>
           </div>
 
@@ -398,7 +398,7 @@ function OptionGroup({
               disabled={!value.available}
               className={cn(
                 "premium-press flex cursor-pointer items-center justify-between gap-3 rounded-2xl border text-left text-sm transition",
-                compact ? "min-h-11 px-3 py-2.5" : "min-h-11 px-4",
+                compact ? "p-3" : "min-h-11 px-4",
                 selected
                   ? "border-emerald-600 bg-emerald-50 text-foreground shadow-sm ring-1 ring-emerald-600 dark:border-emerald-400 dark:bg-emerald-500/10 dark:ring-emerald-400/50"
                   : "border-border bg-background/90 hover:-translate-y-0.5 hover:border-primary/25 hover:bg-secondary",
