@@ -14,6 +14,7 @@ type ProductOptionSheetProps = {
   product: Product | null;
   open: boolean;
   contextLabel?: string;
+  scrollMode?: "default" | "contained";
   onClose: () => void;
   onAdd: (item: CartItem) => void;
 };
@@ -24,6 +25,7 @@ export function ProductOptionSheet({
   product,
   open,
   contextLabel = "Order item",
+  scrollMode = "default",
   onClose,
   onAdd
 }: ProductOptionSheetProps) {
@@ -87,6 +89,17 @@ export function ProductOptionSheet({
     });
   }, [open, product, singleSelections]);
 
+  useEffect(() => {
+    if (!open || scrollMode !== "contained") return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open, scrollMode]);
+
   const modifiers = useMemo(() => {
     if (!product) return [];
 
@@ -131,6 +144,7 @@ export function ProductOptionSheet({
 
   const unitPrice = product.price + modifiers.reduce((sum, modifier) => sum + modifier.priceDelta, 0);
   const totalPrice = unitPrice * quantity;
+  const containedScroll = scrollMode === "contained";
 
   const handleAdd = () => {
     const missingRequired = visibleOptions.find((option) => {
@@ -158,10 +172,62 @@ export function ProductOptionSheet({
     onClose();
   };
 
+  const quantitySummary = (
+    <div data-sheet-item className={cn("rounded-[22px] border border-border bg-card/70 p-4", containedScroll && "rounded-2xl p-3")}>
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium text-muted-foreground">Quantity</span>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Kurangi quantity"
+            onClick={() => setQuantity((current) => Math.max(1, current - 1))}
+          >
+            <Minus className="size-4" />
+          </Button>
+          <span key={quantity} className="w-8 text-center font-semibold tabular-nums transition">{quantity}</span>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Tambah quantity"
+            onClick={() => setQuantity((current) => current + 1)}
+          >
+            <Plus className="size-4" />
+          </Button>
+        </div>
+      </div>
+      <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
+        <span className="text-sm font-medium text-muted-foreground">Total item</span>
+        <span className="text-lg font-semibold tabular-nums">{formatCurrency(totalPrice)}</span>
+      </div>
+    </div>
+  );
+
+  const addButton = (
+    <Button data-sheet-item className="w-full rounded-2xl shadow-sm" size={containedScroll ? "md" : "lg"} onClick={handleAdd}>
+      <ShoppingBag className="size-5" />
+      Tambah ke Keranjang
+    </Button>
+  );
+
   return (
-    <div className="premium-dim fixed inset-0 z-50 flex items-end p-0 backdrop-blur-[2px] sm:items-center sm:justify-center sm:p-4">
-      <AnimatedSection className="max-h-[92dvh] w-full overflow-auto rounded-t-[28px] border border-border bg-popover shadow-panel sm:max-w-2xl sm:rounded-[28px]" y={16} itemSelector="[data-sheet-item]">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-popover/96 p-4 sm:p-5">
+    <div
+      className={cn(
+        "premium-dim fixed inset-0 z-50 flex items-end backdrop-blur-[2px]",
+        containedScroll ? "justify-center bg-black/40 p-3 sm:items-center sm:p-6" : "p-0 sm:items-center sm:justify-center sm:p-4"
+      )}
+    >
+      <AnimatedSection
+        className={cn(
+          "w-full border border-border bg-popover shadow-panel",
+          containedScroll
+            ? "flex max-h-[calc(100dvh-1.5rem)] max-w-md flex-col overflow-hidden rounded-3xl sm:max-h-[calc(100dvh-3rem)] sm:max-w-lg"
+            : "max-h-[92dvh] overflow-auto rounded-t-[28px] sm:max-w-2xl sm:rounded-[28px]"
+        )}
+        y={16}
+        itemSelector="[data-sheet-item]"
+      >
+        <div className={cn("flex items-center justify-between border-b border-border bg-popover/96 p-4 sm:p-5", containedScroll ? "shrink-0" : "sticky top-0 z-10")}>
           <div>
             <p data-sheet-item className="text-xs font-semibold uppercase text-primary">{contextLabel}</p>
             <h2 data-sheet-item className="mt-1 text-lg font-semibold">Pilih detail produk</h2>
@@ -171,23 +237,31 @@ export function ProductOptionSheet({
           </Button>
         </div>
 
-        <div className="grid gap-5 p-4 sm:p-5 md:grid-cols-[220px_1fr]">
+        <div
+          className={cn(
+            containedScroll
+              ? "min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5"
+              : "grid gap-5 p-4 sm:p-5 md:grid-cols-[220px_1fr]"
+          )}
+        >
+          <div className={cn(containedScroll && "grid gap-4 sm:gap-5 md:grid-cols-[180px_1fr]")}>
           <div data-sheet-item>
-            <div className="relative aspect-[4/3] overflow-hidden rounded-[24px] bg-muted shadow-soft md:aspect-square">
+            <div className={cn("relative overflow-hidden bg-muted shadow-soft", containedScroll ? "h-32 rounded-[20px] sm:h-44 md:h-48" : "aspect-[4/3] rounded-[24px] md:aspect-square")}>
               <Image src={product.image || productFallbackImage} alt={product.name} fill sizes="260px" className="object-cover" />
             </div>
-            <div className="mt-4 rounded-[22px] border border-border/80 bg-secondary/70 p-4">
+            <div className={cn("mt-4 rounded-[22px] border border-border/80 bg-secondary/70 p-4", containedScroll && "mt-3 rounded-2xl p-3")}>
               <p className="text-sm font-semibold">{product.name}</p>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">{product.description}</p>
               <ProductPrice product={product} className="mt-3" showBadge />
             </div>
           </div>
 
-          <div className="space-y-5">
+          <div className={cn("space-y-5", containedScroll && "space-y-3")}>
             {visibleOptions.map((option) => (
               <div data-sheet-item key={option.id}>
                 <OptionGroup
                   option={option}
+                  compact={containedScroll}
                   selectedSingle={singleSelections[option.id]}
                   selectedMultiple={multipleSelections[option.id] ?? []}
                   onSelectSingle={(valueId) => {
@@ -220,41 +294,17 @@ export function ProductOptionSheet({
 
             {error ? <p className="rounded-2xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p> : null}
 
-            <div data-sheet-item className="rounded-[22px] border border-border bg-card/70 p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-muted-foreground">Quantity</span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Kurangi quantity"
-                    onClick={() => setQuantity((current) => Math.max(1, current - 1))}
-                  >
-                    <Minus className="size-4" />
-                  </Button>
-                  <span key={quantity} className="w-8 text-center font-semibold tabular-nums transition">{quantity}</span>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Tambah quantity"
-                    onClick={() => setQuantity((current) => current + 1)}
-                  >
-                    <Plus className="size-4" />
-                  </Button>
-                </div>
-              </div>
-              <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
-                <span className="text-sm font-medium text-muted-foreground">Total item</span>
-                <span className="text-lg font-semibold tabular-nums">{formatCurrency(totalPrice)}</span>
-              </div>
-            </div>
-
-            <Button data-sheet-item className="w-full rounded-2xl shadow-sm" size="lg" onClick={handleAdd}>
-              <ShoppingBag className="size-5" />
-              Tambah ke Keranjang
-            </Button>
+            {!containedScroll ? quantitySummary : null}
+            {!containedScroll ? addButton : null}
+          </div>
           </div>
         </div>
+        {containedScroll ? (
+          <div className="shrink-0 space-y-3 border-t border-border bg-popover/96 p-3 sm:p-4">
+            {quantitySummary}
+            {addButton}
+          </div>
+        ) : null}
       </AnimatedSection>
     </div>
   );
@@ -262,12 +312,14 @@ export function ProductOptionSheet({
 
 function OptionGroup({
   option,
+  compact = false,
   selectedSingle,
   selectedMultiple,
   onSelectSingle,
   onToggleMultiple
 }: {
   option: ProductOption;
+  compact?: boolean;
   selectedSingle?: string;
   selectedMultiple: string[];
   onSelectSingle: (valueId: string) => void;
@@ -290,7 +342,8 @@ function OptionGroup({
               key={value.id}
               disabled={!value.available}
               className={cn(
-                "premium-press flex min-h-11 items-center justify-between gap-3 rounded-2xl border px-4 text-left text-sm transition",
+                "premium-press flex items-center justify-between gap-3 rounded-2xl border text-left text-sm transition",
+                compact ? "min-h-10 px-3 py-2" : "min-h-11 px-4",
                 selected
                   ? "border-primary bg-primary/10 text-foreground shadow-sm ring-1 ring-primary/15"
                   : "border-border bg-background/90 hover:-translate-y-0.5 hover:border-primary/25 hover:bg-secondary",

@@ -868,6 +868,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
         product={selectedProduct}
         open={Boolean(selectedProduct)}
         contextLabel="POS kasir manual"
+        scrollMode="contained"
         onClose={() => setSelectedProduct(null)}
         onAdd={addConfiguredProduct}
       />
