@@ -437,7 +437,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
             </CardContent>
           </Card>
 
-          <div className="grid min-w-0 gap-2 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:grid-cols-2 sm:gap-3 sm:pb-28 lg:pb-0 2xl:grid-cols-3">
+          <div className="grid min-w-0 gap-2 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:grid-cols-2 sm:gap-3 sm:pb-28 lg:pb-0 xl:grid-cols-3">
             {filteredProducts.map((product) => {
               const quantityInCart = productCartQuantities.get(product.id) ?? 0;
               const soldOut = product.availability === "sold-out";
@@ -478,27 +478,27 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                       </span>
                     ) : null}
                   </div>
-                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 p-2.5 sm:flex sm:min-h-[130px] sm:flex-col sm:justify-between sm:p-3 md:p-4">
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 p-2.5 sm:flex sm:min-h-[140px] sm:flex-col sm:justify-between sm:gap-2 sm:p-3 md:p-4">
                     <div className="min-w-0">
                       <p className="line-clamp-2 text-sm font-semibold leading-snug sm:text-base">{product.name}</p>
                       <ProductPrice product={product} size="sm" className="mt-1" />
-                      <div className="mt-1 hidden flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground sm:flex">
-                        <span>{product.sku}</span>
+                      <div className="mt-1.5 hidden min-h-[20px] flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground sm:flex">
+                        <span className="truncate">{product.sku}</span>
                         {product.options?.length ? (
-                          <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold">
+                          <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold">
                             {product.options.length} opsi
                           </span>
                         ) : null}
                       </div>
                     </div>
-                    <div className="flex min-w-[92px] flex-col items-end justify-between gap-2 sm:min-w-0 sm:flex-row sm:items-center">
-                      {quantityInCart ? (
-                        <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary tabular-nums sm:text-xs">
-                          {quantityInCart} di cart
-                        </span>
-                      ) : (
-                        <span className="hidden text-xs font-medium text-muted-foreground sm:inline">Tap untuk tambah</span>
-                      )}
+                    <div className="flex min-w-[92px] flex-col items-end justify-end gap-2 sm:min-w-0 sm:flex-row sm:items-center sm:justify-between">
+                      <span className="min-h-[28px] text-xs font-medium text-primary tabular-nums">
+                        {quantityInCart ? (
+                          <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-1">
+                            {quantityInCart} di cart
+                          </span>
+                        ) : null}
+                      </span>
                       <span className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-sm sm:h-10 sm:px-3">
                         <Plus className="size-4" />
                         {soldOut ? "Habis" : "Tambah"}
