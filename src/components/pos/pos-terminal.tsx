@@ -364,8 +364,8 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           </div>
         </div>
 
-        <section className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-8">
-          <div className="min-w-0 space-y-4">
+        <section className="grid min-w-0 grid-cols-1 gap-6 xl:h-[calc(100dvh-5rem)] xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-8 xl:overflow-hidden">
+          <div className="min-w-0 space-y-4 xl:h-full xl:overflow-y-auto xl:pr-2">
             <div className="hidden gap-3 2xl:grid 2xl:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card p-4 shadow-soft dark:border-white/10">
                 <div className="flex items-start gap-3">
@@ -519,8 +519,8 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           </div>
         </div>
 
-        <aside className="hidden min-w-0 xl:block xl:self-start">
-          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
+        <aside className="hidden min-w-0 xl:block xl:h-full xl:overflow-y-auto">
+          <div className="min-h-full">
             <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-3 p-4">
               <div>
