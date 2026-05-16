@@ -23,7 +23,7 @@ const compactPlans = ["Starter", "POS Basic", "Pro Automation", "Business Custom
 
 export function SubscriptionPlans() {
   return (
-    <div className="mx-auto w-full max-w-7xl">
+    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
       <PageHeader
         eyebrow="Status paket outlet"
         title="Subscription"
@@ -38,8 +38,8 @@ export function SubscriptionPlans() {
         }
       />
 
-      <section className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
-        <Card className="min-w-0 w-full overflow-hidden rounded-[30px] border-primary/15 shadow-soft">
+      <section className="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <Card className="min-w-0 w-full overflow-hidden rounded-[28px] border bg-white shadow-sm dark:bg-card/92">
           <CardContent className="p-0">
             <div className="bg-gradient-to-br from-primary via-primary to-primary/90 p-5 text-primary-foreground sm:p-6">
               <div className="flex min-w-0 flex-wrap items-start justify-between gap-4">
@@ -59,7 +59,7 @@ export function SubscriptionPlans() {
                 </Badge>
               </div>
             </div>
-            <div className="grid min-w-0 gap-3 p-3 sm:grid-cols-2 sm:p-4 xl:grid-cols-2">
+            <div className="grid min-w-0 grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
               <StatusTile icon={PackageCheck} label="Status langganan" value="Aktif" />
               <StatusTile icon={CalendarClock} label="Renewal" value="29 Mei 2026" />
               <StatusTile icon={Store} label="Outlet aktif" value="1 outlet" />
@@ -68,7 +68,7 @@ export function SubscriptionPlans() {
           </CardContent>
         </Card>
 
-        <Card className="min-w-0 rounded-[30px] shadow-soft xl:sticky xl:top-4">
+        <Card className="min-w-0 overflow-hidden rounded-[28px] border bg-white shadow-sm dark:bg-card/92">
           <CardHeader className="p-5 pb-3">
             <CardTitle>Kelola paket</CardTitle>
             <p className="text-sm leading-6 text-muted-foreground">
@@ -95,8 +95,8 @@ export function SubscriptionPlans() {
         </Card>
       </section>
 
-      <section className="mt-4 grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
-        <Card className="min-w-0 w-full rounded-[30px] shadow-soft">
+      <section className="mt-6 grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <Card className="min-w-0 w-full rounded-[28px] border bg-white shadow-sm dark:bg-card/92">
           <CardHeader className="p-4 pb-2 sm:p-5 sm:pb-3">
             <CardTitle>Fitur aktif dalam paket ini</CardTitle>
             <p className="text-sm text-muted-foreground">Fitur yang bisa digunakan outlet saat ini.</p>
@@ -115,7 +115,7 @@ export function SubscriptionPlans() {
           </CardContent>
         </Card>
 
-        <Card className="min-w-0 rounded-[30px] shadow-soft">
+        <Card className="min-w-0 rounded-[28px] border bg-white shadow-sm dark:bg-card/92">
           <CardHeader className="p-4 pb-2 sm:p-5 sm:pb-3">
             <CardTitle>Add-ons aktif</CardTitle>
             <p className="text-sm text-muted-foreground">Tambahan layanan yang terpasang pada outlet ini.</p>
@@ -141,7 +141,7 @@ export function SubscriptionPlans() {
         </Card>
       </section>
 
-      <section className="mt-4 rounded-[30px] border border-border bg-card p-5 shadow-soft dark:border-white/10">
+      <section className="mt-6 rounded-[28px] border border-border bg-white p-5 shadow-sm dark:border-white/10 dark:bg-card/92">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-primary">Pilihan paket lain</p>
@@ -175,7 +175,7 @@ function StatusTile({
   value: string;
 }) {
   return (
-    <div className="flex min-h-[88px] min-w-0 items-center gap-3 rounded-[22px] border border-border/70 bg-background/72 p-3.5 dark:border-white/10">
+    <div className="flex min-h-[78px] min-w-0 items-center gap-3 rounded-[22px] border border-border/70 bg-background/72 p-3.5 dark:border-white/10">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/10">
         <Icon className="size-4" />
       </span>

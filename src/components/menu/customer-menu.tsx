@@ -1226,7 +1226,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             <article
               key={product.id}
               className={cn(
-                "premium-press group grid grid-cols-[104px_1fr] overflow-hidden rounded-[22px] border border-border/90 bg-card/90 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:block",
+                "premium-press group block w-full min-w-0 overflow-hidden rounded-[22px] border border-border/90 bg-card/90 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel",
                 canAddProduct ? "cursor-pointer select-none active:scale-[0.99]" : "cursor-not-allowed"
               )}
               role={canAddProduct ? "button" : undefined}
@@ -1235,7 +1235,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               onClick={canAddProduct ? () => handleProductAction(product) : undefined}
               onKeyDown={canAddProduct ? (event) => handleProductCardKeyDown(event, product) : undefined}
             >
-              <div className="relative min-h-[122px] overflow-hidden bg-muted sm:aspect-[4/3]">
+              <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-100">
                 <Image
                   src={product.image || menuFallbackImage}
                   alt={product.name}
@@ -1264,7 +1264,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                   </div>
                 ) : null}
               </div>
-              <div className="flex min-w-0 flex-col justify-between gap-2 p-3 sm:space-y-4 sm:p-4">
+              <div className="flex min-w-0 flex-col justify-between gap-3 p-4 sm:min-h-[156px] sm:gap-4">
                 <div>
                   <h2 className="line-clamp-2 text-sm font-semibold sm:text-base">{product.name}</h2>
                   <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
