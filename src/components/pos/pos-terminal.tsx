@@ -4,12 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Banknote, CreditCard, Minus, PackageCheck, Plus, Printer, ShoppingCart, Store, Trash2, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FormField, PremiumInput, SearchInput } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
-import { PageHeader } from "@/components/dashboard/page-header";
 import { ProductOptionSheet } from "@/components/menu/product-option-sheet";
 import { ProductPrice } from "@/components/products/product-price";
 import { mockCategories, mockProducts } from "@/data/mock-products";
@@ -353,11 +353,15 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Kasir manual"
-        title="POS kasir"
-        description="Jalur manual untuk walk-in, takeaway, atau transaksi yang tidak dibuat pelanggan lewat QR menu."
-      />
+      <div className="mb-3 flex min-w-0 flex-col gap-2 sm:mb-6 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="min-w-0 max-w-3xl">
+          <Badge className="mb-2 sm:mb-3">Kasir manual</Badge>
+          <h1 className="text-xl font-semibold tracking-normal sm:text-3xl">POS kasir</h1>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground sm:mt-2 sm:leading-6">
+            Jalur manual untuk walk-in, takeaway, atau transaksi yang tidak dibuat pelanggan lewat QR menu.
+          </p>
+        </div>
+      </div>
 
       <section className="grid min-w-0 gap-6 overflow-hidden lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="min-w-0 space-y-4">
@@ -391,12 +395,12 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           </div>
 
           <Card className="sticky top-14 z-20 min-w-0 lg:static">
-            <CardContent className="space-y-3 p-4">
-              <div className="grid grid-cols-2 gap-1 rounded-2xl border border-border bg-secondary/72 p-1">
+            <CardContent className="space-y-2.5 p-3 sm:space-y-3 sm:p-4">
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-secondary/72 p-1 sm:rounded-2xl">
                 {(["walk-in", "takeaway"] as const).map((mode) => (
                   <button
                     key={mode}
-                    className={`min-h-10 rounded-xl px-2 text-xs font-semibold transition sm:min-h-11 sm:text-sm ${
+                    className={`h-10 rounded-lg px-2 text-sm font-semibold transition sm:h-11 sm:rounded-xl ${
                       orderMode === mode
                         ? "bg-primary text-primary-foreground shadow-sm"
                         : "text-muted-foreground hover:bg-background/72 hover:text-foreground"
@@ -421,9 +425,10 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Cari produk atau SKU"
-                inputClassName="h-10 pl-10 text-sm sm:h-12 sm:pl-11 sm:text-base"
+                iconClassName="left-3.5 size-4 sm:left-4 sm:size-5"
+                inputClassName="h-10 pl-9 text-sm sm:h-12 sm:pl-11 sm:text-base"
               />
-              <div className="no-scrollbar flex min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain pb-0.5">
+              <div className="no-scrollbar flex min-w-0 max-w-full gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5 sm:gap-2">
                 <CategoryButton active={category === "all"} label="Semua" onClick={() => setCategory("all")} />
                 {productCategories.map((item) => (
                   <CategoryButton
@@ -437,7 +442,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
             </CardContent>
           </Card>
 
-          <div className="!mt-6 grid min-w-0 grid-cols-1 gap-5 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:pb-28 md:grid-cols-2 lg:pb-0 xl:grid-cols-3">
+          <div className="!mt-4 grid min-w-0 grid-cols-1 gap-3 pb-[calc(7.5rem+env(safe-area-inset-bottom))] sm:!mt-5 sm:gap-4 sm:pb-28 md:grid-cols-2 lg:pb-0 xl:grid-cols-3 xl:gap-5">
             {filteredProducts.map((product) => {
               const quantityInCart = productCartQuantities.get(product.id) ?? 0;
               const soldOut = product.availability === "sold-out";
@@ -451,7 +456,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                   type="button"
                   aria-label={soldOut ? `${product.name} sold out` : `Tambah ${product.name} ke keranjang`}
                 >
-                  <div className="relative h-36 w-full overflow-hidden bg-muted sm:h-40">
+                  <div className="relative h-28 w-full overflow-hidden bg-muted sm:h-36 md:h-40">
                     <Image
                       src={product.image || productFallbackImage}
                       alt={product.name}
@@ -478,11 +483,11 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                       </span>
                     ) : null}
                   </div>
-                  <div className="flex min-w-0 flex-1 flex-col p-4">
+                  <div className="flex min-w-0 flex-1 flex-col p-3 sm:p-4">
                     <div className="min-w-0">
-                      <p className="line-clamp-2 text-base font-semibold leading-snug">{product.name}</p>
+                      <p className="line-clamp-2 text-[15px] font-semibold leading-snug sm:text-base">{product.name}</p>
                       <ProductPrice product={product} size="sm" className="mt-1" />
-                      <div className="mt-2 flex min-h-[22px] min-w-0 flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                      <div className="mt-1.5 flex min-h-[20px] min-w-0 flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground sm:mt-2 sm:min-h-[22px]">
                         <span className="max-w-full truncate">{product.sku}</span>
                         {product.options?.length ? (
                           <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold">
@@ -491,16 +496,16 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                         ) : null}
                       </div>
                     </div>
-                    <div className="mt-auto flex min-w-0 items-end justify-end gap-3 pt-4">
-                      <span className="mr-auto min-h-[28px] text-xs font-medium text-primary tabular-nums">
+                    <div className="mt-auto flex min-w-0 items-end justify-end gap-2 pt-3 sm:gap-3 sm:pt-4">
+                      <span className="mr-auto min-h-6 text-xs font-medium text-primary tabular-nums sm:min-h-[28px]">
                         {quantityInCart ? (
-                          <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-1">
+                          <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 sm:px-2.5 sm:py-1">
                             {quantityInCart} di cart
                           </span>
                         ) : null}
                       </span>
-                      <span className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-sm">
-                        <Plus className="size-4" />
+                      <span className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-sm sm:h-10 sm:px-4 sm:text-xs">
+                        <Plus className="size-3.5 sm:size-4" />
                         {soldOut ? "Habis" : "Tambah"}
                       </span>
                     </div>
@@ -647,18 +652,18 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
       </section>
       {cart.length ? (
         <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 lg:hidden">
-          <div className="rounded-2xl border border-primary/20 bg-card/94 p-2.5 shadow-panel backdrop-blur-xl">
-            <div className="flex items-center justify-between gap-3">
-              <span className="flex min-w-0 items-center gap-2.5">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                  <ShoppingCart className="size-5" />
+          <div className="rounded-2xl border border-primary/20 bg-card/94 p-3 shadow-panel backdrop-blur-xl sm:p-4">
+            <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+              <span className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground sm:size-10">
+                  <ShoppingCart className="size-4 sm:size-5" />
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{cartItemCount} item di keranjang</span>
                   <span className="block text-sm font-bold text-primary tabular-nums">{formatCurrency(total)}</span>
                 </span>
               </span>
-              <span className="shrink-0 text-right text-[11px] font-semibold uppercase text-muted-foreground">
+              <span className="shrink-0 text-right text-[10px] font-semibold uppercase text-muted-foreground sm:text-[11px]">
                 {orderMode === "walk-in" ? "Walk-in" : "Takeaway"}
               </span>
             </div>
@@ -935,7 +940,7 @@ function CashPaymentPanel({
 function CategoryButton({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) {
   return (
     <button
-      className={`h-10 shrink-0 rounded-full border px-4 text-sm font-semibold transition ${
+      className={`h-9 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition sm:h-10 ${
         active
           ? "border-primary bg-primary text-primary-foreground"
           : "border-border bg-background text-muted-foreground hover:text-foreground"

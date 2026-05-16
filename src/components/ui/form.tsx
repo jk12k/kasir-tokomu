@@ -63,12 +63,13 @@ PremiumTextarea.displayName = "PremiumTextarea";
 
 export function SearchInput({
   className,
+  iconClassName,
   inputClassName,
   ...props
-}: InputProps & { inputClassName?: string }) {
+}: InputProps & { iconClassName?: string; inputClassName?: string }) {
   return (
     <label className={cn("relative block", className)}>
-      <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+      <Search className={cn("pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground", iconClassName)} />
       <Input className={cn("h-12 pl-11", inputClassName)} {...props} />
     </label>
   );
