@@ -34,6 +34,7 @@ export function ProductOptionSheet({
   const [multipleSelections, setMultipleSelections] = useState<Record<string, string[]>>({});
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const [requiredNoticeOptionId, setRequiredNoticeOptionId] = useState("");
 
   useEffect(() => {
     if (!product || !open) return;
@@ -53,6 +54,7 @@ export function ProductOptionSheet({
     setMultipleSelections({});
     setNote("");
     setError("");
+    setRequiredNoticeOptionId("");
   }, [open, product]);
 
   const visibleOptions = useMemo(() => {
@@ -100,6 +102,13 @@ export function ProductOptionSheet({
     };
   }, [open, scrollMode]);
 
+  useEffect(() => {
+    if (!requiredNoticeOptionId) return;
+    if (!visibleOptions.some((option) => option.id === requiredNoticeOptionId)) {
+      setRequiredNoticeOptionId("");
+    }
+  }, [requiredNoticeOptionId, visibleOptions]);
+
   const modifiers = useMemo(() => {
     if (!product) return [];
 
@@ -120,7 +129,7 @@ export function ProductOptionSheet({
         return;
       }
 
-      const selectedValues = multipleSelections[option.id] ?? [];
+      const selectedValues = Array.from(new Set(multipleSelections[option.id] ?? []));
       selectedValues.forEach((valueId) => {
         const selectedValue = option.values.find((value) => value.id === valueId);
         if (selectedValue) {
@@ -153,6 +162,7 @@ export function ProductOptionSheet({
     });
 
     if (missingRequired) {
+      setRequiredNoticeOptionId(missingRequired.id);
       setError(`Pilih ${missingRequired.name} terlebih dahulu.`);
       return;
     }
@@ -170,6 +180,54 @@ export function ProductOptionSheet({
       totalPrice: unitPrice
     });
     onClose();
+  };
+
+  const handleSelectSingle = (option: ProductOption, valueId: string) => {
+    setError("");
+
+    if (singleSelections[option.id] === valueId) {
+      if (option.required) {
+        setRequiredNoticeOptionId(option.id);
+        return;
+      }
+
+      setRequiredNoticeOptionId("");
+      setSingleSelections((current) => {
+        const next = { ...current };
+        delete next[option.id];
+        return next;
+      });
+      return;
+    }
+
+    setRequiredNoticeOptionId("");
+    setSingleSelections((current) => ({ ...current, [option.id]: valueId }));
+  };
+
+  const handleToggleMultiple = (option: ProductOption, valueId: string) => {
+    setError("");
+
+    const selectedValues = multipleSelections[option.id] ?? [];
+    if (selectedValues.includes(valueId) && option.required && selectedValues.length <= 1) {
+      setRequiredNoticeOptionId(option.id);
+      return;
+    }
+
+    setRequiredNoticeOptionId("");
+    setMultipleSelections((current) => {
+      const selected = current[option.id] ?? [];
+      const next = selected.includes(valueId)
+        ? selected.filter((item) => item !== valueId)
+        : Array.from(new Set([...selected, valueId]));
+
+      if (!next.length) {
+        const withoutOption = { ...current };
+        delete withoutOption[option.id];
+        return withoutOption;
+      }
+
+      return { ...current, [option.id]: next };
+    });
   };
 
   const quantitySummary = (
@@ -204,7 +262,12 @@ export function ProductOptionSheet({
   );
 
   const addButton = (
-    <Button data-sheet-item className="w-full rounded-2xl shadow-sm" size={containedScroll ? "md" : "lg"} onClick={handleAdd}>
+    <Button
+      data-sheet-item
+      className={cn("w-full rounded-2xl shadow-sm", containedScroll && "h-11 md:h-12")}
+      size={containedScroll ? "md" : "lg"}
+      onClick={handleAdd}
+    >
       <ShoppingBag className="size-5" />
       Tambah ke Keranjang
     </Button>
@@ -221,7 +284,7 @@ export function ProductOptionSheet({
         className={cn(
           "w-full border border-border bg-popover shadow-panel",
           containedScroll
-            ? "flex max-h-[calc(100dvh-1.5rem)] max-w-md flex-col overflow-hidden rounded-3xl sm:max-h-[calc(100dvh-3rem)] sm:max-w-lg"
+            ? "flex max-h-[calc(100dvh-1.5rem)] max-w-md flex-col overflow-hidden rounded-3xl md:max-h-[calc(100dvh-3rem)] md:max-w-2xl xl:max-w-3xl"
             : "max-h-[92dvh] overflow-auto rounded-t-[28px] sm:max-w-2xl sm:rounded-[28px]"
         )}
         y={16}
@@ -240,13 +303,13 @@ export function ProductOptionSheet({
         <div
           className={cn(
             containedScroll
-              ? "min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5"
+              ? "min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-6"
               : "grid gap-5 p-4 sm:p-5 md:grid-cols-[220px_1fr]"
           )}
         >
-          <div className={cn(containedScroll && "grid gap-4 sm:gap-5 md:grid-cols-[180px_1fr]")}>
+          <div className={cn(containedScroll && "grid gap-4 md:grid-cols-[260px_minmax(0,1fr)] md:gap-6")}>
           <div data-sheet-item>
-            <div className={cn("relative overflow-hidden bg-muted shadow-soft", containedScroll ? "h-32 rounded-[20px] sm:h-44 md:h-48" : "aspect-[4/3] rounded-[24px] md:aspect-square")}>
+            <div className={cn("relative overflow-hidden bg-muted shadow-soft", containedScroll ? "h-32 rounded-[20px] sm:h-44 md:h-56" : "aspect-[4/3] rounded-[24px] md:aspect-square")}>
               <Image src={product.image || productFallbackImage} alt={product.name} fill sizes="260px" className="object-cover" />
             </div>
             <div className={cn("mt-4 rounded-[22px] border border-border/80 bg-secondary/70 p-4", containedScroll && "mt-3 rounded-2xl p-3")}>
@@ -262,22 +325,11 @@ export function ProductOptionSheet({
                 <OptionGroup
                   option={option}
                   compact={containedScroll}
+                  requiredNotice={requiredNoticeOptionId === option.id}
                   selectedSingle={singleSelections[option.id]}
                   selectedMultiple={multipleSelections[option.id] ?? []}
-                  onSelectSingle={(valueId) => {
-                    setError("");
-                    setSingleSelections((current) => ({ ...current, [option.id]: valueId }));
-                  }}
-                  onToggleMultiple={(valueId) => {
-                    setError("");
-                    setMultipleSelections((current) => {
-                      const selected = current[option.id] ?? [];
-                      const next = selected.includes(valueId)
-                        ? selected.filter((item) => item !== valueId)
-                        : [...selected, valueId];
-                      return { ...current, [option.id]: next };
-                    });
-                  }}
+                  onSelectSingle={(valueId) => handleSelectSingle(option, valueId)}
+                  onToggleMultiple={(valueId) => handleToggleMultiple(option, valueId)}
                 />
               </div>
             ))}
@@ -300,7 +352,7 @@ export function ProductOptionSheet({
           </div>
         </div>
         {containedScroll ? (
-          <div className="shrink-0 space-y-3 border-t border-border bg-popover/96 p-3 sm:p-4">
+          <div className="shrink-0 space-y-3 border-t border-border bg-popover/96 p-4">
             {quantitySummary}
             {addButton}
           </div>
@@ -313,6 +365,7 @@ export function ProductOptionSheet({
 function OptionGroup({
   option,
   compact = false,
+  requiredNotice = false,
   selectedSingle,
   selectedMultiple,
   onSelectSingle,
@@ -320,6 +373,7 @@ function OptionGroup({
 }: {
   option: ProductOption;
   compact?: boolean;
+  requiredNotice?: boolean;
   selectedSingle?: string;
   selectedMultiple: string[];
   onSelectSingle: (valueId: string) => void;
@@ -340,12 +394,13 @@ function OptionGroup({
           return (
             <button
               key={value.id}
+              aria-pressed={selected}
               disabled={!value.available}
               className={cn(
-                "premium-press flex items-center justify-between gap-3 rounded-2xl border text-left text-sm transition",
-                compact ? "min-h-10 px-3 py-2" : "min-h-11 px-4",
+                "premium-press flex cursor-pointer items-center justify-between gap-3 rounded-2xl border text-left text-sm transition",
+                compact ? "min-h-11 px-3 py-2.5" : "min-h-11 px-4",
                 selected
-                  ? "border-primary bg-primary/10 text-foreground shadow-sm ring-1 ring-primary/15"
+                  ? "border-emerald-600 bg-emerald-50 text-foreground shadow-sm ring-1 ring-emerald-600 dark:border-emerald-400 dark:bg-emerald-500/10 dark:ring-emerald-400/50"
                   : "border-border bg-background/90 hover:-translate-y-0.5 hover:border-primary/25 hover:bg-secondary",
                 "disabled:pointer-events-none disabled:opacity-45"
               )}
@@ -361,7 +416,7 @@ function OptionGroup({
                   <span className="text-xs text-muted-foreground">Included</span>
                 )}
                 {selected ? (
-                  <span className="flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <span className="flex size-5 items-center justify-center rounded-full bg-emerald-600 text-white">
                     <Check className="size-3.5" />
                   </span>
                 ) : null}
@@ -370,6 +425,11 @@ function OptionGroup({
           );
         })}
       </div>
+      {requiredNotice ? (
+        <p className="mt-2 rounded-xl bg-warning/10 px-3 py-2 text-xs font-medium text-warning">
+          Pilihan ini wajib dipilih.
+        </p>
+      ) : null}
     </section>
   );
 }
