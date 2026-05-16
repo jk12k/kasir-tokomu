@@ -353,94 +353,97 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
 
   return (
     <>
-      <div className="mb-3 flex min-w-0 flex-col gap-2 sm:mb-6 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-        <div className="min-w-0 max-w-3xl">
-          <Badge className="mb-2 sm:mb-3">Kasir manual</Badge>
-          <h1 className="text-xl font-semibold tracking-normal sm:text-3xl">POS kasir</h1>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground sm:mt-2 sm:leading-6">
-            Jalur manual untuk walk-in, takeaway, atau transaksi yang tidak dibuat pelanggan lewat QR menu.
-          </p>
-        </div>
-      </div>
-
-      <section className="grid min-w-0 gap-6 overflow-hidden lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="min-w-0 space-y-4">
-          <div className="hidden gap-3 2xl:grid 2xl:grid-cols-2">
-            <div className="rounded-2xl border border-border bg-card p-4 shadow-soft dark:border-white/10">
-              <div className="flex items-start gap-3">
-                <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                  <Store className="size-5" />
-                </span>
-                <div>
-                  <p className="font-semibold">POS Kasir = input manual</p>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    Kasir memilih produk, lalu order dikirim ke Kitchen tanpa langsung masuk omzet.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="rounded-2xl border border-border bg-card p-4 shadow-soft dark:border-white/10">
-              <div className="flex items-start gap-3">
-                <span className="flex size-11 items-center justify-center rounded-2xl bg-secondary text-muted-foreground">
-                  <PackageCheck className="size-5" />
-                </span>
-                <div>
-                  <p className="font-semibold">QR Pelanggan = order otomatis</p>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    Pelanggan isi nama dan bayar QRIS, order masuk ke Orders kolom Menunggu.
-                  </p>
-                </div>
-              </div>
-            </div>
+      <div className="w-full min-w-0 max-w-full overflow-x-hidden px-3 sm:px-0">
+        <div className="mb-3 flex min-w-0 flex-col gap-2 sm:mb-6 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="min-w-0 max-w-3xl">
+            <Badge className="mb-2 sm:mb-3">Kasir manual</Badge>
+            <h1 className="text-xl font-semibold tracking-normal sm:text-3xl">POS kasir</h1>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground sm:mt-2 sm:leading-6">
+              Jalur manual untuk walk-in, takeaway, atau transaksi yang tidak dibuat pelanggan lewat QR menu.
+            </p>
           </div>
+        </div>
 
-          <Card className="sticky top-14 z-20 min-w-0 lg:static">
-            <CardContent className="space-y-2.5 p-3 sm:space-y-3 sm:p-4">
-              <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-secondary/72 p-1 sm:rounded-2xl">
-                {(["walk-in", "takeaway"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    className={`h-10 rounded-lg px-2 text-sm font-semibold transition sm:h-11 sm:rounded-xl ${
-                      orderMode === mode
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-muted-foreground hover:bg-background/72 hover:text-foreground"
-                    }`}
-                    onClick={() => setOrderMode(mode)}
-                    type="button"
-                  >
-                    {mode === "walk-in" ? (
-                      <>
-                        Walk-in <span className="hidden sm:inline">/ POS</span>
-                      </>
-                    ) : (
-                      <>
-                        Takeaway <span className="hidden sm:inline">/ POS</span>
-                      </>
-                    )}
-                  </button>
-                ))}
+        <section className="grid min-w-0 gap-6 overflow-hidden lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_420px]">
+          <div className="min-w-0 space-y-4">
+            <div className="hidden gap-3 2xl:grid 2xl:grid-cols-2">
+              <div className="rounded-2xl border border-border bg-card p-4 shadow-soft dark:border-white/10">
+                <div className="flex items-start gap-3">
+                  <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                    <Store className="size-5" />
+                  </span>
+                  <div>
+                    <p className="font-semibold">POS Kasir = input manual</p>
+                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                      Kasir memilih produk, lalu order dikirim ke Kitchen tanpa langsung masuk omzet.
+                    </p>
+                  </div>
+                </div>
               </div>
-              <SearchInput
-                id="pos-search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Cari produk atau SKU"
-                iconClassName="left-3.5 size-4 sm:left-4 sm:size-5"
-                inputClassName="h-10 pl-9 text-sm sm:h-12 sm:pl-11 sm:text-base"
-              />
-              <div className="no-scrollbar flex min-w-0 max-w-full gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5 sm:gap-2">
-                <CategoryButton active={category === "all"} label="Semua" onClick={() => setCategory("all")} />
-                {productCategories.map((item) => (
-                  <CategoryButton
-                    key={item.id}
-                    active={category === item.id}
-                    label={item.name}
-                    onClick={() => setCategory(item.id)}
-                  />
-                ))}
+              <div className="rounded-2xl border border-border bg-card p-4 shadow-soft dark:border-white/10">
+                <div className="flex items-start gap-3">
+                  <span className="flex size-11 items-center justify-center rounded-2xl bg-secondary text-muted-foreground">
+                    <PackageCheck className="size-5" />
+                  </span>
+                  <div>
+                    <p className="font-semibold">QR Pelanggan = order otomatis</p>
+                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                      Pelanggan isi nama dan bayar QRIS, order masuk ke Orders kolom Menunggu.
+                    </p>
+                  </div>
+                </div>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+
+            <Card className="sticky top-14 z-20 min-w-0 lg:static">
+              <CardContent className="space-y-2.5 p-3 sm:space-y-3 sm:p-4">
+                <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-secondary/72 p-1 sm:rounded-2xl">
+                  {(["walk-in", "takeaway"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      className={`h-10 rounded-lg px-2 text-sm font-semibold transition sm:h-11 sm:rounded-xl ${
+                        orderMode === mode
+                          ? "bg-primary text-primary-foreground shadow-sm"
+                          : "text-muted-foreground hover:bg-background/72 hover:text-foreground"
+                      }`}
+                      onClick={() => setOrderMode(mode)}
+                      type="button"
+                    >
+                      {mode === "walk-in" ? (
+                        <>
+                          Walk-in <span className="hidden sm:inline">/ POS</span>
+                        </>
+                      ) : (
+                        <>
+                          Takeaway <span className="hidden sm:inline">/ POS</span>
+                        </>
+                      )}
+                    </button>
+                  ))}
+                </div>
+                <SearchInput
+                  id="pos-search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Cari produk atau SKU"
+                  iconClassName="left-3.5 size-4 sm:left-4 sm:size-5"
+                  inputClassName="h-10 pl-9 text-sm sm:h-12 sm:pl-11 sm:text-base"
+                />
+                <div className="no-scrollbar min-w-0 max-w-full overflow-x-auto overscroll-x-contain pb-0.5">
+                  <div className="flex w-max min-w-full gap-2">
+                    <CategoryButton active={category === "all"} label="Semua" onClick={() => setCategory("all")} />
+                    {productCategories.map((item) => (
+                      <CategoryButton
+                        key={item.id}
+                        active={category === item.id}
+                        label={item.name}
+                        onClick={() => setCategory(item.id)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
 
           <div className="!mt-4 grid min-w-0 grid-cols-1 gap-3 pb-[calc(7.5rem+env(safe-area-inset-bottom))] sm:!mt-5 sm:gap-4 sm:pb-28 md:grid-cols-2 lg:pb-0 xl:grid-cols-3 xl:gap-5">
             {filteredProducts.map((product) => {
@@ -450,7 +453,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
               return (
                 <button
                   key={product.id}
-                  className="premium-press flex h-full min-w-0 flex-col overflow-hidden rounded-3xl border border-border bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel disabled:opacity-60 dark:border-white/10 dark:bg-card/92"
+                  className="premium-press flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-border bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel disabled:opacity-60 sm:rounded-3xl dark:border-white/10 dark:bg-card/92"
                   disabled={soldOut}
                   onClick={() => addProduct(product)}
                   type="button"
@@ -649,9 +652,10 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
             </div>
           </CardContent>
         </Card>
-      </section>
+        </section>
+      </div>
       {cart.length ? (
-        <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 lg:hidden">
+        <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-30 mx-auto max-w-md lg:hidden">
           <div className="rounded-2xl border border-primary/20 bg-card/94 p-3 shadow-panel backdrop-blur-xl sm:p-4">
             <div className="flex items-center justify-between gap-2.5 sm:gap-3">
               <span className="flex min-w-0 items-center gap-2 sm:gap-2.5">
@@ -660,7 +664,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{cartItemCount} item di keranjang</span>
-                  <span className="block text-sm font-bold text-primary tabular-nums">{formatCurrency(total)}</span>
+                  <span className="block text-base font-bold text-primary tabular-nums">{formatCurrency(total)}</span>
                 </span>
               </span>
               <span className="shrink-0 text-right text-[10px] font-semibold uppercase text-muted-foreground sm:text-[11px]">
@@ -669,14 +673,14 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
             </div>
             <div className="mt-2 grid grid-cols-[1fr_1fr] gap-2">
               <button
-                className="premium-press inline-flex h-11 items-center justify-center rounded-xl border border-border bg-background px-3 text-sm font-semibold transition hover:bg-secondary"
+                className="premium-press inline-flex h-10 items-center justify-center rounded-xl border border-border bg-background px-3 text-sm font-semibold transition hover:bg-secondary sm:h-11"
                 onClick={() => setMobileCartOpen(true)}
                 type="button"
               >
                 Lihat Pesanan
               </button>
               <button
-                className="premium-press inline-flex h-11 items-center justify-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
+                className="premium-press inline-flex h-10 items-center justify-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 sm:h-11"
                 disabled={actionLoading || cashPaymentInsufficient}
                 onClick={() => setConfirmAction("pay-now")}
                 type="button"
@@ -940,7 +944,7 @@ function CashPaymentPanel({
 function CategoryButton({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) {
   return (
     <button
-      className={`h-9 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition sm:h-10 ${
+      className={`h-9 shrink-0 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition sm:h-10 sm:px-4 ${
         active
           ? "border-primary bg-primary text-primary-foreground"
           : "border-border bg-background text-muted-foreground hover:text-foreground"
