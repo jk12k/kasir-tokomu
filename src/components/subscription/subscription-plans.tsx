@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/dashboard/page-header";
 
 const whatsappUrl =
-  "https://wa.me/6281291960227?text=Halo%20Outletmu%2C%20saya%20ingin%20konsultasi%20paket%20POSKASIR%20untuk%20outlet%20saya.";
+  "https://wa.me/6281291960227?text=Halo%20Outletmu%2C%20saya%20ingin%20konsultasi%20paket%20Outletmu%20untuk%20outlet%20saya.";
 
 const activeFeatures = [
   "POS Kasir",
@@ -27,7 +27,7 @@ export function SubscriptionPlans() {
       <PageHeader
         eyebrow="Status paket outlet"
         title="Subscription"
-        description="Ringkasan paket POSKASIR yang sedang aktif untuk outlet ini. Perubahan paket bisa dibantu langsung oleh tim Outletmu tanpa mengganggu operasional."
+        description="Ringkasan paket Outletmu yang sedang aktif untuk outlet ini. Perubahan paket bisa dibantu langsung oleh tim Outletmu tanpa mengganggu operasional."
         action={
           <a href={whatsappUrl} target="_blank" rel="noreferrer" className="block w-full sm:w-auto">
             <Button className="w-full sm:w-auto">

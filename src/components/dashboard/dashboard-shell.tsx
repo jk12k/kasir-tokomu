@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -19,7 +20,6 @@ import {
   Settings,
   ShieldCheck,
   ShoppingCart,
-  Store,
   Table2,
   Users,
   X
@@ -210,10 +210,25 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <Menu className="size-5" />
           </Button>
           <Link href={homeHref} className="flex min-w-0 items-center gap-2 font-semibold">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-              <Store className="size-4" />
+            <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-background">
+              <Image
+                src="/branding/outletmu-icon-light.png"
+                alt="Outletmu"
+                width="36"
+                height="36"
+                priority
+                className="size-9 object-contain dark:hidden"
+              />
+              <Image
+                src="/branding/outletmu-icon-dark.png"
+                alt="Outletmu"
+                width="36"
+                height="36"
+                priority
+                className="hidden size-9 object-contain dark:block"
+              />
             </span>
-            <span className="truncate">POSKASIR</span>
+            <span className="truncate">Outletmu</span>
           </Link>
         </div>
         <div className="flex items-center gap-1.5">
@@ -241,11 +256,26 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       >
         <div className="flex shrink-0 items-center justify-between gap-3">
           <Link href={homeHref} className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-              <Store className="size-5" />
+            <span className="flex size-10 items-center justify-center overflow-hidden rounded-xl bg-background">
+              <Image
+                src="/branding/outletmu-icon-light.png"
+                alt="Outletmu"
+                width="40"
+                height="40"
+                priority
+                className="size-10 object-contain dark:hidden"
+              />
+              <Image
+                src="/branding/outletmu-icon-dark.png"
+                alt="Outletmu"
+                width="40"
+                height="40"
+                priority
+                className="hidden size-10 object-contain dark:block"
+              />
             </span>
             <span>
-              <span className="block text-base font-semibold leading-tight">POSKASIR</span>
+              <span className="block text-base font-semibold leading-tight">Outletmu</span>
               <span className="block text-xs font-medium text-muted-foreground">POS Basic</span>
             </span>
           </Link>

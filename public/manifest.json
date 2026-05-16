@@ -1,6 +1,6 @@
 {
-  "name": "POSKASIR by Outletmu",
-  "short_name": "POSKASIR",
+  "name": "Outletmu",
+  "short_name": "Outletmu",
   "description": "POS dan QR Order premium untuk outlet Outletmu.",
   "start_url": "/login",
   "scope": "/",

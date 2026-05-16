@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
@@ -124,8 +125,23 @@ export function LoginForm() {
       <section className="hidden p-5 lg:flex">
         <AnimatedSection className="premium-surface flex min-h-[calc(100dvh-2.5rem)] w-full flex-col justify-between rounded-[28px] p-8">
           <Link data-animate-item href={defaultMenuUrl} className="flex w-fit items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-              <Store className="size-5" />
+            <span className="flex size-11 items-center justify-center overflow-hidden rounded-xl bg-background">
+              <Image
+                src="/branding/outletmu-icon-light.png"
+                alt="Outletmu"
+                width="44"
+                height="44"
+                priority
+                className="size-11 object-contain dark:hidden"
+              />
+              <Image
+                src="/branding/outletmu-icon-dark.png"
+                alt="Outletmu"
+                width="44"
+                height="44"
+                priority
+                className="hidden size-11 object-contain dark:block"
+              />
             </span>
             <span>
               <span className="block text-lg font-semibold leading-tight">Outletmu</span>
