@@ -1,5 +1,5 @@
-import { SubscriptionPlans } from "@/components/subscription/subscription-plans";
+import { redirect } from "next/navigation";
 
 export default function SubscriptionPage() {
-  return <SubscriptionPlans />;
+  redirect("/dashboard");
 }

@@ -9,7 +9,6 @@ import {
   Boxes,
   ChefHat,
   ClipboardCheck,
-  CreditCard,
   HandCoins,
   History,
   LayoutDashboard,
@@ -60,8 +59,7 @@ const navItems: Array<{ href: string; label: string; icon: typeof LayoutDashboar
   { href: "/audit-logs", label: "Audit Log", icon: ShieldCheck, roles: ["ADMIN", "OWNER", "MANAGER"] },
   { href: "/staff", label: "Staff", icon: Users, roles: ["ADMIN", "OWNER", "MANAGER"] },
   { href: "/staff/attendance", label: "Absensi", icon: ClipboardCheck, roles: ["ADMIN", "OWNER", "MANAGER"] },
-  { href: "/settings", label: "Settings", icon: Settings, roles: ["ADMIN", "OWNER", "MANAGER"] },
-  { href: "/subscription", label: "Subscription", icon: CreditCard, roles: ["ADMIN", "OWNER", "MANAGER"] }
+  { href: "/settings", label: "Settings", icon: Settings, roles: ["ADMIN", "OWNER", "MANAGER"] }
 ];
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
