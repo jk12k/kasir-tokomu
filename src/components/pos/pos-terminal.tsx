@@ -395,7 +395,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
               </div>
             </div>
 
-            <Card className="sticky top-14 z-20 min-w-0 lg:static">
+            <Card className="relative z-10 min-w-0 overflow-hidden bg-white dark:bg-card/92">
               <CardContent className="space-y-2.5 p-3 sm:space-y-3 sm:p-4">
                 <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-secondary/72 p-1 sm:rounded-2xl">
                   {(["walk-in", "takeaway"] as const).map((mode) => (
@@ -445,7 +445,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
               </CardContent>
             </Card>
 
-          <div className="!mt-4 grid min-w-0 grid-cols-1 gap-3 pb-[calc(11rem+env(safe-area-inset-bottom))] sm:!mt-5 sm:gap-4 md:grid-cols-2 lg:pb-0 xl:grid-cols-3 xl:gap-5">
+          <div className="!mt-5 grid min-w-0 grid-cols-1 gap-3 pb-[calc(11rem+env(safe-area-inset-bottom))] sm:gap-4 md:grid-cols-2 lg:pb-0 xl:grid-cols-3 xl:gap-5">
             {filteredProducts.map((product) => {
               const quantityInCart = productCartQuantities.get(product.id) ?? 0;
               const soldOut = product.availability === "sold-out";
