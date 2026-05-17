@@ -19,7 +19,7 @@ type ProductOptionSheetProps = {
   onAdd: (item: CartItem) => void;
 };
 
-const productFallbackImage = "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80";
+const productFallbackImage = "/images/product-placeholder.svg";
 
 export function ProductOptionSheet({
   product,
@@ -172,7 +172,7 @@ export function ProductOptionSheet({
       productId: product.id,
       productName: product.name,
       categoryId: product.categoryId,
-      image: product.image,
+      image: getProductImageUrl(product),
       basePrice: product.price,
       quantity,
       modifiers,
@@ -310,7 +310,14 @@ export function ProductOptionSheet({
           <div className={cn(containedScroll && "space-y-4")}>
           <div data-sheet-item>
             <div className={cn("relative overflow-hidden bg-muted shadow-soft", containedScroll ? "h-32 rounded-2xl sm:h-40" : "aspect-[4/3] rounded-[24px] md:aspect-square")}>
-              <Image src={product.image || productFallbackImage} alt={product.name} fill sizes="260px" className="object-cover" />
+              <Image
+                src={getProductImageUrl(product) || productFallbackImage}
+                alt={product.name}
+                fill
+                sizes="260px"
+                className="object-cover"
+                unoptimized={isLocalProductUploadUrl(getProductImageUrl(product))}
+              />
             </div>
             <div className={cn("mt-4 rounded-[22px] border border-border/80 bg-secondary/70 p-4", containedScroll && "mt-3 rounded-2xl p-3")}>
               <p className={cn("font-semibold", containedScroll ? "text-base" : "text-sm")}>{product.name}</p>
@@ -437,4 +444,12 @@ function OptionGroup({
 function isOptionVisible(option: ProductOption, singleSelections: Record<string, string>) {
   if (!option.appliesWhen) return true;
   return singleSelections[option.appliesWhen.optionId] === option.appliesWhen.valueId;
+}
+
+function getProductImageUrl(product: Product) {
+  return product.imageUrl?.trim() || product.image?.trim() || "";
+}
+
+function isLocalProductUploadUrl(value: string) {
+  return value.startsWith("/uploads/products/");
 }

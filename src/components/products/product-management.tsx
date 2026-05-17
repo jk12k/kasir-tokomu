@@ -311,7 +311,7 @@ export function ProductManagement() {
       stock: String(product.stock),
       lowStockThreshold: String(product.lowStockThreshold),
       description: product.description,
-      image: product.image,
+      image: getProductImageUrl(product),
       isActive: product.isActive ?? true,
       soldOut: product.availability === "sold-out",
       badges: product.badges ?? [],
@@ -361,6 +361,7 @@ export function ProductManagement() {
       sku: form.sku,
       description: form.description,
       image: form.image,
+      imageUrl: form.image,
       isActive: form.isActive,
       soldOut: form.soldOut,
       price: Number(form.price),
@@ -538,7 +539,7 @@ export function ProductManagement() {
                           <div className="flex items-center gap-3">
                             <div
                               className="size-12 shrink-0 rounded-xl bg-cover bg-center bg-muted"
-                              style={{ backgroundImage: `url(${product.image || fallbackImage})` }}
+                              style={{ backgroundImage: `url(${getProductImageUrl(product) || fallbackImage})` }}
                               aria-label={product.name}
                             />
                             <div className="min-w-0">
@@ -889,7 +890,7 @@ function ProductMobileCard({
       <div className="grid grid-cols-[64px_minmax(0,1fr)] gap-3">
         <div
           className="size-16 rounded-xl bg-cover bg-center bg-muted"
-          style={{ backgroundImage: `url(${product.image || fallbackImage})` }}
+          style={{ backgroundImage: `url(${getProductImageUrl(product) || fallbackImage})` }}
           aria-label={product.name}
         />
         <div className="min-w-0">
@@ -1562,6 +1563,10 @@ function getProductSaveErrorMessage(data: ProductSaveResponse, fieldErrors: Prod
 
 function isHttpImageUrl(value: string) {
   return value.startsWith("http://") || value.startsWith("https://");
+}
+
+function getProductImageUrl(product: Pick<Product, "image" | "imageUrl">) {
+  return product.imageUrl?.trim() || product.image?.trim() || "";
 }
 
 function isLocalProductUploadUrl(value: string) {

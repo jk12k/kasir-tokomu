@@ -25,7 +25,7 @@ import { formatCurrency } from "@/lib/utils";
 import { useOrderStore } from "@/stores/order-store";
 import type { CartItem, Order, Product } from "@/types/outletmu";
 
-const productFallbackImage = "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80";
+const productFallbackImage = "/images/product-placeholder.svg";
 const invalidCartItemCode = "INVALID_CART_ITEM";
 const cashQuickAmounts = [50000, 100000, 200000];
 type PosConfirmAction = "send" | "pay-now";
@@ -174,7 +174,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           productId: product.id,
           productName: product.name,
           categoryId: product.categoryId,
-          image: product.image,
+          image: getProductImageUrl(product),
           basePrice: product.price,
           quantity: 1,
           modifiers: [],
@@ -461,12 +461,13 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                 >
                   <div className="relative h-28 w-full overflow-hidden bg-muted sm:h-36 md:h-40">
                     <Image
-                      src={product.image || productFallbackImage}
+                      src={getProductImageUrl(product) || productFallbackImage}
                       alt={product.name}
                       fill
                       sizes="(min-width: 1280px) 30vw, (min-width: 768px) 45vw, 100vw"
                       className="object-cover"
                       loading="lazy"
+                      unoptimized={isLocalProductUploadUrl(getProductImageUrl(product))}
                     />
                     {soldOut ? (
                       <span className="absolute left-2 top-2 rounded-full bg-popover/88 px-2.5 py-1 text-[11px] font-semibold text-popover-foreground backdrop-blur-sm sm:left-3 sm:top-3 sm:text-xs">
@@ -1169,7 +1170,7 @@ function normalizeCartItemAgainstProduct(item: CartItem, product: Product): Cart
     ...item,
     productName: product.name,
     categoryId: product.categoryId,
-    image: product.image,
+    image: getProductImageUrl(product),
     basePrice: product.price,
     totalPrice: product.price + modifierTotal,
     modifiers: resolvedModifiers
@@ -1201,6 +1202,14 @@ function resolveProductOptionValue(
 
 function normalizeCartOptionName(value: string) {
   return value.trim().toLowerCase().replaceAll(/[^a-z0-9]+/g, " ");
+}
+
+function getProductImageUrl(product: Product) {
+  return product.imageUrl?.trim() || product.image?.trim() || "";
+}
+
+function isLocalProductUploadUrl(value: string) {
+  return value.startsWith("/uploads/products/");
 }
 
 function cartItemChanged(current: CartItem, next: CartItem) {

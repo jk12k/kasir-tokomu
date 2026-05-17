@@ -1191,11 +1191,12 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               >
                 <div className="relative h-28 bg-muted sm:h-auto sm:min-h-[118px] sm:aspect-auto">
                   <Image
-                    src={product.image || menuFallbackImage}
+                    src={getProductImageUrl(product) || menuFallbackImage}
                     alt={product.name}
                     fill
                     sizes="(min-width: 640px) 180px, 112px"
                     className="object-cover transition duration-300 group-hover:scale-[1.03]"
+                    unoptimized={isLocalProductUploadUrl(getProductImageUrl(product))}
                   />
                 </div>
                 <div className="flex min-w-0 flex-col justify-between gap-2 p-3 sm:gap-4 sm:p-4">
@@ -1239,12 +1240,13 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             >
               <div className="relative h-28 w-full overflow-hidden bg-stone-100 sm:aspect-[4/3] sm:h-auto">
                 <Image
-                  src={product.image || menuFallbackImage}
+                  src={getProductImageUrl(product) || menuFallbackImage}
                   alt={product.name}
                   fill
                   sizes="(min-width: 1280px) 33vw, (min-width: 768px) 33vw, 50vw"
                   className="object-cover transition duration-300 group-hover:scale-[1.035]"
                   loading="lazy"
+                  unoptimized={isLocalProductUploadUrl(getProductImageUrl(product))}
                 />
                 <div className="absolute left-2 top-2 flex flex-wrap gap-1.5 sm:left-3 sm:top-3 sm:gap-2">
                   {product.badges.slice(0, 2).map((badge) => (
@@ -1341,7 +1343,15 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               {items.map((item) => (
                 <div key={item.id} className="flex gap-3 rounded-[22px] border border-border bg-card/72 p-3 shadow-sm">
                   {item.image ? (
-                    <Image src={item.image} alt={item.productName} width={64} height={64} className="size-16 rounded-xl object-cover" loading="lazy" />
+                    <Image
+                      src={item.image}
+                      alt={item.productName}
+                      width={64}
+                      height={64}
+                      className="size-16 rounded-xl object-cover"
+                      loading="lazy"
+                      unoptimized={isLocalProductUploadUrl(item.image)}
+                    />
                   ) : null}
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{item.productName}</p>
@@ -2255,6 +2265,14 @@ function getReceiptHistoryTime(entry: ReceiptHistoryEntry) {
 function isReceiptHistoryFresh(paidAt: string) {
   const time = Date.parse(paidAt);
   return Number.isFinite(time) && Date.now() - time <= receiptHistoryCollapseAfterMs;
+}
+
+function getProductImageUrl(product: Product) {
+  return product.imageUrl?.trim() || product.image?.trim() || "";
+}
+
+function isLocalProductUploadUrl(value: string) {
+  return value.startsWith("/uploads/products/");
 }
 
 function formatReceiptHistoryTime(value: string) {

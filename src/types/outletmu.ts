@@ -69,6 +69,7 @@ export type Product = {
   compareAtPrice?: number | null;
   cost?: number;
   image: string;
+  imageUrl?: string;
   badges: string[];
   availability: "available" | "sold-out";
   stock: number;

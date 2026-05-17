@@ -107,6 +107,7 @@ export function serializeCategory(category: CategoryWithProducts) {
 }
 
 export function serializeProduct(product: ProductWithOptions, options: SerializeProductOptions = {}) {
+  const imageUrl = product.image ?? "";
   const serialized = {
     id: product.id,
     outletId: product.outletId,
@@ -115,7 +116,8 @@ export function serializeProduct(product: ProductWithOptions, options: Serialize
     description: product.description,
     price: product.price,
     compareAtPrice: product.compareAtPrice,
-    image: product.image ?? "",
+    image: imageUrl,
+    imageUrl,
     badges: product.badges,
     availability: product.availability === "SOLD_OUT" ? "sold-out" : "available",
     stock: product.stock,
