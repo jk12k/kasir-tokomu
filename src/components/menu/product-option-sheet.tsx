@@ -91,7 +91,7 @@ export function ProductOptionSheet({
   }, [open, product, singleSelections]);
 
   useEffect(() => {
-    if (!open || scrollMode !== "contained") return;
+    if (!open) return;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -99,7 +99,7 @@ export function ProductOptionSheet({
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [open, scrollMode]);
+  }, [open]);
 
   useEffect(() => {
     if (!requiredNoticeOptionId) return;
@@ -153,6 +153,7 @@ export function ProductOptionSheet({
   const unitPrice = product.price + modifiers.reduce((sum, modifier) => sum + modifier.priceDelta, 0);
   const totalPrice = unitPrice * quantity;
   const containedScroll = scrollMode === "contained";
+  const productImage = resolveProductImage(product);
 
   const handleAdd = () => {
     const missingRequired = visibleOptions.find((option) => {
@@ -263,7 +264,7 @@ export function ProductOptionSheet({
   const addButton = (
     <Button
       data-sheet-item
-      className={cn("w-full rounded-2xl shadow-sm", containedScroll && "h-11")}
+      className={cn("w-full rounded-2xl shadow-sm", containedScroll ? "h-11" : "md:h-12 md:w-auto md:min-w-[220px]")}
       size={containedScroll ? "md" : "lg"}
       onClick={handleAdd}
     >
@@ -275,21 +276,26 @@ export function ProductOptionSheet({
   return (
     <div
       className={cn(
-        "premium-dim fixed inset-0 z-50 flex items-end backdrop-blur-[2px]",
-        containedScroll ? "justify-center bg-black/40 p-3 sm:items-center sm:p-6" : "p-0 sm:items-center sm:justify-center sm:p-4"
+        "premium-dim fixed inset-0 z-50 flex justify-center bg-black/40 backdrop-blur-[2px]",
+        containedScroll ? "items-end p-3 sm:items-center sm:p-6" : "items-center p-3 md:p-6"
       )}
     >
       <AnimatedSection
         className={cn(
-          "w-full border border-border bg-popover shadow-panel",
+          "w-full border border-border shadow-panel",
           containedScroll
             ? "flex max-h-[calc(100dvh-2rem)] max-w-lg flex-col overflow-hidden rounded-3xl shadow-xl sm:max-w-xl"
-            : "max-h-[92dvh] overflow-auto rounded-t-[28px] sm:max-w-2xl sm:rounded-[28px]"
+            : "flex max-h-[calc(100dvh-1.5rem)] max-w-md flex-col overflow-hidden rounded-[28px] bg-white shadow-xl dark:bg-popover md:max-h-[calc(100dvh-3rem)] md:max-w-4xl xl:max-w-5xl"
         )}
         y={16}
         itemSelector="[data-sheet-item]"
       >
-        <div className={cn("flex items-center justify-between border-b border-border bg-popover/96 p-4", containedScroll ? "shrink-0" : "sticky top-0 z-10 sm:p-5")}>
+        <div
+          className={cn(
+            "flex shrink-0 items-center justify-between border-b border-border p-4",
+            containedScroll ? "bg-popover/96" : "bg-white dark:bg-popover md:p-5"
+          )}
+        >
           <div>
             <p data-sheet-item className="text-xs font-semibold uppercase text-primary">{contextLabel}</p>
             <h2 data-sheet-item className="mt-1 text-lg font-semibold">Pilih detail produk</h2>
@@ -303,58 +309,74 @@ export function ProductOptionSheet({
           className={cn(
             containedScroll
               ? "min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4"
-              : "grid gap-5 p-4 sm:p-5 md:grid-cols-[220px_1fr]"
+              : "min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-5"
           )}
         >
-          <div className={cn(containedScroll && "space-y-4")}>
-          <div data-sheet-item>
-            <div className={cn("relative overflow-hidden bg-muted shadow-soft", containedScroll ? "h-32 rounded-2xl sm:h-40" : "aspect-[4/3] rounded-[24px] md:aspect-square")}>
-              <Image
-                src={resolveProductImage(product)}
-                alt={product.name}
-                fill
-                sizes="260px"
-                className="object-cover"
-                unoptimized={shouldUnoptimizeProductImage(resolveProductImage(product))}
-              />
-            </div>
-            <div className={cn("mt-4 rounded-[22px] border border-border/80 bg-secondary/70 p-4", containedScroll && "mt-3 rounded-2xl p-3")}>
-              <p className={cn("font-semibold", containedScroll ? "text-base" : "text-sm")}>{product.name}</p>
-              <p className={cn("mt-1 text-sm text-muted-foreground", containedScroll ? "line-clamp-2 leading-5" : "leading-6")}>{product.description}</p>
-              <ProductPrice product={product} size={containedScroll ? "lg" : "md"} className={containedScroll ? "mt-2" : "mt-3"} showBadge />
-            </div>
-          </div>
-
-          <div className={cn("space-y-5", containedScroll && "space-y-3")}>
-            {visibleOptions.map((option) => (
-              <div data-sheet-item key={option.id}>
-                <OptionGroup
-                  option={option}
-                  compact={containedScroll}
-                  requiredNotice={requiredNoticeOptionId === option.id}
-                  selectedSingle={singleSelections[option.id]}
-                  selectedMultiple={multipleSelections[option.id] ?? []}
-                  onSelectSingle={(valueId) => handleSelectSingle(option, valueId)}
-                  onToggleMultiple={(valueId) => handleToggleMultiple(option, valueId)}
+          <div className={cn(containedScroll ? "space-y-4" : "md:grid md:grid-cols-[320px_minmax(0,1fr)] md:gap-6")}>
+            <div data-sheet-item className={cn(!containedScroll && "space-y-3 md:sticky md:top-0 md:self-start")}>
+              <div
+                className={cn(
+                  "relative w-full overflow-hidden rounded-2xl bg-muted shadow-soft",
+                  containedScroll ? "h-32 sm:h-40" : "h-36 md:h-56 xl:h-64"
+                )}
+              >
+                <Image
+                  src={productImage}
+                  alt={product.name}
+                  fill
+                  sizes={containedScroll ? "260px" : "(min-width: 1280px) 320px, (min-width: 768px) 320px, 100vw"}
+                  className="object-cover"
+                  unoptimized={shouldUnoptimizeProductImage(productImage)}
                 />
               </div>
-            ))}
+              <div
+                className={cn(
+                  "rounded-[22px] border border-border/80 bg-secondary/70 p-4",
+                  containedScroll ? "mt-3 rounded-2xl p-3" : "mt-3"
+                )}
+              >
+                {product.badges?.length ? (
+                  <div className="mb-3 flex flex-wrap gap-1.5">
+                    {product.badges.slice(0, 3).map((badge) => (
+                      <span key={badge} className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
+                        {badge}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                <p className={cn("font-semibold", containedScroll ? "text-base" : "text-lg leading-tight md:text-xl")}>{product.name}</p>
+                <ProductPrice product={product} size={containedScroll ? "lg" : "md"} className={containedScroll ? "mt-2" : "mt-3"} showBadge />
+                <p className={cn("mt-2 text-sm text-muted-foreground", containedScroll ? "line-clamp-2 leading-5" : "leading-6")}>{product.description}</p>
+              </div>
+            </div>
 
-            <label data-sheet-item className="block space-y-2">
-              <span className="text-sm font-medium">Catatan item opsional</span>
-              <Input
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                className="rounded-2xl bg-background/90"
-                placeholder="Contoh: pisah es, tanpa bawang, dsb."
-              />
-            </label>
+            <div className={cn("space-y-4", containedScroll ? "space-y-3" : "mt-4 md:mt-0")}>
+              {visibleOptions.map((option) => (
+                <div data-sheet-item key={option.id}>
+                  <OptionGroup
+                    option={option}
+                    compact={containedScroll}
+                    requiredNotice={requiredNoticeOptionId === option.id}
+                    selectedSingle={singleSelections[option.id]}
+                    selectedMultiple={multipleSelections[option.id] ?? []}
+                    onSelectSingle={(valueId) => handleSelectSingle(option, valueId)}
+                    onToggleMultiple={(valueId) => handleToggleMultiple(option, valueId)}
+                  />
+                </div>
+              ))}
 
-            {error ? <p className="rounded-2xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p> : null}
+              <label data-sheet-item className="block space-y-2">
+                <span className="text-sm font-medium">Catatan item opsional</span>
+                <Input
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                  className="rounded-2xl bg-background/90"
+                  placeholder="Contoh: pisah es, tanpa bawang, dsb."
+                />
+              </label>
 
-            {!containedScroll ? quantitySummary : null}
-            {!containedScroll ? addButton : null}
-          </div>
+              {error ? <p className="rounded-2xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p> : null}
+            </div>
           </div>
         </div>
         {containedScroll ? (
@@ -362,7 +384,43 @@ export function ProductOptionSheet({
             {quantitySummary}
             {addButton}
           </div>
-        ) : null}
+        ) : (
+          <div className="shrink-0 border-t border-border bg-white p-4 dark:bg-popover md:p-5">
+            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+              <div className="rounded-2xl border border-border bg-secondary/70 p-3 md:border-0 md:bg-transparent md:p-0">
+                <div className="grid gap-3 sm:grid-cols-2 sm:items-center">
+                  <div className="flex items-center justify-between gap-3 sm:justify-start">
+                    <span className="text-sm font-medium text-muted-foreground">Qty</span>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="iconSm"
+                        aria-label="Kurangi quantity"
+                        onClick={() => setQuantity((current) => Math.max(1, current - 1))}
+                      >
+                        <Minus className="size-4" />
+                      </Button>
+                      <span key={quantity} className="w-8 text-center font-semibold tabular-nums transition">{quantity}</span>
+                      <Button
+                        variant="outline"
+                        size="iconSm"
+                        aria-label="Tambah quantity"
+                        onClick={() => setQuantity((current) => current + 1)}
+                      >
+                        <Plus className="size-4" />
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 sm:justify-end">
+                    <span className="text-sm font-medium text-muted-foreground">Total</span>
+                    <span className="text-lg font-semibold tabular-nums">{formatCurrency(totalPrice)}</span>
+                  </div>
+                </div>
+              </div>
+              {addButton}
+            </div>
+          </div>
+        )}
       </AnimatedSection>
     </div>
   );
@@ -386,8 +444,8 @@ function OptionGroup({
   onToggleMultiple: (valueId: string) => void;
 }) {
   return (
-    <section className="rounded-[22px] border border-border bg-card/70 p-3">
-      <div className="mb-2 flex items-center justify-between gap-3">
+    <section className={cn("rounded-[22px] border border-border bg-card/70", compact ? "p-3" : "p-3 md:p-4")}>
+      <div className="mb-3 flex items-center justify-between gap-3">
         <h3 className="text-sm font-semibold">{option.name}</h3>
         {option.required ? (
           <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">Wajib</span>
@@ -404,7 +462,7 @@ function OptionGroup({
               disabled={!value.available}
               className={cn(
                 "premium-press flex cursor-pointer items-center justify-between gap-3 rounded-2xl border text-left text-sm transition",
-                compact ? "p-3" : "min-h-11 px-4",
+                compact ? "p-3" : "min-h-11 p-3 md:px-4",
                 selected
                   ? "border-emerald-600 bg-emerald-50 text-foreground shadow-sm ring-1 ring-emerald-600 dark:border-emerald-400 dark:bg-emerald-500/10 dark:ring-emerald-400/50"
                   : "border-border bg-background/90 hover:-translate-y-0.5 hover:border-primary/25 hover:bg-secondary",
@@ -414,8 +472,8 @@ function OptionGroup({
                 option.type === "single" ? onSelectSingle(value.id) : onToggleMultiple(value.id)
               }
             >
-              <span className="font-medium">{value.name}</span>
-              <span className="flex items-center gap-2">
+              <span className="min-w-0 font-medium">{value.name}</span>
+              <span className="flex shrink-0 items-center gap-2">
                 {value.priceDelta ? (
                   <span className="text-xs font-semibold text-primary">+{formatCurrency(value.priceDelta)}</span>
                 ) : (
