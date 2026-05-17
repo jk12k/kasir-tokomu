@@ -960,7 +960,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
   };
 
   return (
-    <main className="premium-page min-h-dvh overflow-x-hidden pb-24 text-foreground">
+    <main className="premium-page min-h-dvh overflow-x-hidden pb-[calc(7rem+env(safe-area-inset-bottom))] text-foreground sm:pb-24">
       <section className="relative overflow-hidden border-b border-border/70 bg-background">
         <div className="absolute inset-0">
           <Image
@@ -975,7 +975,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
           <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_0%,hsl(var(--background)/0.04)_46%,hsl(var(--background)/0.92)_100%)]" />
         </div>
 
-        <div className="relative mx-auto flex min-h-[292px] max-w-5xl flex-col justify-between px-4 pb-4 pt-3 sm:min-h-[410px] sm:px-6 lg:min-h-[470px]">
+        <div className="relative mx-auto flex min-h-[248px] max-w-5xl flex-col justify-between px-3 pb-3 pt-3 sm:min-h-[410px] sm:px-6 sm:pb-4 lg:min-h-[470px]">
           <div className="flex items-center justify-between gap-3">
             <div className="premium-glass flex min-w-0 items-center gap-2 rounded-full px-2.5 py-1.5">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -1042,7 +1042,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             </div>
           </AnimatedSection>
 
-          <AnimatedSection className="grid max-w-[calc(100vw-2rem)] grid-cols-2 gap-2 sm:max-w-none sm:grid-cols-4 sm:gap-3" itemSelector="[data-metric-item]" y={8}>
+          <AnimatedSection className="grid max-w-[calc(100vw-1.5rem)] grid-cols-2 gap-1.5 sm:max-w-none sm:grid-cols-4 sm:gap-3" itemSelector="[data-metric-item]" y={8}>
             <HeroMetric icon={Utensils} label="Meja" value={tableLabel} />
             <HeroMetric icon={Clock3} label="Estimasi" value={`${outlet.averagePrepTimeMinutes} menit`} />
             <HeroMetric icon={Store} label="Jam buka" value={outlet.openHours} />
@@ -1051,8 +1051,8 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         </div>
       </section>
 
-      <section className="sticky top-0 z-20 -mt-3 px-3 sm:relative sm:-mt-5 sm:px-4">
-        <div className="mx-auto max-w-5xl rounded-[24px] border border-border bg-card/76 p-2.5 shadow-soft backdrop-blur-xl sm:p-4">
+      <section className="sticky top-0 z-20 px-3 pt-3 sm:relative sm:-mt-5 sm:px-4 sm:pt-0">
+        <div className="mx-auto max-w-5xl rounded-[22px] border border-border bg-card/76 p-2.5 shadow-soft backdrop-blur-xl sm:rounded-[24px] sm:p-4">
           <div className="grid gap-2">
             <label className="relative block" htmlFor="menu-search">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground sm:size-5" />
@@ -1061,7 +1061,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Cari kopi, makanan, dessert..."
-                className="h-11 rounded-2xl bg-background/70 pl-10 text-sm shadow-sm sm:h-12 sm:pl-11"
+                className="h-10 rounded-2xl bg-background/70 pl-10 text-sm shadow-sm sm:h-12 sm:pl-11"
               />
             </label>
             <div className="flex items-center justify-between gap-3 px-1 text-[11px] text-muted-foreground sm:text-xs">
@@ -1071,7 +1071,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                 {accessExpired ? "Sesi expired" : "Sesi 2 jam"}
               </span>
             </div>
-            <div className="rounded-2xl border border-border bg-background/68 p-3 shadow-sm">
+            <div className="rounded-2xl border border-border bg-background/68 p-2.5 shadow-sm sm:p-3">
               {registeredMember ? (
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -1124,16 +1124,18 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               )}
             </div>
           </div>
-          <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-1 sm:mt-4 sm:gap-2">
-            <CategoryChip active={activeCategory === "all"} label="Semua" onClick={() => setActiveCategory("all")} />
-            {categories.map((category) => (
-              <CategoryChip
-                key={category.id}
-                active={activeCategory === category.id}
-                label={getMenuCategoryLabel(category)}
-                onClick={() => setActiveCategory(category.id)}
-              />
-            ))}
+          <div className="no-scrollbar mt-2 overflow-x-auto overscroll-x-contain pb-1 sm:mt-4">
+            <div className="flex w-max gap-1.5 pr-4 sm:gap-2">
+              <CategoryChip active={activeCategory === "all"} label="Semua" onClick={() => setActiveCategory("all")} />
+              {categories.map((category) => (
+                <CategoryChip
+                  key={category.id}
+                  active={activeCategory === category.id}
+                  label={getMenuCategoryLabel(category)}
+                  onClick={() => setActiveCategory(category.id)}
+                />
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -1183,11 +1185,11 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             {featuredProducts.map((product) => (
               <button
                 key={product.id}
-                className="premium-press group grid grid-cols-[112px_1fr] overflow-hidden rounded-[24px] border border-border/90 bg-card/96 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:grid-cols-[180px_1fr]"
+                className="premium-press group grid min-w-0 grid-cols-[104px_minmax(0,1fr)] overflow-hidden rounded-[22px] border border-border/90 bg-card/96 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:grid-cols-[180px_1fr] sm:rounded-[24px]"
                 onClick={() => handleProductAction(product)}
                 disabled={product.availability === "sold-out"}
               >
-                <div className="relative min-h-[118px] bg-muted sm:aspect-auto">
+                <div className="relative h-28 bg-muted sm:h-auto sm:min-h-[118px] sm:aspect-auto">
                   <Image
                     src={product.image || menuFallbackImage}
                     alt={product.name}
@@ -1196,7 +1198,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                     className="object-cover transition duration-300 group-hover:scale-[1.03]"
                   />
                 </div>
-                <div className="flex flex-col justify-between gap-2 p-3 sm:gap-4 sm:p-4">
+                <div className="flex min-w-0 flex-col justify-between gap-2 p-3 sm:gap-4 sm:p-4">
                   <div>
                     <Badge variant="warning" className="px-2 py-0.5 text-[11px]">
                       <Star className="mr-1 size-3 fill-current" />
@@ -1218,7 +1220,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         </section>
       ) : null}
 
-      <section className="mx-auto grid max-w-5xl gap-3 px-3 pb-5 sm:grid-cols-2 sm:px-4 xl:grid-cols-3">
+      <section className="mx-auto grid max-w-5xl gap-3 px-3 pb-[calc(8.5rem+env(safe-area-inset-bottom))] sm:grid-cols-2 sm:px-4 sm:pb-5 xl:grid-cols-3">
         {filteredProducts.map((product) => {
           const canAddProduct = product.availability !== "sold-out";
 
@@ -1235,7 +1237,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               onClick={canAddProduct ? () => handleProductAction(product) : undefined}
               onKeyDown={canAddProduct ? (event) => handleProductCardKeyDown(event, product) : undefined}
             >
-              <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-100">
+              <div className="relative h-32 w-full overflow-hidden bg-stone-100 sm:aspect-[4/3] sm:h-auto">
                 <Image
                   src={product.image || menuFallbackImage}
                   alt={product.name}
@@ -1264,7 +1266,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                   </div>
                 ) : null}
               </div>
-              <div className="flex min-w-0 flex-col justify-between gap-3 p-4 sm:min-h-[156px] sm:gap-4">
+              <div className="flex min-w-0 flex-col justify-between gap-2 p-3 sm:min-h-[156px] sm:gap-4 sm:p-4">
                 <div>
                   <h2 className="line-clamp-2 text-sm font-semibold sm:text-base">{product.name}</h2>
                   <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
@@ -1298,7 +1300,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       </section>
 
       {items.length ? (
-        <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 sm:bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:w-[calc(100%-2rem)]">
+        <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-30 mx-auto max-w-md sm:bottom-[calc(1rem+env(safe-area-inset-bottom))]">
           <AnimatedSection key={`${itemCount()}-${cartSubtotal}`} y={10}>
             <button
               className="premium-press flex w-full items-center justify-between rounded-[22px] border border-primary/20 bg-card/92 px-3 py-2 text-left text-foreground shadow-panel backdrop-blur-xl transition hover:bg-card sm:px-4 sm:py-2.5"
@@ -1986,7 +1988,7 @@ function CategoryChip({
   return (
     <button
       className={cn(
-        "premium-press h-8 shrink-0 rounded-full border px-3 text-xs font-semibold transition sm:h-10 sm:px-4 sm:text-sm",
+        "premium-press h-8 shrink-0 rounded-full border px-2.5 text-[11px] font-semibold transition sm:h-10 sm:px-4 sm:text-sm",
         active
           ? "-translate-y-0.5 border-primary bg-primary text-primary-foreground shadow-soft"
           : "border-border bg-background/86 text-muted-foreground hover:-translate-y-0.5 hover:border-primary/25 hover:bg-secondary hover:text-foreground"

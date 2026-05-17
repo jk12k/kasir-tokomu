@@ -364,8 +364,8 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           </div>
         </div>
 
-        <section className="grid min-w-0 grid-cols-1 gap-6 xl:h-[calc(100dvh-5rem)] xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-8 xl:overflow-hidden">
-          <div className="min-w-0 space-y-4 xl:h-full xl:overflow-y-auto xl:pr-2">
+        <section className="grid min-w-0 grid-cols-1 gap-4 sm:gap-6 xl:h-[calc(100dvh-5rem)] xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-8 xl:overflow-hidden">
+          <div className="min-w-0 space-y-3 sm:space-y-4 xl:h-full xl:overflow-y-auto xl:pr-2">
             <div className="hidden gap-3 2xl:grid 2xl:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card p-4 shadow-soft dark:border-white/10">
                 <div className="flex items-start gap-3">
@@ -445,7 +445,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
               </CardContent>
             </Card>
 
-          <div className="!mt-5 grid min-w-0 grid-cols-1 gap-3 pb-[calc(11rem+env(safe-area-inset-bottom))] sm:gap-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-5 xl:pb-0">
+          <div className="!mt-4 grid min-w-0 grid-cols-1 gap-3 pb-[calc(11rem+env(safe-area-inset-bottom))] sm:!mt-5 sm:gap-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-5 xl:pb-0">
             {filteredProducts.map((product) => {
               const quantityInCart = productCartQuantities.get(product.id) ?? 0;
               const soldOut = product.availability === "sold-out";
@@ -659,8 +659,8 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
         </section>
       </div>
       {cart.length ? (
-        <div className="fixed bottom-3 left-3 right-3 z-50 mx-auto max-w-md xl:hidden">
-          <div className="rounded-2xl border border-primary/20 bg-card/94 p-3 shadow-panel backdrop-blur-xl">
+        <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 mx-auto max-w-md xl:hidden">
+          <div className="rounded-2xl border border-primary/20 bg-card/94 p-2.5 shadow-panel backdrop-blur-xl sm:p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2 sm:gap-2.5">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground sm:size-10">
@@ -677,19 +677,19 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
             </div>
             <div className="mt-2 grid grid-cols-[1fr_1fr] gap-2">
               <button
-                className="premium-press inline-flex h-10 items-center justify-center rounded-xl border border-border bg-background px-3 text-sm font-semibold transition hover:bg-secondary"
+                className="premium-press inline-flex h-10 min-w-0 items-center justify-center rounded-xl border border-border bg-background px-3 text-sm font-semibold transition hover:bg-secondary"
                 onClick={() => setMobileCartOpen(true)}
                 type="button"
               >
-                Lihat Pesanan
+                <span className="truncate">Lihat Pesanan</span>
               </button>
               <button
-                className="premium-press inline-flex h-10 items-center justify-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
+                className="premium-press inline-flex h-10 min-w-0 items-center justify-center rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
                 disabled={actionLoading || cashPaymentInsufficient}
                 onClick={() => setConfirmAction("pay-now")}
                 type="button"
               >
-                {pendingAction === "pay-now" ? "Memproses..." : "Bayar"}
+                <span className="truncate">{pendingAction === "pay-now" ? "Memproses..." : "Bayar"}</span>
               </button>
             </div>
           </div>
