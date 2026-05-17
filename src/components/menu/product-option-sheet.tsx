@@ -231,7 +231,7 @@ export function ProductOptionSheet({
   };
 
   const quantitySummary = (
-    <div data-sheet-item className={cn("rounded-[22px] border border-border bg-card/70 p-4", containedScroll && "rounded-2xl p-3")}>
+    <div data-sheet-item className={cn("rounded-[22px] border border-stone-200 bg-white p-4 opacity-100 shadow-sm", containedScroll && "rounded-2xl p-3")}>
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-muted-foreground">Quantity</span>
         <div className="flex items-center gap-2">
@@ -276,24 +276,24 @@ export function ProductOptionSheet({
   return (
     <div
       className={cn(
-        "premium-dim fixed inset-0 z-50 flex justify-center bg-black/40 backdrop-blur-[2px]",
+        "premium-dim fixed inset-0 z-50 flex justify-center bg-black/50 backdrop-blur-sm",
         containedScroll ? "items-end p-3 sm:items-center sm:p-6" : "items-center p-3 md:p-6"
       )}
     >
       <AnimatedSection
         className={cn(
-          "w-full border border-border shadow-panel",
+          "isolate z-50 w-full border border-stone-200 bg-white opacity-100 shadow-panel backdrop-blur-none",
           containedScroll
             ? "flex max-h-[calc(100dvh-2rem)] max-w-lg flex-col overflow-hidden rounded-3xl shadow-xl sm:max-w-xl"
-            : "flex max-h-[calc(100dvh-1.5rem)] max-w-md flex-col overflow-hidden rounded-[28px] bg-white shadow-xl dark:bg-popover md:max-h-[calc(100dvh-3rem)] md:max-w-4xl xl:max-w-5xl"
+            : "flex max-h-[calc(100dvh-1.5rem)] max-w-md flex-col overflow-hidden rounded-[28px] shadow-xl md:max-h-[calc(100dvh-3rem)] md:max-w-4xl xl:max-w-5xl"
         )}
         y={16}
         itemSelector="[data-sheet-item]"
       >
         <div
           className={cn(
-            "flex shrink-0 items-center justify-between border-b border-border p-4",
-            containedScroll ? "bg-popover/96" : "bg-white dark:bg-popover md:p-5"
+            "z-10 flex shrink-0 items-center justify-between border-b border-stone-200 bg-white p-4 opacity-100 backdrop-blur-none",
+            !containedScroll && "md:p-5"
           )}
         >
           <div>
@@ -307,9 +307,10 @@ export function ProductOptionSheet({
 
         <div
           className={cn(
+            "min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white opacity-100",
             containedScroll
-              ? "min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4"
-              : "min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-5"
+              ? "space-y-4 p-4"
+              : "p-4 md:p-5"
           )}
         >
           <div className={cn(containedScroll ? "space-y-4" : "md:grid md:grid-cols-[320px_minmax(0,1fr)] md:gap-6")}>
@@ -331,7 +332,7 @@ export function ProductOptionSheet({
               </div>
               <div
                 className={cn(
-                  "rounded-[22px] border border-border/80 bg-secondary/70 p-4",
+                  "rounded-[22px] border border-stone-200 bg-[#fffaf3] p-4 opacity-100 shadow-sm",
                   containedScroll ? "mt-3 rounded-2xl p-3" : "mt-3"
                 )}
               >
@@ -370,7 +371,7 @@ export function ProductOptionSheet({
                 <Input
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
-                  className="rounded-2xl bg-background/90"
+                  className="rounded-2xl border-stone-200 bg-white"
                   placeholder="Contoh: pisah es, tanpa bawang, dsb."
                 />
               </label>
@@ -380,14 +381,14 @@ export function ProductOptionSheet({
           </div>
         </div>
         {containedScroll ? (
-          <div className="shrink-0 space-y-3 border-t border-border bg-popover/96 p-4">
+          <div className="z-10 shrink-0 space-y-3 border-t border-stone-200 bg-white p-4 opacity-100 backdrop-blur-none">
             {quantitySummary}
             {addButton}
           </div>
         ) : (
-          <div className="shrink-0 border-t border-border bg-white p-4 dark:bg-popover md:p-5">
+          <div className="z-10 shrink-0 border-t border-stone-200 bg-white p-4 opacity-100 backdrop-blur-none md:p-5">
             <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-              <div className="rounded-2xl border border-border bg-secondary/70 p-3 md:border-0 md:bg-transparent md:p-0">
+              <div className="rounded-2xl border border-stone-200 bg-[#fffaf3] p-3 opacity-100 shadow-sm md:p-3">
                 <div className="grid gap-3 sm:grid-cols-2 sm:items-center">
                   <div className="flex items-center justify-between gap-3 sm:justify-start">
                     <span className="text-sm font-medium text-muted-foreground">Qty</span>
@@ -444,7 +445,7 @@ function OptionGroup({
   onToggleMultiple: (valueId: string) => void;
 }) {
   return (
-    <section className={cn("rounded-[22px] border border-border bg-card/70", compact ? "p-3" : "p-3 md:p-4")}>
+    <section className={cn("rounded-[22px] border border-stone-200 bg-white opacity-100 shadow-sm", compact ? "p-3" : "p-3 md:p-4")}>
       <div className="mb-3 flex items-center justify-between gap-3">
         <h3 className="text-sm font-semibold">{option.name}</h3>
         {option.required ? (
@@ -461,12 +462,12 @@ function OptionGroup({
               aria-pressed={selected}
               disabled={!value.available}
               className={cn(
-                "premium-press flex cursor-pointer items-center justify-between gap-3 rounded-2xl border text-left text-sm transition",
+                "premium-press flex cursor-pointer items-center justify-between gap-3 rounded-xl border bg-white text-left text-sm transition",
                 compact ? "p-3" : "min-h-11 p-3 md:px-4",
                 selected
-                  ? "border-emerald-600 bg-emerald-50 text-foreground shadow-sm ring-1 ring-emerald-600 dark:border-emerald-400 dark:bg-emerald-500/10 dark:ring-emerald-400/50"
-                  : "border-border bg-background/90 hover:-translate-y-0.5 hover:border-primary/25 hover:bg-secondary",
-                "disabled:pointer-events-none disabled:opacity-45"
+                  ? "border-emerald-600 bg-emerald-50 text-foreground shadow-sm ring-1 ring-emerald-600"
+                  : "border-stone-200 bg-white hover:-translate-y-0.5 hover:border-primary/25 hover:bg-stone-50",
+                "disabled:pointer-events-none disabled:border-stone-200 disabled:bg-stone-100 disabled:text-muted-foreground"
               )}
               onClick={() =>
                 option.type === "single" ? onSelectSingle(value.id) : onToggleMultiple(value.id)
