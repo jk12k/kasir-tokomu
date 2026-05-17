@@ -353,7 +353,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
 
   return (
     <>
-      <div className="w-full min-w-0 max-w-full overflow-x-hidden px-3 sm:px-0 xl:overflow-visible">
+      <div className="w-full min-w-0 max-w-full overflow-x-hidden px-3 sm:px-0 2xl:overflow-visible">
         <div className="mb-3 flex min-w-0 flex-col gap-2 sm:mb-6 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div className="min-w-0 max-w-3xl">
             <Badge className="mb-2 sm:mb-3">Kasir manual</Badge>
@@ -364,8 +364,8 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           </div>
         </div>
 
-        <section className="grid min-w-0 grid-cols-1 gap-4 sm:gap-6 xl:h-[calc(100dvh-5rem)] xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-8 xl:overflow-hidden">
-          <div className="min-w-0 space-y-3 sm:space-y-4 xl:h-full xl:overflow-y-auto xl:pr-2">
+        <section className="grid min-w-0 grid-cols-1 gap-5 2xl:grid-cols-[minmax(0,1fr)_360px] 2xl:gap-8">
+          <div className="w-full min-w-0 space-y-3 sm:space-y-4">
             <div className="hidden gap-3 2xl:grid 2xl:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card p-4 shadow-soft dark:border-white/10">
                 <div className="flex items-start gap-3">
@@ -430,7 +430,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                   inputClassName="h-10 pl-9 text-sm sm:h-12 sm:pl-11 sm:text-base"
                 />
                 <div className="no-scrollbar min-w-0 max-w-full overflow-x-auto overscroll-x-contain pb-0.5">
-                  <div className="flex w-max min-w-full gap-2 pr-4">
+                  <div className="flex w-max gap-2 pr-4">
                     <CategoryButton active={category === "all"} label="Semua" onClick={() => setCategory("all")} />
                     {productCategories.map((item) => (
                       <CategoryButton
@@ -445,7 +445,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
               </CardContent>
             </Card>
 
-          <div className="!mt-4 grid min-w-0 grid-cols-1 gap-3 pb-[calc(11rem+env(safe-area-inset-bottom))] sm:!mt-5 sm:gap-4 md:grid-cols-2 xl:grid-cols-3 xl:gap-5 xl:pb-0">
+          <div className="!mt-4 grid min-w-0 grid-cols-1 gap-3 pb-[calc(11rem+env(safe-area-inset-bottom))] sm:!mt-5 sm:grid-cols-2 sm:gap-4 xl:grid-cols-2 2xl:grid-cols-3 2xl:gap-5 2xl:pb-0">
             {filteredProducts.map((product) => {
               const quantityInCart = productCartQuantities.get(product.id) ?? 0;
               const soldOut = product.availability === "sold-out";
@@ -499,11 +499,11 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                         ) : null}
                       </div>
                     </div>
-                    <div className="mt-auto flex min-w-0 items-end justify-end gap-2 pt-3 sm:gap-3 sm:pt-4">
-                      <span className="mr-auto min-h-6 text-xs font-medium text-primary tabular-nums sm:min-h-[28px]">
+                    <div className="mt-auto flex min-w-0 flex-wrap items-center justify-between gap-2 pt-3 sm:gap-3 sm:pt-4">
+                      <span className="min-h-6 min-w-0 flex-1 text-xs font-medium text-primary tabular-nums sm:min-h-[28px]">
                         {quantityInCart ? (
-                          <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 sm:px-2.5 sm:py-1">
-                            {quantityInCart} di cart
+                          <span className="inline-flex max-w-full items-center rounded-full bg-primary/10 px-2 py-0.5 sm:px-2.5 sm:py-1">
+                            <span className="truncate">{quantityInCart} di cart</span>
                           </span>
                         ) : null}
                       </span>
@@ -519,8 +519,8 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           </div>
         </div>
 
-        <aside className="hidden min-w-0 xl:block xl:h-full xl:overflow-y-auto">
-          <div className="min-h-full">
+        <aside className="hidden min-w-0 2xl:block 2xl:self-start">
+          <div className="2xl:sticky 2xl:top-24 2xl:max-h-[calc(100vh-7rem)] 2xl:overflow-y-auto">
             <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-3 p-4">
               <div>
@@ -659,7 +659,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
         </section>
       </div>
       {cart.length ? (
-        <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 mx-auto max-w-md xl:hidden">
+        <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 mx-auto max-w-md 2xl:hidden">
           <div className="rounded-2xl border border-primary/20 bg-card/94 p-2.5 shadow-panel backdrop-blur-xl sm:p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2 sm:gap-2.5">
@@ -697,7 +697,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
       ) : null}
 
       {mobileCartOpen ? (
-        <div className="premium-dim fixed inset-0 z-40 flex items-end backdrop-blur-[2px] xl:hidden">
+        <div className="premium-dim fixed inset-0 z-40 flex items-end backdrop-blur-[2px] 2xl:hidden">
           <div className="max-h-[calc(92dvh-env(safe-area-inset-bottom))] w-full overflow-auto rounded-t-[28px] border border-border bg-popover shadow-panel">
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-popover/96 p-4">
               <div>
@@ -786,7 +786,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
         </div>
       ) : null}
       {lastOrder && !cart.length ? (
-        <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 rounded-2xl border border-success/20 bg-card/94 p-3 shadow-panel backdrop-blur-xl xl:hidden">
+        <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 rounded-2xl border border-success/20 bg-card/94 p-3 shadow-panel backdrop-blur-xl 2xl:hidden">
           <p className="text-sm font-semibold text-success">
             {lastOrder.paymentStatus === "paid"
               ? `Transaksi ${lastOrder.code} berhasil.`
