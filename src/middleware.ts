@@ -145,6 +145,7 @@ export const config = {
     "/api/audit-logs/:path*",
     "/api/outlets/current/:path*",
     "/api/subscription/:path*",
-    "/api/export/:path*"
+    "/api/export/:path*",
+    "/api/uploads/:path*"
   ]
 };

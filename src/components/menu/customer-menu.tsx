@@ -82,7 +82,7 @@ type MenuOrderStatusPayload = {
   paidAt?: string | null;
 };
 
-const menuFallbackImage = "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80";
+const menuFallbackImage = "/images/product-placeholder.svg";
 const paymentExpiredMessage = "Waktu pembayaran habis. Silakan buat pesanan ulang.";
 const invalidCartItemCode = "INVALID_CART_ITEM";
 const invalidMenuSessionCode = "INVALID_MENU_SESSION";
@@ -1194,7 +1194,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                     src={product.image || menuFallbackImage}
                     alt={product.name}
                     fill
-                    sizes="(min-width: 1024px) 260px, 100vw"
+                    sizes="(min-width: 640px) 180px, 112px"
                     className="object-cover transition duration-300 group-hover:scale-[1.03]"
                   />
                 </div>
@@ -1220,7 +1220,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         </section>
       ) : null}
 
-      <section className="mx-auto grid max-w-5xl gap-3 px-3 pb-[calc(8.5rem+env(safe-area-inset-bottom))] sm:grid-cols-2 sm:px-4 sm:pb-5 xl:grid-cols-3">
+      <section className="mx-auto grid max-w-5xl grid-cols-2 gap-3 px-3 pb-[calc(8.5rem+env(safe-area-inset-bottom))] sm:grid-cols-2 sm:px-4 sm:pb-5 md:grid-cols-3 xl:grid-cols-3">
         {filteredProducts.map((product) => {
           const canAddProduct = product.availability !== "sold-out";
 
@@ -1237,12 +1237,12 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               onClick={canAddProduct ? () => handleProductAction(product) : undefined}
               onKeyDown={canAddProduct ? (event) => handleProductCardKeyDown(event, product) : undefined}
             >
-              <div className="relative h-32 w-full overflow-hidden bg-stone-100 sm:aspect-[4/3] sm:h-auto">
+              <div className="relative h-28 w-full overflow-hidden bg-stone-100 sm:aspect-[4/3] sm:h-auto">
                 <Image
                   src={product.image || menuFallbackImage}
                   alt={product.name}
                   fill
-                  sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
+                  sizes="(min-width: 1280px) 33vw, (min-width: 768px) 33vw, 50vw"
                   className="object-cover transition duration-300 group-hover:scale-[1.035]"
                   loading="lazy"
                 />
@@ -1292,7 +1292,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
           );
         })}
         {!filteredProducts.length ? (
-          <div className="rounded-[24px] border border-dashed border-border bg-card/90 p-6 text-center shadow-soft sm:col-span-2 xl:col-span-3">
+          <div className="col-span-2 rounded-[24px] border border-dashed border-border bg-card/90 p-6 text-center shadow-soft md:col-span-3">
             <p className="font-semibold">Menu tidak ditemukan</p>
             <p className="mt-1 text-sm text-muted-foreground">Coba kata kunci lain atau pilih kategori berbeda.</p>
           </div>

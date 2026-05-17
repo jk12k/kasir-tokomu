@@ -49,7 +49,8 @@ export const protectedApiRoutes: ProtectedRoute[] = [
   { prefix: "/api/audit-logs", roles: ["OWNER", "MANAGER"] },
   { prefix: "/api/outlets/current", roles: ["OWNER", "MANAGER"] },
   { prefix: "/api/subscription", roles: ["OWNER", "MANAGER"] },
-  { prefix: "/api/export", roles: ["OWNER", "MANAGER"] }
+  { prefix: "/api/export", roles: ["OWNER", "MANAGER"] },
+  { prefix: "/api/uploads", roles: ["OWNER", "MANAGER"] }
 ];
 
 export const publicApiPrefixes = [

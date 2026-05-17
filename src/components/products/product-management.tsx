@@ -4,8 +4,11 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  type ChangeEvent,
   type Dispatch,
+  type DragEvent,
   type FormEvent,
   type ReactNode,
   type SetStateAction
@@ -40,6 +43,15 @@ type ProductSaveResponse = {
     path?: string;
     message?: string;
   }>;
+};
+
+type ProductImageUploadResponse = {
+  error?: string;
+  message?: string;
+  imageUrl?: string;
+  data?: {
+    imageUrl?: string;
+  };
 };
 
 type DashboardRole = "ADMIN" | "OWNER" | "MANAGER" | "CASHIER" | "KITCHEN" | "STAFF";
@@ -191,6 +203,7 @@ export function ProductManagement() {
   const [source, setSource] = useState<"api" | "mock">("mock");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
   const [query, setQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -279,6 +292,7 @@ export function ProductManagement() {
   const openCreate = () => {
     setEditingProduct(null);
     setFormErrors({});
+    setImageUploading(false);
     setForm({ ...createDefaultForm(), categoryId: categories[0]?.id ?? "" });
     setModalOpen(true);
   };
@@ -286,6 +300,7 @@ export function ProductManagement() {
   const openEdit = (product: Product) => {
     setEditingProduct(product);
     setFormErrors({});
+    setImageUploading(false);
     setForm({
       name: product.name,
       categoryId: product.categoryId,
@@ -323,6 +338,11 @@ export function ProductManagement() {
     if (Object.keys(nextFormErrors).length) {
       setFormErrors(nextFormErrors);
       toast.error("Produk gagal disimpan", getFirstProductFormError(nextFormErrors));
+      return;
+    }
+
+    if (imageUploading) {
+      toast.error("Tunggu upload foto selesai", "Produk belum bisa disimpan saat foto masih diunggah.");
       return;
     }
 
@@ -600,6 +620,7 @@ export function ProductManagement() {
         onClose={() => {
           setModalOpen(false);
           setFormErrors({});
+          setImageUploading(false);
         }}
         className="max-h-[90vh] max-w-4xl overflow-hidden"
       >
@@ -676,6 +697,7 @@ export function ProductManagement() {
             value={form.image}
             error={formErrors.image}
             onChange={(value) => updateFormValue("image", value)}
+            onUploadingChange={setImageUploading}
           />
           <FormField label="Deskripsi" helper="Tampil di menu pelanggan, jaga tetap singkat." className="md:col-span-2">
             <PremiumTextarea
@@ -779,12 +801,13 @@ export function ProductManagement() {
               onClick={() => {
                 setModalOpen(false);
                 setFormErrors({});
+                setImageUploading(false);
               }}
             >
               Batal
             </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? "Menyimpan..." : editingProduct ? "Simpan produk" : "Tambah produk"}
+            <Button type="submit" disabled={saving || imageUploading}>
+              {imageUploading ? "Mengunggah foto..." : saving ? "Menyimpan..." : editingProduct ? "Simpan produk" : "Tambah produk"}
             </Button>
           </FormFooter>
         </form>
@@ -951,14 +974,88 @@ function Field({
 function ProductImageUpload({
   value,
   error,
-  onChange
+  onChange,
+  onUploadingChange
 }: {
   value: string;
   error?: string;
   onChange: (value: string) => void;
+  onUploadingChange?: (uploading: boolean) => void;
 }) {
+  const toast = useToast();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const actionSequenceRef = useRef(0);
+  const [uploading, setUploading] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const trimmedValue = value.trim();
-  const hasPreview = isHttpImageUrl(trimmedValue);
+  const hasPreview = isPreviewImageValue(trimmedValue);
+
+  const setUploadState = (nextUploading: boolean) => {
+    setUploading(nextUploading);
+    onUploadingChange?.(nextUploading);
+  };
+
+  const showUploadError = () => {
+    toast.error("Foto gagal diunggah. Gunakan JPG, PNG, atau WEBP maksimal 3MB.");
+  };
+
+  const uploadFile = async (file: File) => {
+    if (uploading) return;
+
+    if (!isAcceptedProductImageFile(file)) {
+      showUploadError();
+      return;
+    }
+
+    const sequence = actionSequenceRef.current + 1;
+    actionSequenceRef.current = sequence;
+    setUploadState(true);
+
+    try {
+      const body = new FormData();
+      body.append("file", file);
+
+      const response = await fetch("/api/uploads/product-image", {
+        method: "POST",
+        body
+      });
+      const data = (await response.json().catch(() => ({}))) as ProductImageUploadResponse;
+      const imageUrl = data.imageUrl ?? data.data?.imageUrl;
+
+      if (!response.ok || !imageUrl) {
+        showUploadError();
+        return;
+      }
+
+      if (actionSequenceRef.current === sequence) {
+        onChange(imageUrl);
+      }
+    } catch {
+      showUploadError();
+    } finally {
+      setUploadState(false);
+    }
+  };
+
+  const handleFileInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    void uploadFile(file);
+  };
+
+  const handleUrlChange = (nextValue: string) => {
+    actionSequenceRef.current += 1;
+    onChange(nextValue);
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragging(false);
+    const file = event.dataTransfer.files?.[0];
+    if (!file) return;
+    void uploadFile(file);
+  };
 
   return (
     <div className="space-y-3 md:col-span-2">
@@ -969,6 +1066,7 @@ function ProductImageUpload({
             type="button"
             className="text-xs font-semibold text-destructive transition hover:opacity-80"
             onClick={() => {
+              actionSequenceRef.current += 1;
               onChange("");
             }}
           >
@@ -978,9 +1076,47 @@ function ProductImageUpload({
       </div>
 
       <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.72fr)]">
-        <div className="relative h-40 overflow-hidden rounded-[24px] border border-dashed border-border bg-secondary/45 sm:h-48 dark:border-white/10 dark:bg-white/[0.03]">
+        <div
+          className={`relative h-40 overflow-hidden rounded-[24px] border border-dashed bg-secondary/45 transition sm:h-48 dark:bg-white/[0.03] ${
+            dragging
+              ? "border-primary bg-primary/10 ring-2 ring-primary/20"
+              : error
+                ? "border-destructive/60"
+                : "border-border dark:border-white/10"
+          } ${uploading ? "cursor-wait opacity-90" : "cursor-pointer"}`}
+          role="button"
+          tabIndex={0}
+          aria-label="Upload foto produk"
+          aria-disabled={uploading}
+          onClick={() => {
+            if (!uploading) fileInputRef.current?.click();
+          }}
+          onKeyDown={(event) => {
+            if (uploading || (event.key !== "Enter" && event.key !== " ")) return;
+            event.preventDefault();
+            fileInputRef.current?.click();
+          }}
+          onDragEnter={(event) => {
+            event.preventDefault();
+            if (!uploading) setDragging(true);
+          }}
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!uploading) setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={handleDrop}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="sr-only"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleFileInputChange}
+            disabled={uploading}
+          />
           {hasPreview ? (
-            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${value})` }} />
+            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${trimmedValue.replace(/"/g, "%22")}")` }} />
           ) : null}
           <div
             className={`relative z-10 flex h-full w-full flex-col items-center justify-center rounded-xl p-4 text-center transition ${
@@ -991,10 +1127,10 @@ function ProductImageUpload({
               <ImagePlus className={`size-5 ${hasPreview ? "" : "text-primary"}`} />
             </span>
             <p className={`mt-3 text-sm font-semibold ${hasPreview ? "text-white" : "text-foreground"}`}>
-              {hasPreview ? "Preview gambar produk" : "Preview URL gambar"}
+              {uploading ? "Mengunggah foto..." : hasPreview ? "Preview gambar produk" : "Pilih atau drop foto"}
             </p>
             <p className={`mt-1 text-xs leading-5 ${hasPreview ? "text-white/75" : "text-muted-foreground"}`}>
-              Upload lokal belum didukung. Gunakan URL gambar yang diawali http:// atau https://.
+              Upload JPG, PNG, atau WEBP maksimal 3MB. Bisa juga pakai URL gambar publik.
             </p>
           </div>
         </div>
@@ -1006,14 +1142,14 @@ function ProductImageUpload({
         >
           <PremiumInput
             value={value}
-            onChange={(event) => onChange(event.target.value)}
+            onChange={(event) => handleUrlChange(event.target.value)}
             placeholder="https://images.unsplash.com/..."
           />
         </FormField>
       </div>
 
       <p className="rounded-2xl border border-dashed border-border/70 bg-background/50 px-3 py-2 text-xs leading-5 text-muted-foreground dark:border-white/10">
-        Upload file lokal dinonaktifkan sementara agar produk tidak gagal validasi. Simpan foto di URL publik dulu, lalu tempel link-nya di sini.
+        Upload JPG, PNG, atau WEBP maksimal 3MB. Bisa juga pakai URL gambar publik.
       </p>
     </div>
   );
@@ -1310,9 +1446,9 @@ function validateProductForm(form: ProductForm, canManageCost: boolean): Product
   }
 
   if (image.startsWith("data:image/") || image.startsWith("blob:")) {
-    errors.image = "Upload foto lokal belum didukung, gunakan URL gambar.";
-  } else if (image && !isHttpImageUrl(image)) {
-    errors.image = "Gunakan URL gambar valid yang diawali http:// atau https://.";
+    errors.image = "Gunakan upload foto produk, bukan data/blob lokal.";
+  } else if (image && !isValidProductImageValue(image)) {
+    errors.image = "Gunakan URL gambar publik atau path /uploads/products/ yang valid.";
   }
 
   return errors;
@@ -1406,7 +1542,7 @@ function getFriendlyProductValidationMessage(field: ProductFormErrorField, messa
     cost: "HPP harus angka 0 atau lebih.",
     stock: "Stok awal harus angka 0 atau lebih.",
     lowStockThreshold: "Low stock threshold harus angka 0 atau lebih.",
-    image: "Gunakan URL gambar valid."
+    image: "Gunakan URL gambar publik atau upload foto produk."
   };
 
   return fallback[field];
@@ -1418,7 +1554,7 @@ function getProductSaveErrorMessage(data: ProductSaveResponse, fieldErrors: Prod
 
   const message = data.error ?? data.message;
   if (!message || message === "Input tidak valid.") {
-    return "Periksa nama, kategori, harga, stok, dan URL gambar.";
+    return "Periksa nama, kategori, harga, stok, dan foto produk.";
   }
 
   return message;
@@ -1426,6 +1562,22 @@ function getProductSaveErrorMessage(data: ProductSaveResponse, fieldErrors: Prod
 
 function isHttpImageUrl(value: string) {
   return value.startsWith("http://") || value.startsWith("https://");
+}
+
+function isLocalProductUploadUrl(value: string) {
+  return value.startsWith("/uploads/products/") && !value.includes("..") && !value.includes("\\");
+}
+
+function isValidProductImageValue(value: string) {
+  return isHttpImageUrl(value) || isLocalProductUploadUrl(value);
+}
+
+function isPreviewImageValue(value: string) {
+  return isValidProductImageValue(value) || value === fallbackImage;
+}
+
+function isAcceptedProductImageFile(file: File) {
+  return acceptedProductImageTypes.has(file.type) && file.size > 0 && file.size <= maxProductImageFileSize;
 }
 
 function validateProductOptionForm(options: ProductOptionGroupForm[]) {
@@ -1592,4 +1744,6 @@ function makeClientId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-const fallbackImage = "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80";
+const acceptedProductImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+const maxProductImageFileSize = 3 * 1024 * 1024;
+const fallbackImage = "/images/product-placeholder.svg";

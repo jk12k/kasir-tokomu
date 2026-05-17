@@ -45,6 +45,27 @@ const optionalUrlLike = z
       .optional()
   )
   .optional();
+const optionalProductImageUrl = z
+  .preprocess(
+    (value) => (value === null || value === "" ? null : value),
+    z
+      .union([
+        z
+          .string()
+          .trim()
+          .max(2048, "URL gambar terlalu besar.")
+          .refine(
+            (value) =>
+              value.startsWith("http://") ||
+              value.startsWith("https://") ||
+              (value.startsWith("/uploads/products/") && !value.includes("..") && !value.includes("\\")),
+            "Gunakan URL gambar valid."
+          ),
+        z.null()
+      ])
+      .optional()
+  )
+  .optional();
 
 const modifierSchema = z.object({
   optionId: trimmedString.max(128).optional(),
@@ -111,8 +132,8 @@ export const productCreateSchema = z.object({
   compareAtPrice: nullableNonNegativeInt,
   cost: nonNegativeInt.optional().default(0),
   costPrice: nonNegativeInt.optional(),
-  image: optionalUrlLike,
-  imageUrl: optionalUrlLike,
+  image: optionalProductImageUrl,
+  imageUrl: optionalProductImageUrl,
   stock: nonNegativeInt.optional().default(0),
   lowStockThreshold: nonNegativeInt.optional().default(5),
   isActive: z.boolean().optional().default(true),
