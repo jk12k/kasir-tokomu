@@ -26,6 +26,7 @@ import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { ProductPrice } from "@/components/products/product-price";
 import { mockCategories, mockProducts } from "@/data/mock-products";
+import { productImagePlaceholder, resolveProductImage } from "@/lib/product-image";
 import { formatProductBadgeLabel, productBadgeToneClass } from "@/lib/product-display";
 import { hasFreshReauth, withReauthHeader } from "@/lib/reauth-client";
 import type { Category, Product } from "@/types/outletmu";
@@ -311,7 +312,7 @@ export function ProductManagement() {
       stock: String(product.stock),
       lowStockThreshold: String(product.lowStockThreshold),
       description: product.description,
-      image: getProductImageUrl(product),
+      image: getStoredProductImage(product),
       isActive: product.isActive ?? true,
       soldOut: product.availability === "sold-out",
       badges: product.badges ?? [],
@@ -539,7 +540,7 @@ export function ProductManagement() {
                           <div className="flex items-center gap-3">
                             <div
                               className="size-12 shrink-0 rounded-xl bg-cover bg-center bg-muted"
-                              style={{ backgroundImage: `url(${getProductImageUrl(product) || fallbackImage})` }}
+                              style={{ backgroundImage: `url(${resolveProductImage(product)})` }}
                               aria-label={product.name}
                             />
                             <div className="min-w-0">
@@ -890,7 +891,7 @@ function ProductMobileCard({
       <div className="grid grid-cols-[64px_minmax(0,1fr)] gap-3">
         <div
           className="size-16 rounded-xl bg-cover bg-center bg-muted"
-          style={{ backgroundImage: `url(${getProductImageUrl(product) || fallbackImage})` }}
+          style={{ backgroundImage: `url(${resolveProductImage(product)})` }}
           aria-label={product.name}
         />
         <div className="min-w-0">
@@ -1565,12 +1566,16 @@ function isHttpImageUrl(value: string) {
   return value.startsWith("http://") || value.startsWith("https://");
 }
 
-function getProductImageUrl(product: Pick<Product, "image" | "imageUrl">) {
+function getStoredProductImage(product: Pick<Product, "image" | "imageUrl">) {
   return product.imageUrl?.trim() || product.image?.trim() || "";
 }
 
 function isLocalProductUploadUrl(value: string) {
-  return value.startsWith("/uploads/products/") && !value.includes("..") && !value.includes("\\");
+  return (
+    (value.startsWith("/uploads/products/") || value.startsWith("/images/products/")) &&
+    !value.includes("..") &&
+    !value.includes("\\")
+  );
 }
 
 function isValidProductImageValue(value: string) {
@@ -1751,4 +1756,4 @@ function makeClientId() {
 
 const acceptedProductImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const maxProductImageFileSize = 3 * 1024 * 1024;
-const fallbackImage = "/images/product-placeholder.svg";
+const fallbackImage = productImagePlaceholder;

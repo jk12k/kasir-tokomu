@@ -20,12 +20,12 @@ import {
   type PosCartScope
 } from "@/lib/cart-persistence";
 import { formatProductBadgeLabel, productBadgeToneClass } from "@/lib/product-display";
+import { resolveProductImage, shouldUnoptimizeProductImage } from "@/lib/product-image";
 import { printReceipt } from "@/lib/receipt";
 import { formatCurrency } from "@/lib/utils";
 import { useOrderStore } from "@/stores/order-store";
 import type { CartItem, Order, Product } from "@/types/outletmu";
 
-const productFallbackImage = "/images/product-placeholder.svg";
 const invalidCartItemCode = "INVALID_CART_ITEM";
 const cashQuickAmounts = [50000, 100000, 200000];
 type PosConfirmAction = "send" | "pay-now";
@@ -174,7 +174,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           productId: product.id,
           productName: product.name,
           categoryId: product.categoryId,
-          image: getProductImageUrl(product),
+          image: resolveProductImage(product),
           basePrice: product.price,
           quantity: 1,
           modifiers: [],
@@ -448,6 +448,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           <div className="!mt-4 grid min-w-0 grid-cols-1 gap-3 pb-[calc(11rem+env(safe-area-inset-bottom))] sm:!mt-5 sm:grid-cols-2 sm:gap-4 xl:grid-cols-2 2xl:grid-cols-3 2xl:gap-5 2xl:pb-0">
             {filteredProducts.map((product) => {
               const quantityInCart = productCartQuantities.get(product.id) ?? 0;
+              const productImage = resolveProductImage(product);
               const soldOut = product.availability === "sold-out";
 
               return (
@@ -461,13 +462,13 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                 >
                   <div className="relative h-28 w-full overflow-hidden bg-muted sm:h-36 md:h-40">
                     <Image
-                      src={getProductImageUrl(product) || productFallbackImage}
+                      src={productImage}
                       alt={product.name}
                       fill
                       sizes="(min-width: 1280px) 30vw, (min-width: 768px) 45vw, 100vw"
                       className="object-cover"
                       loading="lazy"
-                      unoptimized={isLocalProductUploadUrl(getProductImageUrl(product))}
+                      unoptimized={shouldUnoptimizeProductImage(productImage)}
                     />
                     {soldOut ? (
                       <span className="absolute left-2 top-2 rounded-full bg-popover/88 px-2.5 py-1 text-[11px] font-semibold text-popover-foreground backdrop-blur-sm sm:left-3 sm:top-3 sm:text-xs">
@@ -1170,7 +1171,7 @@ function normalizeCartItemAgainstProduct(item: CartItem, product: Product): Cart
     ...item,
     productName: product.name,
     categoryId: product.categoryId,
-    image: getProductImageUrl(product),
+    image: resolveProductImage(product),
     basePrice: product.price,
     totalPrice: product.price + modifierTotal,
     modifiers: resolvedModifiers
@@ -1202,14 +1203,6 @@ function resolveProductOptionValue(
 
 function normalizeCartOptionName(value: string) {
   return value.trim().toLowerCase().replaceAll(/[^a-z0-9]+/g, " ");
-}
-
-function getProductImageUrl(product: Product) {
-  return product.imageUrl?.trim() || product.image?.trim() || "";
-}
-
-function isLocalProductUploadUrl(value: string) {
-  return value.startsWith("/uploads/products/");
 }
 
 function cartItemChanged(current: CartItem, next: CartItem) {

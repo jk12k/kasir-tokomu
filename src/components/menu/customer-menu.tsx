@@ -35,6 +35,7 @@ import { AnimatedSection } from "@/components/ui/animated-section";
 import { ProductOptionSheet } from "@/components/menu/product-option-sheet";
 import { ProductPrice } from "@/components/products/product-price";
 import { formatProductBadgeLabel, isBestSellerBadge, productBadgeToneClass } from "@/lib/product-display";
+import { resolveProductImage, shouldUnoptimizeProductImage } from "@/lib/product-image";
 import { cn, formatCurrency } from "@/lib/utils";
 import { useCartStore } from "@/stores/cart-store";
 import { useOrderStore } from "@/stores/order-store";
@@ -82,7 +83,6 @@ type MenuOrderStatusPayload = {
   paidAt?: string | null;
 };
 
-const menuFallbackImage = "/images/product-placeholder.svg";
 const paymentExpiredMessage = "Waktu pembayaran habis. Silakan buat pesanan ulang.";
 const invalidCartItemCode = "INVALID_CART_ITEM";
 const invalidMenuSessionCode = "INVALID_MENU_SESSION";
@@ -1182,41 +1182,45 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             </p>
           </div>
           <div className="grid gap-3 lg:grid-cols-2">
-            {featuredProducts.map((product) => (
-              <button
-                key={product.id}
-                className="premium-press group grid min-w-0 grid-cols-[104px_minmax(0,1fr)] overflow-hidden rounded-[22px] border border-border/90 bg-card/96 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:grid-cols-[180px_1fr] sm:rounded-[24px]"
-                onClick={() => handleProductAction(product)}
-                disabled={product.availability === "sold-out"}
-              >
-                <div className="relative h-28 bg-muted sm:h-auto sm:min-h-[118px] sm:aspect-auto">
-                  <Image
-                    src={getProductImageUrl(product) || menuFallbackImage}
-                    alt={product.name}
-                    fill
-                    sizes="(min-width: 640px) 180px, 112px"
-                    className="object-cover transition duration-300 group-hover:scale-[1.03]"
-                    unoptimized={isLocalProductUploadUrl(getProductImageUrl(product))}
-                  />
-                </div>
-                <div className="flex min-w-0 flex-col justify-between gap-2 p-3 sm:gap-4 sm:p-4">
-                  <div>
-                    <Badge variant="warning" className="px-2 py-0.5 text-[11px]">
-                      <Star className="mr-1 size-3 fill-current" />
-                      Best Seller
-                    </Badge>
-                    <h3 className="mt-2 line-clamp-2 text-sm font-semibold sm:mt-3 sm:text-lg">{product.name}</h3>
-                    <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
+            {featuredProducts.map((product) => {
+              const productImage = resolveProductImage(product);
+
+              return (
+                <button
+                  key={product.id}
+                  className="premium-press group grid min-w-0 grid-cols-[104px_minmax(0,1fr)] overflow-hidden rounded-[22px] border border-border/90 bg-card/96 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:grid-cols-[180px_1fr] sm:rounded-[24px]"
+                  onClick={() => handleProductAction(product)}
+                  disabled={product.availability === "sold-out"}
+                >
+                  <div className="relative h-28 bg-muted sm:h-auto sm:min-h-[118px] sm:aspect-auto">
+                    <Image
+                      src={productImage}
+                      alt={product.name}
+                      fill
+                      sizes="(min-width: 640px) 180px, 112px"
+                      className="object-cover transition duration-300 group-hover:scale-[1.03]"
+                      unoptimized={shouldUnoptimizeProductImage(productImage)}
+                    />
                   </div>
-                  <div className="flex items-end justify-between gap-3">
-                    <ProductPrice product={product} size="sm" showBadge />
-                    <span className="inline-flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition group-hover:scale-105 sm:size-10 sm:rounded-2xl">
-                      <Plus className="size-4 sm:size-5" />
-                    </span>
+                  <div className="flex min-w-0 flex-col justify-between gap-2 p-3 sm:gap-4 sm:p-4">
+                    <div>
+                      <Badge variant="warning" className="px-2 py-0.5 text-[11px]">
+                        <Star className="mr-1 size-3 fill-current" />
+                        Best Seller
+                      </Badge>
+                      <h3 className="mt-2 line-clamp-2 text-sm font-semibold sm:mt-3 sm:text-lg">{product.name}</h3>
+                      <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
+                    </div>
+                    <div className="flex items-end justify-between gap-3">
+                      <ProductPrice product={product} size="sm" showBadge />
+                      <span className="inline-flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition group-hover:scale-105 sm:size-10 sm:rounded-2xl">
+                        <Plus className="size-4 sm:size-5" />
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
         </section>
       ) : null}
@@ -1224,6 +1228,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       <section className="mx-auto grid max-w-5xl grid-cols-2 gap-3 px-3 pb-[calc(8.5rem+env(safe-area-inset-bottom))] sm:grid-cols-2 sm:px-4 sm:pb-5 md:grid-cols-3 xl:grid-cols-3">
         {filteredProducts.map((product) => {
           const canAddProduct = product.availability !== "sold-out";
+          const productImage = resolveProductImage(product);
 
           return (
             <article
@@ -1240,13 +1245,13 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             >
               <div className="relative h-28 w-full overflow-hidden bg-stone-100 sm:aspect-[4/3] sm:h-auto">
                 <Image
-                  src={getProductImageUrl(product) || menuFallbackImage}
+                  src={productImage}
                   alt={product.name}
                   fill
                   sizes="(min-width: 1280px) 33vw, (min-width: 768px) 33vw, 50vw"
                   className="object-cover transition duration-300 group-hover:scale-[1.035]"
                   loading="lazy"
-                  unoptimized={isLocalProductUploadUrl(getProductImageUrl(product))}
+                  unoptimized={shouldUnoptimizeProductImage(productImage)}
                 />
                 <div className="absolute left-2 top-2 flex flex-wrap gap-1.5 sm:left-3 sm:top-3 sm:gap-2">
                   {product.badges.slice(0, 2).map((badge) => (
@@ -1350,7 +1355,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                       height={64}
                       className="size-16 rounded-xl object-cover"
                       loading="lazy"
-                      unoptimized={isLocalProductUploadUrl(item.image)}
+                      unoptimized={shouldUnoptimizeProductImage(item.image)}
                     />
                   ) : null}
                   <div className="min-w-0 flex-1">
@@ -2265,14 +2270,6 @@ function getReceiptHistoryTime(entry: ReceiptHistoryEntry) {
 function isReceiptHistoryFresh(paidAt: string) {
   const time = Date.parse(paidAt);
   return Number.isFinite(time) && Date.now() - time <= receiptHistoryCollapseAfterMs;
-}
-
-function getProductImageUrl(product: Product) {
-  return product.imageUrl?.trim() || product.image?.trim() || "";
-}
-
-function isLocalProductUploadUrl(value: string) {
-  return value.startsWith("/uploads/products/");
 }
 
 function formatReceiptHistoryTime(value: string) {

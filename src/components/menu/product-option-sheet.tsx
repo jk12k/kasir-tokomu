@@ -7,6 +7,7 @@ import { AnimatedSection } from "@/components/ui/animated-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProductPrice } from "@/components/products/product-price";
+import { resolveProductImage, shouldUnoptimizeProductImage } from "@/lib/product-image";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { CartItem, CartItemModifier, Product, ProductOption } from "@/types/outletmu";
 
@@ -18,8 +19,6 @@ type ProductOptionSheetProps = {
   onClose: () => void;
   onAdd: (item: CartItem) => void;
 };
-
-const productFallbackImage = "/images/product-placeholder.svg";
 
 export function ProductOptionSheet({
   product,
@@ -172,7 +171,7 @@ export function ProductOptionSheet({
       productId: product.id,
       productName: product.name,
       categoryId: product.categoryId,
-      image: getProductImageUrl(product),
+      image: resolveProductImage(product),
       basePrice: product.price,
       quantity,
       modifiers,
@@ -311,12 +310,12 @@ export function ProductOptionSheet({
           <div data-sheet-item>
             <div className={cn("relative overflow-hidden bg-muted shadow-soft", containedScroll ? "h-32 rounded-2xl sm:h-40" : "aspect-[4/3] rounded-[24px] md:aspect-square")}>
               <Image
-                src={getProductImageUrl(product) || productFallbackImage}
+                src={resolveProductImage(product)}
                 alt={product.name}
                 fill
                 sizes="260px"
                 className="object-cover"
-                unoptimized={isLocalProductUploadUrl(getProductImageUrl(product))}
+                unoptimized={shouldUnoptimizeProductImage(resolveProductImage(product))}
               />
             </div>
             <div className={cn("mt-4 rounded-[22px] border border-border/80 bg-secondary/70 p-4", containedScroll && "mt-3 rounded-2xl p-3")}>
@@ -444,12 +443,4 @@ function OptionGroup({
 function isOptionVisible(option: ProductOption, singleSelections: Record<string, string>) {
   if (!option.appliesWhen) return true;
   return singleSelections[option.appliesWhen.optionId] === option.appliesWhen.valueId;
-}
-
-function getProductImageUrl(product: Product) {
-  return product.imageUrl?.trim() || product.image?.trim() || "";
-}
-
-function isLocalProductUploadUrl(value: string) {
-  return value.startsWith("/uploads/products/");
 }

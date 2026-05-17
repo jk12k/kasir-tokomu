@@ -1,7 +1,9 @@
 import { Plan, PrismaClient, ProductAvailability, Role, SubscriptionStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import fs from "node:fs";
 
 const prisma = new PrismaClient();
+const PRODUCT_IMAGE_DATA = JSON.parse(fs.readFileSync(new URL("../src/data/product-images.json", import.meta.url), "utf8"));
 
 const DEMO_OUTLET_SLUG = "kopi-senja";
 const DEMO_ADMIN_EMAIL = "owner@outletmu.store";
@@ -31,14 +33,19 @@ const CATEGORIES = [
 const PRODUCTS = [
   ["COF-AMR-HOT", "Americano Hot", "kopi", 22000, 7000],
   ["COF-AMR-ICE", "Americano Ice", "kopi", 24000, 8000],
-  ["COF-LAT-HOT", "Cafe Latte", "kopi", 28000, 10000],
-  ["COF-KSG-ARN", "Kopi Susu Gula Aren", "kopi", 29000, 10500, 35000, ["Promo"]],
+  ["COF-CAP-REG", "Cappuccino", "kopi", 28000, 11000],
+  ["COF-LAT-REG", "Cafe Latte", "kopi", 30000, 12000],
+  ["COF-SENJA-SUSU", "Kopi Susu Senja", "kopi", 24000, 9000, 30000, ["Promo", "Signature"]],
   ["NCO-MAT-LAT", "Matcha Latte", "nonCoffee", 32000, 12000],
-  ["NCO-CHO-LAT", "Chocolate Latte", "nonCoffee", 30000, 11000],
+  ["NCO-CHO-ICE", "Chocolate Ice", "nonCoffee", 28000, 11000],
   ["NCO-LEM-TEA", "Lemon Tea", "nonCoffee", 20000, 6000],
+  ["NCO-LYC-TEA", "Lychee Tea", "nonCoffee", 24000, 8500],
   ["SNK-FRF-REG", "French Fries", "snack", 25000, 10000, 30000, ["Promo"]],
   ["SNK-CHW-BBQ", "Chicken Wings", "snack", 35000, 17000],
-  ["FOO-RBO-KTS", "Rice Bowl Chicken Katsu", "makanan", 42000, 21000]
+  ["SNK-ONR-REG", "Onion Ring", "snack", 23000, 9000],
+  ["FOO-RBO-KTS", "Rice Bowl Chicken Katsu", "makanan", 42000, 21000],
+  ["FOO-NGR-SENJA", "Nasi Goreng Senja", "makanan", 38000, 18000],
+  ["FOO-MGR-SPC", "Mie Goreng Spesial", "makanan", 36000, 17000]
 ];
 
 async function main() {
@@ -221,6 +228,7 @@ async function seedProducts(outletId, categories) {
   const products = [];
 
   for (const [sku, name, categoryKey, price, cost, compareAtPrice = null, badges = []] of PRODUCTS) {
+    const image = getStableProductImageForSku(sku);
     products.push(
       await prisma.product.upsert({
         where: { outletId_sku: { outletId, sku } },
@@ -231,7 +239,7 @@ async function seedProducts(outletId, categories) {
           price,
           compareAtPrice,
           cost,
-          image: null,
+          image,
           badges,
           availability: ProductAvailability.AVAILABLE,
           stock: 20,
@@ -247,7 +255,7 @@ async function seedProducts(outletId, categories) {
           price,
           compareAtPrice,
           cost,
-          image: null,
+          image,
           badges,
           availability: ProductAvailability.AVAILABLE,
           stock: 20,
@@ -259,6 +267,10 @@ async function seedProducts(outletId, categories) {
   }
 
   return products;
+}
+
+function getStableProductImageForSku(sku) {
+  return PRODUCT_IMAGE_DATA.skuImages[sku] ?? PRODUCT_IMAGE_DATA.defaultPlaceholder;
 }
 
 async function seedTable(outletId) {

@@ -7,7 +7,7 @@ loadEnvFile(".env.local");
 
 const prisma = new PrismaClient();
 
-const demoImageUrl = "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80";
+const productImageData = JSON.parse(fs.readFileSync(path.join(process.cwd(), "src/data/product-images.json"), "utf8"));
 
 const categorySeed = [
   { key: "kopi", name: "Kopi", slug: "kopi", description: "Espresso, kopi hitam, dan kopi susu.", sortOrder: 1 },
@@ -27,6 +27,17 @@ const productSeed = [
     stock: 40,
     lowStockThreshold: 8,
     badges: ["New", "Promo"]
+  },
+  {
+    categoryKey: "kopi",
+    name: "Iced Americano",
+    sku: "COF-ICE-AMR",
+    price: 24000,
+    compareAtPrice: null,
+    cost: 8000,
+    stock: 40,
+    lowStockThreshold: 8,
+    badges: ["Best Seller"]
   },
   {
     categoryKey: "kopi",
@@ -252,7 +263,7 @@ async function upsertProducts(outletId, categories) {
         price: product.price,
         compareAtPrice: product.compareAtPrice,
         cost: product.cost,
-        image: demoImageUrl,
+        image: getStableProductImageForSku(product.sku),
         badges: product.badges,
         availability: ProductAvailability.AVAILABLE,
         stock: product.stock,
@@ -268,7 +279,7 @@ async function upsertProducts(outletId, categories) {
         price: product.price,
         compareAtPrice: product.compareAtPrice,
         cost: product.cost,
-        image: demoImageUrl,
+        image: getStableProductImageForSku(product.sku),
         badges: product.badges,
         availability: ProductAvailability.AVAILABLE,
         stock: product.stock,
@@ -291,6 +302,10 @@ async function upsertProducts(outletId, categories) {
   }
 
   return products;
+}
+
+function getStableProductImageForSku(sku) {
+  return productImageData.skuImages[sku] ?? productImageData.defaultPlaceholder;
 }
 
 function loadEnvFile(filename) {

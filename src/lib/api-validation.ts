@@ -58,7 +58,8 @@ const optionalProductImageUrl = z
             (value) =>
               value.startsWith("http://") ||
               value.startsWith("https://") ||
-              (value.startsWith("/uploads/products/") && !value.includes("..") && !value.includes("\\")),
+              (value.startsWith("/uploads/products/") && !value.includes("..") && !value.includes("\\")) ||
+              (value.startsWith("/images/products/") && !value.includes("..") && !value.includes("\\")),
             "Gunakan URL gambar valid."
           ),
         z.null()

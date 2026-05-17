@@ -12,6 +12,7 @@ import {
 } from "@/lib/coffee/coffee-fallbacks";
 import { createCoffeePublicId, formatCoffeeOpeningHours, safeText } from "@/lib/coffee/coffee-format";
 import { normalizeWhatsAppPhone } from "@/lib/coffee/coffee-whatsapp";
+import { resolveProductImage } from "@/lib/product-image";
 import { prisma } from "@/lib/prisma";
 import type { CoffeeLandingData, CoffeeOutlet, CoffeeProduct } from "@/types/coffee";
 
@@ -120,6 +121,10 @@ function mapProductToCoffeeProduct(product: CoffeeProductRecord, index: number):
     category: safeText(product.category.name, "Signature"),
     price: product.price,
     description: safeText(product.description, "Signature drink pilihan untuk rutinitas harian."),
-    imageUrl: product.image?.trim() || null
+    imageUrl: resolveProductImage({
+      image: product.image,
+      categoryName: product.category.name,
+      name: product.name
+    })
   };
 }

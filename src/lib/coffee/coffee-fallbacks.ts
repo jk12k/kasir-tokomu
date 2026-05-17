@@ -5,6 +5,7 @@ import type {
   CoffeeProduct,
   CoffeeTestimonial
 } from "@/types/coffee";
+import { getStableProductImageBySku, productImagePlaceholders } from "@/lib/product-image";
 
 export const COFFEE_DEFAULT_WHATSAPP = "6281291960227";
 export const COFFEE_DEFAULT_ADDRESS = "Jakarta, Indonesia";
@@ -39,7 +40,7 @@ export function getProductFallbacks(): CoffeeProduct[] {
       category: "Signature",
       price: 29000,
       description: "Espresso lembut, susu creamy, dan manis gula aren yang hangat.",
-      imageUrl: null
+      imageUrl: getStableProductImageBySku("COF-SENJA-SUSU")
     },
     {
       id: "fallback-cafe-latte",
@@ -47,7 +48,7 @@ export function getProductFallbacks(): CoffeeProduct[] {
       category: "Classic",
       price: 32000,
       description: "Kopi susu klasik dengan tekstur halus untuk rutinitas pagi.",
-      imageUrl: null
+      imageUrl: getStableProductImageBySku("COF-LAT-REG")
     },
     {
       id: "fallback-americano-ice",
@@ -55,7 +56,7 @@ export function getProductFallbacks(): CoffeeProduct[] {
       category: "Black Coffee",
       price: 24000,
       description: "Espresso clean dengan karakter ringan dan aftertaste nyaman.",
-      imageUrl: null
+      imageUrl: getStableProductImageBySku("COF-ICE-AMR")
     },
     {
       id: "fallback-matcha-latte",
@@ -63,7 +64,7 @@ export function getProductFallbacks(): CoffeeProduct[] {
       category: "Non Coffee",
       price: 33000,
       description: "Matcha creamy yang earthy, lembut, dan tidak terlalu manis.",
-      imageUrl: null
+      imageUrl: getStableProductImageBySku("NCO-MAT-LAT")
     }
   ];
 }
@@ -76,7 +77,7 @@ export function getCoffeeGalleryFallback(outletName: string, imageUrls: string[]
       titleEn: `${outletName} Bar`,
       captionId: "Ritual seduh harian dengan aroma espresso yang dekat.",
       captionEn: "Daily brewing ritual with a familiar espresso aroma.",
-      imageUrl: imageUrls[0] ?? null,
+      imageUrl: imageUrls[0] ?? getStableProductImageBySku("COF-SENJA-SUSU") ?? productImagePlaceholders.coffee,
       tone: "espresso"
     },
     {
@@ -85,7 +86,7 @@ export function getCoffeeGalleryFallback(outletName: string, imageUrls: string[]
       titleEn: "Signature Favorite",
       captionId: "Menu yang dibuat untuk dibawa pulang atau dinikmati pelan.",
       captionEn: "Made for takeaway or for slowing down in the shop.",
-      imageUrl: imageUrls[1] ?? null,
+      imageUrl: imageUrls[1] ?? getStableProductImageBySku("COF-CAP-REG") ?? productImagePlaceholders.coffee,
       tone: "amber"
     },
     {
@@ -94,7 +95,7 @@ export function getCoffeeGalleryFallback(outletName: string, imageUrls: string[]
       titleEn: "Story Corner",
       captionId: "Tempat kecil untuk jeda, kerja singkat, dan obrolan sore.",
       captionEn: "A small corner for pauses, quick work, and evening talks.",
-      imageUrl: imageUrls[2] ?? null,
+      imageUrl: imageUrls[2] ?? getStableProductImageBySku("FOO-RBO-KTS") ?? productImagePlaceholders.food,
       tone: "cream"
     },
     {
@@ -103,7 +104,7 @@ export function getCoffeeGalleryFallback(outletName: string, imageUrls: string[]
       titleEn: "Daily Coffee",
       captionId: "Rasa konsisten untuk rutinitas yang tidak perlu rumit.",
       captionEn: "Consistent flavors for rituals that do not need to be complicated.",
-      imageUrl: imageUrls[3] ?? null,
+      imageUrl: imageUrls[3] ?? getStableProductImageBySku("COF-AMR-HOT") ?? productImagePlaceholders.coffee,
       tone: "olive"
     },
     {
@@ -112,7 +113,7 @@ export function getCoffeeGalleryFallback(outletName: string, imageUrls: string[]
       titleEn: "Warmer Evenings",
       captionId: "Cahaya senja, cup hangat, dan cerita yang mengalir.",
       captionEn: "Evening light, a warm cup, and stories that flow.",
-      imageUrl: imageUrls[4] ?? null,
+      imageUrl: imageUrls[4] ?? getStableProductImageBySku("NCO-LEM-TEA") ?? productImagePlaceholders.nonCoffee,
       tone: "charcoal"
     }
   ];

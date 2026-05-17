@@ -1,4 +1,5 @@
 import type { Order } from "@/types/outletmu";
+import { getStableProductImageBySku } from "@/lib/product-image";
 
 export const mockOrders: Order[] = [
   {
@@ -20,8 +21,7 @@ export const mockOrders: Order[] = [
         productId: "prd-001",
         productName: "Kopi Susu Senja",
         categoryId: "cat-coffee-milk",
-        image:
-          "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80",
+        image: getStableProductImageBySku("COF-SGN-LAT"),
         basePrice: 38000,
         quantity: 2,
         modifiers: [

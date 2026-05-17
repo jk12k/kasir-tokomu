@@ -1,4 +1,5 @@
 import type { Category, Product, ProductOption } from "@/types/outletmu";
+import { getStableProductImageBySku } from "@/lib/product-image";
 
 const temperatureHotIced: ProductOption = {
   id: "temperature",
@@ -174,8 +175,7 @@ export const mockProducts: Product[] = [
     description: "Espresso house blend, susu oat, gula aren smoked, dan foam tipis.",
     price: 38000,
     cost: 16500,
-    image:
-      "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=900&q=80",
+    image: getStableProductImageBySku("COF-SGN-LAT"),
     badges: ["best-seller", "signature"],
     availability: "available",
     stock: 44,
@@ -191,8 +191,7 @@ export const mockProducts: Product[] = [
     description: "Double shot arabica puntang, mineral ice, finish clean dan bright.",
     price: 32000,
     cost: 12000,
-    image:
-      "https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=900&q=80",
+    image: getStableProductImageBySku("COF-ICE-AMR"),
     badges: ["best-seller"],
     availability: "available",
     stock: 36,
@@ -208,8 +207,7 @@ export const mockProducts: Product[] = [
     description: "Single origin Flores Bajawa, notes cacao, orange peel, dan brown sugar.",
     price: 45000,
     cost: 21000,
-    image:
-      "https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=900&q=80",
+    image: getStableProductImageBySku("COF-MNL-FLR"),
     badges: ["new"],
     availability: "available",
     stock: 8,
@@ -225,8 +223,7 @@ export const mockProducts: Product[] = [
     description: "Cold brew earl grey, puree leci, lemon, dan basil seed.",
     price: 35000,
     cost: 14500,
-    image:
-      "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=900&q=80",
+    image: getStableProductImageBySku("TEA-LYC-EG"),
     badges: ["new"],
     availability: "available",
     stock: 28,
@@ -243,8 +240,7 @@ export const mockProducts: Product[] = [
     price: 37000,
     compareAtPrice: 45000,
     cost: 15500,
-    image:
-      "https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=900&q=80",
+    image: getStableProductImageBySku("TEA-MNG-SPK"),
     badges: ["promo"],
     availability: "sold-out",
     stock: 0,
@@ -260,8 +256,7 @@ export const mockProducts: Product[] = [
     description: "Butter rice, ayam panggang, mentai sauce, nori, dan telur onsen.",
     price: 68000,
     cost: 33000,
-    image:
-      "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80",
+    image: getStableProductImageBySku("MAIN-TRF-CHK"),
     badges: ["best-seller"],
     availability: "available",
     stock: 19,
@@ -277,8 +272,7 @@ export const mockProducts: Product[] = [
     description: "Spaghetti creamy, smoked beef premium, parmesan, dan black pepper.",
     price: 72000,
     cost: 36000,
-    image:
-      "https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=900&q=80",
+    image: getStableProductImageBySku("MAIN-BEF-CBN"),
     badges: ["signature"],
     availability: "available",
     stock: 16,
@@ -293,8 +287,7 @@ export const mockProducts: Product[] = [
     description: "Cheesecake lembut dengan salted caramel cream dan sea salt.",
     price: 49000,
     cost: 23500,
-    image:
-      "https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=900&q=80",
+    image: getStableProductImageBySku("DST-BSQ-CHK"),
     badges: ["best-seller"],
     availability: "available",
     stock: 11,
@@ -309,8 +302,7 @@ export const mockProducts: Product[] = [
     description: "Butter croissant, almond cream, sliced almond, dan icing sugar.",
     price: 42000,
     cost: 20500,
-    image:
-      "https://images.unsplash.com/photo-1509365465985-25d11c17e812?auto=format&fit=crop&w=900&q=80",
+    image: getStableProductImageBySku("DST-CRS-ALM"),
     badges: ["new"],
     availability: "available",
     stock: 5,
@@ -326,8 +318,7 @@ export const mockProducts: Product[] = [
     price: 189000,
     compareAtPrice: 225000,
     cost: 93000,
-    image:
-      "https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=900&q=80",
+    image: getStableProductImageBySku("BND-BRN-TWO"),
     badges: ["promo", "signature"],
     availability: "available",
     stock: 12,
