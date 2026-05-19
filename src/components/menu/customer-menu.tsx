@@ -960,7 +960,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
   };
 
   return (
-    <main className="premium-page min-h-dvh overflow-x-hidden pb-[calc(7rem+env(safe-area-inset-bottom))] text-foreground sm:pb-24">
+    <main className="premium-page min-h-dvh w-full overflow-x-hidden pb-[calc(7rem+env(safe-area-inset-bottom))] text-foreground sm:pb-24">
       <section className="relative overflow-hidden border-b border-border/70 bg-background">
         <div className="absolute inset-0">
           <Image
@@ -975,7 +975,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
           <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_0%,hsl(var(--background)/0.04)_46%,hsl(var(--background)/0.92)_100%)]" />
         </div>
 
-        <div className="relative mx-auto flex min-h-[220px] max-w-5xl flex-col justify-between px-3 pb-3 pt-3 sm:min-h-[410px] sm:px-6 sm:pb-4 lg:min-h-[470px]">
+        <div className="relative mx-auto flex min-h-[220px] max-w-7xl flex-col justify-between px-3 pb-3 pt-3 sm:min-h-[410px] sm:px-6 sm:pb-4 lg:min-h-[450px] lg:px-8 xl:px-10">
           <div className="flex items-center justify-between gap-3">
             <div className="premium-glass flex min-w-0 items-center gap-2 rounded-full px-2.5 py-1.5">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -1022,7 +1022,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             </div>
           </div>
 
-          <AnimatedSection className="min-w-0 max-w-[calc(100vw-2rem)] text-foreground sm:max-w-2xl" itemSelector="[data-hero-item]">
+          <AnimatedSection className="min-w-0 max-w-[calc(100vw-2rem)] text-foreground sm:max-w-2xl lg:max-w-3xl" itemSelector="[data-hero-item]">
             <Badge data-hero-item className="bg-primary/90 px-2.5 py-1 text-[11px] text-primary-foreground shadow-soft">
               Demo POS Basic
             </Badge>
@@ -1051,8 +1051,8 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         </div>
       </section>
 
-      <section className="sticky top-0 z-20 px-3 pt-2 sm:relative sm:-mt-5 sm:px-4 sm:pt-0">
-        <div className="mx-auto max-w-5xl rounded-[22px] border border-border bg-card/92 p-2 shadow-soft backdrop-blur-xl sm:rounded-[24px] sm:p-4">
+      <section className="sticky top-0 z-20 px-3 pt-2 sm:relative sm:-mt-5 sm:px-4 sm:pt-0 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-7xl rounded-[22px] border border-border bg-card/92 p-2 shadow-soft backdrop-blur-xl sm:rounded-[24px] sm:p-4 lg:p-5">
           <div className="grid gap-2">
             <label className="relative block" htmlFor="menu-search">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground sm:size-5" />
@@ -1124,8 +1124,8 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               )}
             </div>
           </div>
-          <div className="no-scrollbar mt-2 max-w-full overflow-x-auto overscroll-x-contain pb-1 touch-pan-x sm:mt-4">
-            <div className="flex w-max max-w-none gap-1.5 pr-4 sm:gap-2">
+          <div className="no-scrollbar mt-2 max-w-full overflow-x-auto overscroll-x-contain pb-1 touch-pan-x sm:mt-4 lg:overflow-visible lg:pb-0">
+            <div className="flex w-max max-w-none gap-1.5 pr-4 sm:gap-2 lg:w-full lg:flex-wrap lg:pr-0">
               <CategoryChip active={activeCategory === "all"} label="Semua" onClick={() => setActiveCategory("all")} />
               {categories.map((category) => (
                 <CategoryChip
@@ -1141,7 +1141,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       </section>
 
       {lastOrder?.paymentStatus === "paid" && lastOrder.receiptToken ? (
-        <section ref={receiptBannerRef} className="scroll-mt-4 mx-auto max-w-5xl px-3 pt-3 sm:px-4 sm:pt-5">
+        <section ref={receiptBannerRef} className="scroll-mt-4 mx-auto max-w-7xl px-3 pt-3 sm:px-4 sm:pt-5 lg:px-8 xl:px-10">
           <div className="rounded-[22px] border border-success/25 bg-success/10 p-3 shadow-soft sm:p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
@@ -1171,7 +1171,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       ) : null}
 
       {featuredProducts.length ? (
-        <section className="mx-auto max-w-5xl px-3 py-3 sm:px-4 sm:py-6">
+        <section className="mx-auto max-w-7xl px-3 py-3 sm:px-4 sm:py-6 lg:px-8 xl:px-10">
           <div className="mb-2 flex items-start justify-between gap-3 sm:mb-3 sm:items-end">
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase text-primary">Pilihan hari ini</p>
@@ -1181,14 +1181,14 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               {itemCount()} item
             </p>
           </div>
-          <div className="grid min-w-0 gap-2 sm:grid-cols-2 sm:gap-3">
+          <div className="grid min-w-0 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
             {featuredProducts.map((product) => {
               const productImage = resolveProductImage(product);
 
               return (
                 <button
                   key={product.id}
-                  className="premium-press group grid w-full min-w-0 grid-cols-[84px_minmax(0,1fr)_42px] items-center gap-2 overflow-hidden rounded-2xl border border-border/90 bg-card/96 p-2 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:grid-cols-[150px_minmax(0,1fr)_44px] sm:rounded-[24px] sm:p-0 lg:grid-cols-[180px_minmax(0,1fr)_48px]"
+                  className="premium-press group grid w-full min-w-0 grid-cols-[84px_minmax(0,1fr)_42px] items-center gap-2 overflow-hidden rounded-2xl border border-border/90 bg-card/96 p-2 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:grid-cols-[150px_minmax(0,1fr)_44px] sm:rounded-[24px] sm:p-0 lg:grid-cols-[128px_minmax(0,1fr)_48px] xl:grid-cols-[150px_minmax(0,1fr)_48px]"
                   onClick={() => handleProductAction(product)}
                   disabled={product.availability === "sold-out"}
                 >
@@ -1197,7 +1197,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                       src={productImage}
                       alt={product.name}
                       fill
-                      sizes="(min-width: 1024px) 180px, (min-width: 640px) 150px, 80px"
+                      sizes="(min-width: 1280px) 150px, (min-width: 1024px) 128px, (min-width: 640px) 150px, 80px"
                       className="object-cover transition duration-300 group-hover:scale-[1.03]"
                       unoptimized={shouldUnoptimizeProductImage(productImage)}
                     />
@@ -1223,7 +1223,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         </section>
       ) : null}
 
-      <section className="mx-auto flex max-w-5xl min-w-0 flex-col gap-2 px-3 pb-[calc(8.5rem+env(safe-area-inset-bottom))] sm:px-4 sm:pb-5 md:grid md:grid-cols-3 md:gap-3 xl:grid-cols-4">
+      <section className="mx-auto flex max-w-7xl min-w-0 flex-col gap-2 px-3 pb-[calc(8.5rem+env(safe-area-inset-bottom))] sm:grid sm:grid-cols-2 sm:gap-3 sm:px-4 sm:pb-5 md:gap-4 lg:grid-cols-3 lg:gap-5 lg:px-8 xl:grid-cols-4 xl:px-10">
         {filteredProducts.map((product) => {
           const canAddProduct = product.availability !== "sold-out";
           const productImage = resolveProductImage(product);
@@ -1232,7 +1232,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             <article
               key={product.id}
               className={cn(
-                "premium-press group grid w-full min-w-0 grid-cols-[84px_minmax(0,1fr)_44px] items-center gap-2 overflow-hidden rounded-2xl border border-border/90 bg-card/96 p-2 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel md:block md:rounded-[22px] md:p-0",
+                "premium-press group grid w-full min-w-0 grid-cols-[84px_minmax(0,1fr)_44px] items-center gap-2 overflow-hidden rounded-2xl border border-border/90 bg-card/96 p-2 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:block sm:rounded-[22px] sm:p-0",
                 canAddProduct ? "cursor-pointer select-none active:scale-[0.99]" : "cursor-not-allowed"
               )}
               role={canAddProduct ? "button" : undefined}
@@ -1241,17 +1241,17 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               onClick={canAddProduct ? () => handleProductAction(product) : undefined}
               onKeyDown={canAddProduct ? (event) => handleProductCardKeyDown(event, product) : undefined}
             >
-              <div className="relative size-20 overflow-hidden rounded-xl bg-stone-100 md:aspect-[4/3] md:size-auto md:w-full md:rounded-none">
+              <div className="relative size-20 overflow-hidden rounded-xl bg-stone-100 sm:aspect-[4/3] sm:size-auto sm:w-full sm:rounded-none">
                 <Image
                   src={productImage}
                   alt={product.name}
                   fill
-                  sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw"
+                  sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 84px"
                   className="object-cover transition duration-300 group-hover:scale-[1.035]"
                   loading="lazy"
                   unoptimized={shouldUnoptimizeProductImage(productImage)}
                 />
-                <div className="absolute left-2 top-2 hidden max-w-[calc(100%-1rem)] flex-wrap gap-1.5 md:flex sm:left-3 sm:top-3 sm:gap-2">
+                <div className="absolute left-2 top-2 hidden max-w-[calc(100%-1rem)] flex-wrap gap-1.5 sm:left-3 sm:top-3 sm:flex sm:gap-2">
                   {product.badges.slice(0, 2).map((badge) => (
                     <Badge
                       key={badge}
@@ -1271,16 +1271,16 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                   </div>
                 ) : null}
               </div>
-              <div className="flex min-w-0 flex-col justify-center gap-1 py-1 md:min-h-[156px] md:justify-between md:gap-4 md:p-4">
+              <div className="flex min-w-0 flex-col justify-center gap-1 py-1 sm:min-h-[156px] sm:justify-between sm:gap-4 sm:p-4">
                 <div>
                   <h2 className="line-clamp-2 text-sm font-semibold leading-snug sm:text-base">{product.name}</h2>
                   <p className="mt-1 line-clamp-1 text-xs leading-4 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
                 </div>
-                <div className="flex min-w-0 items-end justify-between gap-2 md:mt-auto md:pt-2">
+                <div className="flex min-w-0 items-end justify-between gap-2 sm:mt-auto sm:pt-2">
                   <ProductPrice product={product} size="sm" showBadge showSavings={false} />
                   <Button
                     size="iconSm"
-                    className="hidden size-10 shrink-0 rounded-full shadow-sm md:inline-flex"
+                    className="hidden size-10 shrink-0 rounded-full shadow-sm sm:inline-flex"
                     disabled={product.availability === "sold-out"}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -1295,7 +1295,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               </div>
               <Button
                 size="iconSm"
-                className="size-11 shrink-0 rounded-full shadow-sm md:hidden"
+                className="size-11 shrink-0 rounded-full shadow-sm sm:hidden"
                 disabled={product.availability === "sold-out"}
                 onClick={(event) => {
                   event.stopPropagation();
@@ -1310,7 +1310,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
           );
         })}
         {!filteredProducts.length ? (
-          <div className="col-span-2 rounded-[24px] border border-dashed border-border bg-card/90 p-6 text-center shadow-soft md:col-span-3 xl:col-span-4">
+          <div className="rounded-[24px] border border-dashed border-border bg-card/90 p-6 text-center shadow-soft sm:col-span-2 lg:col-span-3 xl:col-span-4">
             <p className="font-semibold">Menu tidak ditemukan</p>
             <p className="mt-1 text-sm text-muted-foreground">Coba kata kunci lain atau pilih kategori berbeda.</p>
           </div>
@@ -2045,7 +2045,7 @@ function ReceiptHistoryPanel({
   onToggle: () => void;
 }) {
   return (
-    <section className="mx-auto max-w-5xl px-3 pt-3 sm:px-4 sm:pt-5">
+    <section className="mx-auto max-w-7xl px-3 pt-3 sm:px-4 sm:pt-5 lg:px-8 xl:px-10">
       <div className="overflow-hidden rounded-[22px] border border-border bg-card/92 shadow-soft dark:border-white/10">
         <button
           type="button"
