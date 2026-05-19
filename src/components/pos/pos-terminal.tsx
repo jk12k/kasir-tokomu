@@ -445,7 +445,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
               </CardContent>
             </Card>
 
-          <div className="!mt-4 grid min-w-0 grid-cols-1 gap-3 pb-[calc(11rem+env(safe-area-inset-bottom))] sm:!mt-5 sm:grid-cols-2 sm:gap-4 xl:grid-cols-2 2xl:grid-cols-3 2xl:gap-5 2xl:pb-0">
+          <div className="!mt-4 flex min-w-0 flex-col gap-2 pb-[calc(11rem+env(safe-area-inset-bottom))] sm:!mt-5 md:grid md:grid-cols-2 md:gap-4 xl:grid-cols-2 2xl:grid-cols-3 2xl:gap-5 2xl:pb-0">
             {filteredProducts.map((product) => {
               const quantityInCart = productCartQuantities.get(product.id) ?? 0;
               const productImage = resolveProductImage(product);
@@ -454,29 +454,29 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
               return (
                 <button
                   key={product.id}
-                  className="premium-press flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-border bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel disabled:opacity-60 sm:rounded-3xl dark:border-white/10 dark:bg-card/92"
+                  className="premium-press grid w-full min-w-0 grid-cols-[84px_minmax(0,1fr)_44px] items-center gap-2 overflow-hidden rounded-2xl border border-border bg-white p-2 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel disabled:opacity-60 md:flex md:h-full md:flex-col md:items-stretch md:gap-0 md:rounded-3xl md:p-0 dark:border-white/10 dark:bg-card/92"
                   disabled={soldOut}
                   onClick={() => addProduct(product)}
                   type="button"
                   aria-label={soldOut ? `${product.name} sold out` : `Tambah ${product.name} ke keranjang`}
                 >
-                  <div className="relative h-28 w-full overflow-hidden bg-muted sm:h-36 md:h-40">
+                  <div className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-muted md:h-40 md:w-full md:rounded-none">
                     <Image
                       src={productImage}
                       alt={product.name}
                       fill
-                      sizes="(min-width: 1280px) 30vw, (min-width: 768px) 45vw, 100vw"
+                      sizes="(min-width: 1280px) 30vw, (min-width: 768px) 45vw, 80px"
                       className="object-cover"
                       loading="lazy"
                       unoptimized={shouldUnoptimizeProductImage(productImage)}
                     />
                     {soldOut ? (
-                      <span className="absolute left-2 top-2 rounded-full bg-popover/88 px-2.5 py-1 text-[11px] font-semibold text-popover-foreground backdrop-blur-sm sm:left-3 sm:top-3 sm:text-xs">
+                      <span className="absolute left-1.5 top-1.5 rounded-full bg-popover/88 px-2 py-0.5 text-[10px] font-semibold text-popover-foreground backdrop-blur-sm md:left-3 md:top-3 md:px-2.5 md:py-1 md:text-xs">
                         Sold out
                       </span>
                     ) : null}
                     {product.badges.length ? (
-                      <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] flex-wrap gap-1">
+                      <span className="absolute bottom-2 left-2 hidden max-w-[calc(100%-1rem)] flex-wrap gap-1 md:flex">
                         {product.badges.slice(0, 2).map((badge) => (
                           <span
                             key={badge}
@@ -488,11 +488,11 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                       </span>
                     ) : null}
                   </div>
-                  <div className="flex min-w-0 flex-1 flex-col p-3 sm:p-4">
+                  <div className="flex min-w-0 flex-1 flex-col justify-center py-1 md:p-4">
                     <div className="min-w-0">
                       <p className="line-clamp-2 text-[15px] font-semibold leading-snug sm:text-base">{product.name}</p>
-                      <ProductPrice product={product} size="sm" className="mt-1" />
-                      <div className="mt-1.5 flex min-h-[20px] min-w-0 flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground sm:mt-2 sm:min-h-[22px]">
+                      <ProductPrice product={product} size="sm" showBadge showSavings={false} className="mt-1" />
+                      <div className="mt-1 flex min-h-0 min-w-0 flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground md:mt-2 md:min-h-[22px]">
                         <span className="max-w-full truncate">{product.sku}</span>
                         {product.options?.length ? (
                           <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold">
@@ -501,20 +501,23 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                         ) : null}
                       </div>
                     </div>
-                    <div className="mt-auto flex min-w-0 flex-wrap items-center justify-between gap-2 pt-3 sm:gap-3 sm:pt-4">
+                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2 md:mt-auto md:justify-between md:pt-4">
                       <span className="min-h-6 min-w-0 flex-1 text-xs font-medium text-primary tabular-nums sm:min-h-[28px]">
                         {quantityInCart ? (
-                          <span className="inline-flex max-w-full items-center rounded-full bg-primary/10 px-2 py-0.5 sm:px-2.5 sm:py-1">
+                          <span className="inline-flex max-w-full items-center rounded-full bg-primary/10 px-2 py-0.5 md:px-2.5 md:py-1">
                             <span className="truncate">{quantityInCart} di cart</span>
                           </span>
                         ) : null}
                       </span>
-                      <span className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-sm sm:h-10 sm:px-4 sm:text-xs">
+                      <span className="hidden h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-sm md:inline-flex">
                         <Plus className="size-3.5 sm:size-4" />
                         {soldOut ? "Habis" : "Tambah"}
                       </span>
                     </div>
                   </div>
+                  <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm md:hidden">
+                    <Plus className="size-4" />
+                  </span>
                 </button>
               );
             })}

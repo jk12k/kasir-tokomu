@@ -975,7 +975,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
           <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_0%,hsl(var(--background)/0.04)_46%,hsl(var(--background)/0.92)_100%)]" />
         </div>
 
-        <div className="relative mx-auto flex min-h-[248px] max-w-5xl flex-col justify-between px-3 pb-3 pt-3 sm:min-h-[410px] sm:px-6 sm:pb-4 lg:min-h-[470px]">
+        <div className="relative mx-auto flex min-h-[220px] max-w-5xl flex-col justify-between px-3 pb-3 pt-3 sm:min-h-[410px] sm:px-6 sm:pb-4 lg:min-h-[470px]">
           <div className="flex items-center justify-between gap-3">
             <div className="premium-glass flex min-w-0 items-center gap-2 rounded-full px-2.5 py-1.5">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -1026,7 +1026,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             <Badge data-hero-item className="bg-primary/90 px-2.5 py-1 text-[11px] text-primary-foreground shadow-soft">
               Demo POS Basic
             </Badge>
-            <h1 data-hero-item className="mt-3 break-words text-2xl font-semibold leading-tight sm:mt-4 sm:text-5xl">
+            <h1 data-hero-item className="mt-2 break-words text-2xl font-semibold leading-tight sm:mt-4 sm:text-5xl">
               {outlet.name}
             </h1>
             <p data-hero-item className="mt-2 max-w-[calc(100vw-2rem)] text-xs leading-5 text-muted-foreground sm:mt-4 sm:max-w-xl sm:text-base sm:leading-6">
@@ -1042,7 +1042,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             </div>
           </AnimatedSection>
 
-          <AnimatedSection className="grid max-w-[calc(100vw-1.5rem)] grid-cols-2 gap-1.5 sm:max-w-none sm:grid-cols-4 sm:gap-3" itemSelector="[data-metric-item]" y={8}>
+          <AnimatedSection className="no-scrollbar flex max-w-[calc(100vw-1.5rem)] gap-2 overflow-x-auto overscroll-x-contain pb-0.5 sm:grid sm:max-w-none sm:grid-cols-4 sm:gap-3 sm:overflow-visible sm:pb-0" itemSelector="[data-metric-item]" y={8}>
             <HeroMetric icon={Utensils} label="Meja" value={tableLabel} />
             <HeroMetric icon={Clock3} label="Estimasi" value={`${outlet.averagePrepTimeMinutes} menit`} />
             <HeroMetric icon={Store} label="Jam buka" value={outlet.openHours} />
@@ -1051,8 +1051,8 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         </div>
       </section>
 
-      <section className="sticky top-0 z-20 px-3 pt-3 sm:relative sm:-mt-5 sm:px-4 sm:pt-0">
-        <div className="mx-auto max-w-5xl rounded-[22px] border border-border bg-card/76 p-2.5 shadow-soft backdrop-blur-xl sm:rounded-[24px] sm:p-4">
+      <section className="sticky top-0 z-20 px-3 pt-2 sm:relative sm:-mt-5 sm:px-4 sm:pt-0">
+        <div className="mx-auto max-w-5xl rounded-[22px] border border-border bg-card/92 p-2 shadow-soft backdrop-blur-xl sm:rounded-[24px] sm:p-4">
           <div className="grid gap-2">
             <label className="relative block" htmlFor="menu-search">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground sm:size-5" />
@@ -1061,7 +1061,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Cari kopi, makanan, dessert..."
-                className="h-10 rounded-2xl bg-background/70 pl-10 text-sm shadow-sm sm:h-12 sm:pl-11"
+                className="h-9 rounded-2xl bg-background/80 pl-10 text-sm shadow-sm sm:h-12 sm:pl-11"
               />
             </label>
             <div className="flex items-center justify-between gap-3 px-1 text-[11px] text-muted-foreground sm:text-xs">
@@ -1071,11 +1071,11 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                 {accessExpired ? "Sesi expired" : "Sesi 2 jam"}
               </span>
             </div>
-            <div className="rounded-2xl border border-border bg-background/68 p-2.5 shadow-sm sm:p-3">
+            <div className="rounded-2xl border border-border bg-background/80 p-2 shadow-sm sm:p-3">
               {registeredMember ? (
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-success/10 text-success">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-success/10 text-success sm:size-9">
                       <UserCheck className="size-4" />
                     </span>
                     <div className="min-w-0">
@@ -1085,31 +1085,31 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                       </p>
                     </div>
                   </div>
-                  <div className="grid gap-2 sm:flex sm:shrink-0 sm:items-center">
+                  <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                     <Link
                       href={`/menu/${encodeURIComponent(outlet.slug)}/member`}
-                      className="inline-flex h-10 items-center justify-center gap-2 rounded-2xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-primary px-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:gap-2 sm:rounded-2xl sm:px-3 sm:text-sm"
                     >
                       <WalletCards className="size-4" />
-                      Top Up Saldo
+                      <span className="hidden min-[380px]:inline">Top Up</span>
                     </Link>
-                    <Button variant="outline" size="sm" className="w-full shrink-0 sm:w-auto" onClick={handleMemberLogout}>
+                    <Button variant="outline" size="sm" className="h-9 w-9 shrink-0 rounded-xl px-0 sm:h-10 sm:w-auto sm:px-3" onClick={handleMemberLogout}>
                       <LogOut className="size-4" />
-                      Keluar
+                      <span className="hidden sm:inline">Keluar</span>
                     </Button>
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold">Member</p>
-                    <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                    <p className="mt-0.5 line-clamp-1 text-xs leading-5 text-muted-foreground sm:line-clamp-none">
                       Masuk sebagai member untuk memakai saldo.
                     </p>
                   </div>
                   <Button
                     size="sm"
-                    className="w-full shrink-0 sm:w-auto"
+                    className="h-9 shrink-0 rounded-xl px-3 text-xs sm:h-10 sm:w-auto sm:rounded-2xl sm:text-sm"
                     onClick={() => {
                       setMemberRegisterError("");
                       setMemberAuthTab("register");
@@ -1124,8 +1124,8 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               )}
             </div>
           </div>
-          <div className="no-scrollbar mt-2 overflow-x-auto overscroll-x-contain pb-1 sm:mt-4">
-            <div className="flex w-max gap-1.5 pr-4 sm:gap-2">
+          <div className="no-scrollbar mt-2 max-w-full overflow-x-auto overscroll-x-contain pb-1 touch-pan-x sm:mt-4">
+            <div className="flex w-max max-w-none gap-1.5 pr-4 sm:gap-2">
               <CategoryChip active={activeCategory === "all"} label="Semua" onClick={() => setActiveCategory("all")} />
               {categories.map((category) => (
                 <CategoryChip
@@ -1141,21 +1141,21 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       </section>
 
       {lastOrder?.paymentStatus === "paid" && lastOrder.receiptToken ? (
-        <section ref={receiptBannerRef} className="scroll-mt-4 mx-auto max-w-5xl px-3 pt-4 sm:px-4 sm:pt-5">
-          <div className="rounded-[22px] border border-success/25 bg-success/10 p-4 shadow-soft">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <section ref={receiptBannerRef} className="scroll-mt-4 mx-auto max-w-5xl px-3 pt-3 sm:px-4 sm:pt-5">
+          <div className="rounded-[22px] border border-success/25 bg-success/10 p-3 shadow-soft sm:p-4">
+            <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-success">Order {lastOrder.code} sudah lunas</p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                <p className="mt-0.5 line-clamp-1 text-xs leading-5 text-muted-foreground sm:mt-1 sm:line-clamp-none">
                   Struk digital tersedia untuk pesanan ini.
                 </p>
               </div>
               <Link
                 href={`/receipt/${encodeURIComponent(lastOrder.receiptToken)}`}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-2xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-11 sm:px-4"
               >
                 <ReceiptText className="size-4" />
-                Lihat Struk
+                <span className="hidden min-[380px]:inline">Lihat Struk</span>
               </Link>
             </div>
           </div>
@@ -1171,53 +1171,51 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
       ) : null}
 
       {featuredProducts.length ? (
-        <section className="mx-auto max-w-5xl px-3 py-4 sm:px-4 sm:py-6">
-          <div className="mb-2 flex items-end justify-between gap-3 sm:mb-3">
-            <div>
+        <section className="mx-auto max-w-5xl px-3 py-3 sm:px-4 sm:py-6">
+          <div className="mb-2 flex items-start justify-between gap-3 sm:mb-3 sm:items-end">
+            <div className="min-w-0">
               <p className="text-xs font-semibold uppercase text-primary">Pilihan hari ini</p>
-              <h2 className="mt-0.5 text-lg font-semibold sm:mt-1 sm:text-xl">Menu favorit pelanggan</h2>
+              <h2 className="mt-0.5 text-lg font-semibold leading-snug sm:mt-1 sm:text-xl">Menu favorit pelanggan</h2>
             </div>
-            <p className="rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground shadow-sm sm:text-sm">
+            <p className="shrink-0 rounded-full border border-border bg-card px-2.5 py-1 text-xs text-muted-foreground shadow-sm sm:px-3 sm:text-sm">
               {itemCount()} item
             </p>
           </div>
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid min-w-0 gap-2 sm:grid-cols-2 sm:gap-3">
             {featuredProducts.map((product) => {
               const productImage = resolveProductImage(product);
 
               return (
                 <button
                   key={product.id}
-                  className="premium-press group grid min-w-0 grid-cols-[104px_minmax(0,1fr)] overflow-hidden rounded-[22px] border border-border/90 bg-card/96 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:grid-cols-[180px_1fr] sm:rounded-[24px]"
+                  className="premium-press group grid w-full min-w-0 grid-cols-[84px_minmax(0,1fr)_42px] items-center gap-2 overflow-hidden rounded-2xl border border-border/90 bg-card/96 p-2 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:grid-cols-[150px_minmax(0,1fr)_44px] sm:rounded-[24px] sm:p-0 lg:grid-cols-[180px_minmax(0,1fr)_48px]"
                   onClick={() => handleProductAction(product)}
                   disabled={product.availability === "sold-out"}
                 >
-                  <div className="relative h-28 bg-muted sm:h-auto sm:min-h-[118px] sm:aspect-auto">
+                  <div className="relative size-20 overflow-hidden rounded-xl bg-muted sm:size-auto sm:h-auto sm:min-h-[118px] sm:rounded-none">
                     <Image
                       src={productImage}
                       alt={product.name}
                       fill
-                      sizes="(min-width: 640px) 180px, 112px"
+                      sizes="(min-width: 1024px) 180px, (min-width: 640px) 150px, 80px"
                       className="object-cover transition duration-300 group-hover:scale-[1.03]"
                       unoptimized={shouldUnoptimizeProductImage(productImage)}
                     />
                   </div>
-                  <div className="flex min-w-0 flex-col justify-between gap-2 p-3 sm:gap-4 sm:p-4">
+                  <div className="flex min-w-0 flex-col justify-center gap-1 py-1 sm:gap-3 sm:p-4">
                     <div>
-                      <Badge variant="warning" className="px-2 py-0.5 text-[11px]">
+                      <Badge variant="warning" className="px-2 py-0.5 text-[10px] sm:text-[11px]">
                         <Star className="mr-1 size-3 fill-current" />
                         Best Seller
                       </Badge>
-                      <h3 className="mt-2 line-clamp-2 text-sm font-semibold sm:mt-3 sm:text-lg">{product.name}</h3>
-                      <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
+                      <h3 className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug sm:mt-3 sm:text-lg">{product.name}</h3>
+                      <p className="mt-1 line-clamp-1 text-xs leading-4 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
                     </div>
-                    <div className="flex items-end justify-between gap-3">
-                      <ProductPrice product={product} size="sm" showBadge />
-                      <span className="inline-flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition group-hover:scale-105 sm:size-10 sm:rounded-2xl">
-                        <Plus className="size-4 sm:size-5" />
-                      </span>
-                    </div>
+                    <ProductPrice product={product} size="sm" showBadge showSavings={false} />
                   </div>
+                  <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition group-hover:scale-105 sm:size-11 sm:rounded-2xl">
+                    <Plus className="size-4 sm:size-5" />
+                  </span>
                 </button>
               );
             })}
@@ -1225,7 +1223,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
         </section>
       ) : null}
 
-      <section className="mx-auto grid max-w-5xl grid-cols-2 gap-3 px-3 pb-[calc(8.5rem+env(safe-area-inset-bottom))] sm:grid-cols-2 sm:px-4 sm:pb-5 md:grid-cols-3 xl:grid-cols-3">
+      <section className="mx-auto flex max-w-5xl min-w-0 flex-col gap-2 px-3 pb-[calc(8.5rem+env(safe-area-inset-bottom))] sm:px-4 sm:pb-5 md:grid md:grid-cols-3 md:gap-3 xl:grid-cols-4">
         {filteredProducts.map((product) => {
           const canAddProduct = product.availability !== "sold-out";
           const productImage = resolveProductImage(product);
@@ -1234,7 +1232,7 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
             <article
               key={product.id}
               className={cn(
-                "premium-press group block w-full min-w-0 overflow-hidden rounded-[22px] border border-border/90 bg-card/90 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel",
+                "premium-press group grid w-full min-w-0 grid-cols-[84px_minmax(0,1fr)_44px] items-center gap-2 overflow-hidden rounded-2xl border border-border/90 bg-card/96 p-2 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel md:block md:rounded-[22px] md:p-0",
                 canAddProduct ? "cursor-pointer select-none active:scale-[0.99]" : "cursor-not-allowed"
               )}
               role={canAddProduct ? "button" : undefined}
@@ -1243,21 +1241,21 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               onClick={canAddProduct ? () => handleProductAction(product) : undefined}
               onKeyDown={canAddProduct ? (event) => handleProductCardKeyDown(event, product) : undefined}
             >
-              <div className="relative h-28 w-full overflow-hidden bg-stone-100 sm:aspect-[4/3] sm:h-auto">
+              <div className="relative size-20 overflow-hidden rounded-xl bg-stone-100 md:aspect-[4/3] md:size-auto md:w-full md:rounded-none">
                 <Image
                   src={productImage}
                   alt={product.name}
                   fill
-                  sizes="(min-width: 1280px) 33vw, (min-width: 768px) 33vw, 50vw"
+                  sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw"
                   className="object-cover transition duration-300 group-hover:scale-[1.035]"
                   loading="lazy"
                   unoptimized={shouldUnoptimizeProductImage(productImage)}
                 />
-                <div className="absolute left-2 top-2 flex flex-wrap gap-1.5 sm:left-3 sm:top-3 sm:gap-2">
+                <div className="absolute left-2 top-2 hidden max-w-[calc(100%-1rem)] flex-wrap gap-1.5 md:flex sm:left-3 sm:top-3 sm:gap-2">
                   {product.badges.slice(0, 2).map((badge) => (
                     <Badge
                       key={badge}
-                      className={`px-2 py-0.5 text-[10px] shadow-sm backdrop-blur-sm sm:text-xs ${productBadgeToneClass(badge)}`}
+                      className={`max-w-full truncate px-2 py-0.5 text-[10px] shadow-sm backdrop-blur-sm sm:text-xs ${productBadgeToneClass(badge)}`}
                       variant="secondary"
                     >
                       {isBestSellerBadge(badge) ? <Star className="mr-1 size-3 fill-current" /> : null}
@@ -1273,16 +1271,16 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                   </div>
                 ) : null}
               </div>
-              <div className="flex min-w-0 flex-col justify-between gap-2 p-3 sm:min-h-[156px] sm:gap-4 sm:p-4">
+              <div className="flex min-w-0 flex-col justify-center gap-1 py-1 md:min-h-[156px] md:justify-between md:gap-4 md:p-4">
                 <div>
-                  <h2 className="line-clamp-2 text-sm font-semibold sm:text-base">{product.name}</h2>
-                  <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
+                  <h2 className="line-clamp-2 text-sm font-semibold leading-snug sm:text-base">{product.name}</h2>
+                  <p className="mt-1 line-clamp-1 text-xs leading-4 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
                 </div>
-                <div className="flex items-end justify-between gap-3">
-                  <ProductPrice product={product} size="sm" showBadge />
+                <div className="flex min-w-0 items-end justify-between gap-2 md:mt-auto md:pt-2">
+                  <ProductPrice product={product} size="sm" showBadge showSavings={false} />
                   <Button
                     size="iconSm"
-                    className="size-9 rounded-full shadow-sm sm:size-10"
+                    className="hidden size-10 shrink-0 rounded-full shadow-sm md:inline-flex"
                     disabled={product.availability === "sold-out"}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -1295,11 +1293,24 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
                   </Button>
                 </div>
               </div>
+              <Button
+                size="iconSm"
+                className="size-11 shrink-0 rounded-full shadow-sm md:hidden"
+                disabled={product.availability === "sold-out"}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handleProductAction(product);
+                }}
+                onKeyDown={(event) => event.stopPropagation()}
+                aria-label={`Tambah ${product.name}`}
+              >
+                <Plus className="size-4" />
+              </Button>
             </article>
           );
         })}
         {!filteredProducts.length ? (
-          <div className="col-span-2 rounded-[24px] border border-dashed border-border bg-card/90 p-6 text-center shadow-soft md:col-span-3">
+          <div className="col-span-2 rounded-[24px] border border-dashed border-border bg-card/90 p-6 text-center shadow-soft md:col-span-3 xl:col-span-4">
             <p className="font-semibold">Menu tidak ditemukan</p>
             <p className="mt-1 text-sm text-muted-foreground">Coba kata kunci lain atau pilih kategori berbeda.</p>
           </div>
@@ -1983,9 +1994,9 @@ function HeroMetric({
   value: string;
 }) {
   return (
-    <div data-metric-item className="premium-glass premium-press rounded-xl p-2.5 backdrop-blur-sm hover:-translate-y-0.5 hover:border-primary/25 sm:rounded-2xl sm:p-3">
+    <div data-metric-item className="premium-glass premium-press min-w-[116px] rounded-xl p-2 backdrop-blur-sm hover:-translate-y-0.5 hover:border-primary/25 sm:min-w-0 sm:rounded-2xl sm:p-3">
       <Icon className="size-3.5 text-muted-foreground sm:size-4" />
-      <p className="mt-1.5 text-[10px] font-medium uppercase text-muted-foreground sm:mt-2 sm:text-[11px]">{label}</p>
+      <p className="mt-1 text-[10px] font-medium uppercase text-muted-foreground sm:mt-2 sm:text-[11px]">{label}</p>
       <p className="mt-0.5 truncate text-xs font-semibold capitalize sm:mt-1 sm:text-sm">{value}</p>
     </div>
   );
@@ -2003,7 +2014,7 @@ function CategoryChip({
   return (
     <button
       className={cn(
-        "premium-press h-8 shrink-0 rounded-full border px-2.5 text-[11px] font-semibold transition sm:h-10 sm:px-4 sm:text-sm",
+        "premium-press h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition sm:h-10 sm:px-4 sm:text-sm",
         active
           ? "-translate-y-0.5 border-primary bg-primary text-primary-foreground shadow-soft"
           : "border-border bg-background/86 text-muted-foreground hover:-translate-y-0.5 hover:border-primary/25 hover:bg-secondary hover:text-foreground"
@@ -2034,17 +2045,17 @@ function ReceiptHistoryPanel({
   onToggle: () => void;
 }) {
   return (
-    <section className="mx-auto max-w-5xl px-3 pt-4 sm:px-4 sm:pt-5">
+    <section className="mx-auto max-w-5xl px-3 pt-3 sm:px-4 sm:pt-5">
       <div className="overflow-hidden rounded-[22px] border border-border bg-card/92 shadow-soft dark:border-white/10">
         <button
           type="button"
-          className="flex w-full items-center justify-between gap-3 p-4 text-left transition hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex w-full items-center justify-between gap-3 p-3 text-left transition hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
           onClick={onToggle}
           aria-expanded={open}
         >
           <span className="flex min-w-0 items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/10">
-              <ReceiptText className="size-5" />
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/10 sm:size-10">
+              <ReceiptText className="size-4 sm:size-5" />
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-semibold">Struk pesanan terakhir</span>
@@ -2057,11 +2068,11 @@ function ReceiptHistoryPanel({
         </button>
 
         {open ? (
-          <div className="space-y-2 border-t border-border p-3 dark:border-white/10">
+          <div className="space-y-2 border-t border-border p-2.5 dark:border-white/10 sm:p-3">
             {entries.map((entry) => (
               <div
                 key={entry.orderCode}
-                className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-background/72 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-white/10"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-background/80 p-3 dark:border-white/10"
               >
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">Order {entry.orderCode}</p>
@@ -2074,7 +2085,7 @@ function ReceiptHistoryPanel({
                   className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-2xl bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <ReceiptText className="size-4" />
-                  Lihat struk
+                  <span className="hidden min-[380px]:inline">Lihat struk</span>
                 </Link>
               </div>
             ))}
