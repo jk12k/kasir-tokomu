@@ -1181,136 +1181,209 @@ export function CustomerMenu({ outlet, table, categories, products, menuSessionE
               {itemCount()} item
             </p>
           </div>
-          <div className="grid min-w-0 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+          <div className="grid min-w-0 gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 lg:gap-5">
             {featuredProducts.map((product) => {
               const productImage = resolveProductImage(product);
 
               return (
-                <button
-                  key={product.id}
-                  className="premium-press group grid w-full min-w-0 grid-cols-[84px_minmax(0,1fr)_42px] items-center gap-2 overflow-hidden rounded-2xl border border-border/90 bg-card/96 p-2 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:grid-cols-[150px_minmax(0,1fr)_44px] sm:rounded-[24px] sm:p-0 lg:grid-cols-[128px_minmax(0,1fr)_48px] xl:grid-cols-[150px_minmax(0,1fr)_48px]"
-                  onClick={() => handleProductAction(product)}
-                  disabled={product.availability === "sold-out"}
-                >
-                  <div className="relative size-20 overflow-hidden rounded-xl bg-muted sm:size-auto sm:h-auto sm:min-h-[118px] sm:rounded-none">
-                    <Image
-                      src={productImage}
-                      alt={product.name}
-                      fill
-                      sizes="(min-width: 1280px) 150px, (min-width: 1024px) 128px, (min-width: 640px) 150px, 80px"
-                      className="object-cover transition duration-300 group-hover:scale-[1.03]"
-                      unoptimized={shouldUnoptimizeProductImage(productImage)}
-                    />
-                  </div>
-                  <div className="flex min-w-0 flex-col justify-center gap-1 py-1 sm:gap-3 sm:p-4">
-                    <div>
-                      <Badge variant="warning" className="px-2 py-0.5 text-[10px] sm:text-[11px]">
+                <div key={product.id} className="contents">
+                  <button
+                    className="premium-press group grid w-full min-w-0 grid-cols-[84px_minmax(0,1fr)_42px] items-center gap-2 overflow-hidden rounded-2xl border border-border/90 bg-card/96 p-2 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:hidden"
+                    onClick={() => handleProductAction(product)}
+                    disabled={product.availability === "sold-out"}
+                  >
+                    <div className="relative size-20 overflow-hidden rounded-xl bg-muted">
+                      <Image
+                        src={productImage}
+                        alt={product.name}
+                        fill
+                        sizes="80px"
+                        className="object-cover transition duration-300 group-hover:scale-[1.03]"
+                        unoptimized={shouldUnoptimizeProductImage(productImage)}
+                      />
+                    </div>
+                    <div className="flex min-w-0 flex-col justify-center gap-1 py-1">
+                      <div>
+                        <Badge variant="warning" className="px-2 py-0.5 text-[10px]">
+                          <Star className="mr-1 size-3 fill-current" />
+                          Best Seller
+                        </Badge>
+                        <h3 className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug">{product.name}</h3>
+                        <p className="mt-1 line-clamp-1 text-xs leading-4 text-muted-foreground">{product.description}</p>
+                      </div>
+                      <ProductPrice product={product} size="sm" showBadge showSavings={false} />
+                    </div>
+                    <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition group-hover:scale-105">
+                      <Plus className="size-4" />
+                    </span>
+                  </button>
+
+                  <button
+                    className="premium-press group hidden min-w-0 overflow-hidden rounded-3xl border border-border/90 bg-card/96 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:flex sm:h-full sm:flex-col"
+                    onClick={() => handleProductAction(product)}
+                    disabled={product.availability === "sold-out"}
+                  >
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
+                      <Image
+                        src={productImage}
+                        alt={product.name}
+                        fill
+                        sizes="(min-width: 1024px) 33vw, 50vw"
+                        className="object-cover transition duration-300 group-hover:scale-[1.035]"
+                        unoptimized={shouldUnoptimizeProductImage(productImage)}
+                      />
+                      <Badge variant="warning" className="absolute left-3 top-3 px-2.5 py-1 text-[11px] shadow-sm">
                         <Star className="mr-1 size-3 fill-current" />
                         Best Seller
                       </Badge>
-                      <h3 className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug sm:mt-3 sm:text-lg">{product.name}</h3>
-                      <p className="mt-1 line-clamp-1 text-xs leading-4 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
                     </div>
-                    <ProductPrice product={product} size="sm" showBadge showSavings={false} />
-                  </div>
-                  <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition group-hover:scale-105 sm:size-11 sm:rounded-2xl">
-                    <Plus className="size-4 sm:size-5" />
-                  </span>
-                </button>
+                    <div className="flex min-h-[156px] flex-1 flex-col justify-between gap-4 p-4">
+                      <div className="min-w-0">
+                        <h3 className="line-clamp-2 text-base font-semibold leading-snug">{product.name}</h3>
+                        <p className="mt-1.5 line-clamp-2 text-sm leading-6 text-muted-foreground">{product.description}</p>
+                      </div>
+                      <div className="flex min-w-0 items-end justify-between gap-3">
+                        <ProductPrice product={product} size="md" showBadge showSavings={false} />
+                        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition group-hover:scale-105">
+                          <Plus className="size-4" />
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                </div>
               );
             })}
           </div>
         </section>
       ) : null}
 
-      <section className="mx-auto flex max-w-7xl min-w-0 flex-col gap-2 px-3 pb-[calc(8.5rem+env(safe-area-inset-bottom))] sm:grid sm:grid-cols-2 sm:gap-3 sm:px-4 sm:pb-5 md:gap-4 lg:grid-cols-3 lg:gap-5 lg:px-8 xl:grid-cols-4 xl:px-10">
+      <section className="mx-auto flex max-w-7xl min-w-0 flex-col gap-2 px-3 pb-[calc(8.5rem+env(safe-area-inset-bottom))] sm:grid sm:grid-cols-2 sm:gap-4 sm:px-4 sm:pb-5 lg:grid-cols-3 lg:gap-5 lg:px-8 2xl:grid-cols-4 xl:px-10">
         {filteredProducts.map((product) => {
           const canAddProduct = product.availability !== "sold-out";
           const productImage = resolveProductImage(product);
 
           return (
-            <article
-              key={product.id}
-              className={cn(
-                "premium-press group grid w-full min-w-0 grid-cols-[84px_minmax(0,1fr)_44px] items-center gap-2 overflow-hidden rounded-2xl border border-border/90 bg-card/96 p-2 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:block sm:rounded-[22px] sm:p-0",
-                canAddProduct ? "cursor-pointer select-none active:scale-[0.99]" : "cursor-not-allowed"
-              )}
-              role={canAddProduct ? "button" : undefined}
-              tabIndex={canAddProduct ? 0 : undefined}
-              aria-label={canAddProduct ? `Tambah ${product.name} ke keranjang` : undefined}
-              onClick={canAddProduct ? () => handleProductAction(product) : undefined}
-              onKeyDown={canAddProduct ? (event) => handleProductCardKeyDown(event, product) : undefined}
-            >
-              <div className="relative size-20 overflow-hidden rounded-xl bg-stone-100 sm:aspect-[4/3] sm:size-auto sm:w-full sm:rounded-none">
-                <Image
-                  src={productImage}
-                  alt={product.name}
-                  fill
-                  sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 84px"
-                  className="object-cover transition duration-300 group-hover:scale-[1.035]"
-                  loading="lazy"
-                  unoptimized={shouldUnoptimizeProductImage(productImage)}
-                />
-                <div className="absolute left-2 top-2 hidden max-w-[calc(100%-1rem)] flex-wrap gap-1.5 sm:left-3 sm:top-3 sm:flex sm:gap-2">
-                  {product.badges.slice(0, 2).map((badge) => (
-                    <Badge
-                      key={badge}
-                      className={`max-w-full truncate px-2 py-0.5 text-[10px] shadow-sm backdrop-blur-sm sm:text-xs ${productBadgeToneClass(badge)}`}
-                      variant="secondary"
-                    >
-                      {isBestSellerBadge(badge) ? <Star className="mr-1 size-3 fill-current" /> : null}
-                      {formatProductBadgeLabel(badge)}
-                    </Badge>
-                  ))}
-                </div>
-                {product.availability === "sold-out" ? (
-                  <div className="premium-dim absolute inset-0 flex items-center justify-center text-popover-foreground">
-                    <span className="rounded-full bg-popover/72 px-4 py-2 text-sm font-semibold backdrop-blur-sm">
-                      Sold Out
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-              <div className="flex min-w-0 flex-col justify-center gap-1 py-1 sm:min-h-[156px] sm:justify-between sm:gap-4 sm:p-4">
-                <div>
-                  <h2 className="line-clamp-2 text-sm font-semibold leading-snug sm:text-base">{product.name}</h2>
-                  <p className="mt-1 line-clamp-1 text-xs leading-4 text-muted-foreground sm:line-clamp-2 sm:text-sm sm:leading-6">{product.description}</p>
-                </div>
-                <div className="flex min-w-0 items-end justify-between gap-2 sm:mt-auto sm:pt-2">
-                  <ProductPrice product={product} size="sm" showBadge showSavings={false} />
-                  <Button
-                    size="iconSm"
-                    className="hidden size-10 shrink-0 rounded-full shadow-sm sm:inline-flex"
-                    disabled={product.availability === "sold-out"}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      handleProductAction(product);
-                    }}
-                    onKeyDown={(event) => event.stopPropagation()}
-                    aria-label={`Tambah ${product.name}`}
-                  >
-                    <Plus className="size-4" />
-                  </Button>
-                </div>
-              </div>
-              <Button
-                size="iconSm"
-                className="size-11 shrink-0 rounded-full shadow-sm sm:hidden"
-                disabled={product.availability === "sold-out"}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  handleProductAction(product);
-                }}
-                onKeyDown={(event) => event.stopPropagation()}
-                aria-label={`Tambah ${product.name}`}
+            <div key={product.id} className="contents">
+              <article
+                className={cn(
+                  "premium-press group grid w-full min-w-0 grid-cols-[84px_minmax(0,1fr)_44px] items-center gap-2 overflow-hidden rounded-2xl border border-border/90 bg-card/96 p-2 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:hidden",
+                  canAddProduct ? "cursor-pointer select-none active:scale-[0.99]" : "cursor-not-allowed"
+                )}
+                role={canAddProduct ? "button" : undefined}
+                tabIndex={canAddProduct ? 0 : undefined}
+                aria-label={canAddProduct ? `Tambah ${product.name} ke keranjang` : undefined}
+                onClick={canAddProduct ? () => handleProductAction(product) : undefined}
+                onKeyDown={canAddProduct ? (event) => handleProductCardKeyDown(event, product) : undefined}
               >
-                <Plus className="size-4" />
-              </Button>
-            </article>
+                <div className="relative size-20 overflow-hidden rounded-xl bg-stone-100">
+                  <Image
+                    src={productImage}
+                    alt={product.name}
+                    fill
+                    sizes="84px"
+                    className="object-cover transition duration-300 group-hover:scale-[1.035]"
+                    loading="lazy"
+                    unoptimized={shouldUnoptimizeProductImage(productImage)}
+                  />
+                  {product.availability === "sold-out" ? (
+                    <div className="premium-dim absolute inset-0 flex items-center justify-center text-popover-foreground">
+                      <span className="rounded-full bg-popover/72 px-2.5 py-1 text-xs font-semibold backdrop-blur-sm">
+                        Sold Out
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+                <div className="flex min-w-0 flex-col justify-center gap-1 py-1">
+                  <div>
+                    <h2 className="line-clamp-2 text-sm font-semibold leading-snug">{product.name}</h2>
+                    <p className="mt-1 line-clamp-1 text-xs leading-4 text-muted-foreground">{product.description}</p>
+                  </div>
+                  <ProductPrice product={product} size="sm" showBadge showSavings={false} />
+                </div>
+                <Button
+                  size="iconSm"
+                  className="size-11 shrink-0 rounded-full shadow-sm"
+                  disabled={product.availability === "sold-out"}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    handleProductAction(product);
+                  }}
+                  onKeyDown={(event) => event.stopPropagation()}
+                  aria-label={`Tambah ${product.name}`}
+                >
+                  <Plus className="size-4" />
+                </Button>
+              </article>
+
+              <article
+                className={cn(
+                  "premium-press group hidden min-w-0 overflow-hidden rounded-3xl border border-border/90 bg-card/96 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel sm:flex sm:h-full sm:flex-col",
+                  canAddProduct ? "cursor-pointer select-none active:scale-[0.99]" : "cursor-not-allowed"
+                )}
+                role={canAddProduct ? "button" : undefined}
+                tabIndex={canAddProduct ? 0 : undefined}
+                aria-label={canAddProduct ? `Tambah ${product.name} ke keranjang` : undefined}
+                onClick={canAddProduct ? () => handleProductAction(product) : undefined}
+                onKeyDown={canAddProduct ? (event) => handleProductCardKeyDown(event, product) : undefined}
+              >
+                <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-100">
+                  <Image
+                    src={productImage}
+                    alt={product.name}
+                    fill
+                    sizes="(min-width: 1536px) 25vw, (min-width: 1024px) 33vw, 50vw"
+                    className="object-cover transition duration-300 group-hover:scale-[1.035]"
+                    loading="lazy"
+                    unoptimized={shouldUnoptimizeProductImage(productImage)}
+                  />
+                  <div className="absolute left-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-1.5">
+                    {product.badges.slice(0, 2).map((badge) => (
+                      <Badge
+                        key={badge}
+                        className={`max-w-full truncate px-2 py-0.5 text-[10px] shadow-sm backdrop-blur-sm sm:text-xs ${productBadgeToneClass(badge)}`}
+                        variant="secondary"
+                      >
+                        {isBestSellerBadge(badge) ? <Star className="mr-1 size-3 fill-current" /> : null}
+                        {formatProductBadgeLabel(badge)}
+                      </Badge>
+                    ))}
+                  </div>
+                  {product.availability === "sold-out" ? (
+                    <div className="premium-dim absolute inset-0 flex items-center justify-center text-popover-foreground">
+                      <span className="rounded-full bg-popover/72 px-4 py-2 text-sm font-semibold backdrop-blur-sm">
+                        Sold Out
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+                <div className="flex min-h-[156px] flex-1 flex-col justify-between gap-4 p-4">
+                  <div className="min-w-0">
+                    <h2 className="line-clamp-2 text-base font-semibold leading-snug">{product.name}</h2>
+                    <p className="mt-1.5 line-clamp-2 text-sm leading-6 text-muted-foreground">{product.description}</p>
+                  </div>
+                  <div className="flex min-w-0 items-end justify-between gap-3">
+                    <ProductPrice product={product} size="md" showBadge showSavings={false} />
+                    <Button
+                      size="iconSm"
+                      className="size-10 shrink-0 rounded-full shadow-sm"
+                      disabled={product.availability === "sold-out"}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleProductAction(product);
+                      }}
+                      onKeyDown={(event) => event.stopPropagation()}
+                      aria-label={`Tambah ${product.name}`}
+                    >
+                      <Plus className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+              </article>
+            </div>
           );
         })}
         {!filteredProducts.length ? (
-          <div className="rounded-[24px] border border-dashed border-border bg-card/90 p-6 text-center shadow-soft sm:col-span-2 lg:col-span-3 xl:col-span-4">
+          <div className="rounded-[24px] border border-dashed border-border bg-card/90 p-6 text-center shadow-soft sm:col-span-2 lg:col-span-3 2xl:col-span-4">
             <p className="font-semibold">Menu tidak ditemukan</p>
             <p className="mt-1 text-sm text-muted-foreground">Coba kata kunci lain atau pilih kategori berbeda.</p>
           </div>
