@@ -12,6 +12,7 @@ import { writeAuditLog } from "@/lib/audit-log";
 import { requireAuth } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { requireRecentReauth } from "@/lib/reauth-token";
+import { canDelete, canEditProduct, destructiveActionAccessMessage } from "@/lib/role-permissions";
 import {
   findProductForResponse,
   isInvalidCompareAtPrice,
@@ -37,6 +38,7 @@ type RouteContext = {
 export async function PATCH(request: Request, context: RouteContext) {
   const auth = await requireAuth([Role.OWNER, Role.MANAGER]);
   if (!auth.ok) return auth.response;
+  if (!canEditProduct(auth.user.role)) return jsonError(destructiveActionAccessMessage, 403);
 
   const { id } = await context.params;
   const parsed = await validateJsonBody(request, productPatchSchema, { exposeValidationDetails: true });
@@ -149,6 +151,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 export async function DELETE(request: Request, context: RouteContext) {
   const auth = await requireAuth([Role.OWNER, Role.MANAGER]);
   if (!auth.ok) return auth.response;
+  if (!canDelete(auth.user.role)) return jsonError(destructiveActionAccessMessage, 403);
   const reauth = requireRecentReauth(request, auth.user);
   if (!reauth.ok) return reauth.response;
 

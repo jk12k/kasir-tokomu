@@ -29,6 +29,7 @@ import { mockCategories, mockProducts } from "@/data/mock-products";
 import { productImagePlaceholder, resolveProductImage } from "@/lib/product-image";
 import { formatProductBadgeLabel, productBadgeToneClass } from "@/lib/product-display";
 import { hasFreshReauth, withReauthHeader } from "@/lib/reauth-client";
+import { canEditProduct } from "@/lib/role-permissions";
 import type { Category, Product } from "@/types/outletmu";
 
 type ProductsResponse = {
@@ -268,7 +269,7 @@ export function ProductManagement() {
   }, []);
 
   const categoryById = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories]);
-  const canManageCost = role === null || role === "ADMIN" || role === "OWNER" || role === "MANAGER";
+  const canManageCost = canEditProduct(role);
   const priceNumber = Number(form.price);
   const costNumber = Number(form.cost);
   const showCostWarning =
@@ -512,7 +513,7 @@ export function ProductManagement() {
                     key={product.id}
                     product={product}
                     categoryName={categoryById.get(product.categoryId) ?? "Tanpa kategori"}
-                    canManage
+                    canManage={canManageCost}
                     onEdit={() => openEdit(product)}
                     onToggleSoldOut={() => patchProduct(product, { soldOut: product.availability === "available" }, "Status sold out diperbarui")}
                     onToggleActive={() => patchProduct(product, { isActive: !(product.isActive ?? true) }, "Status aktif diperbarui")}

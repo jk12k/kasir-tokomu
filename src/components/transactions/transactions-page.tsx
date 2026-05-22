@@ -14,6 +14,7 @@ import { DataTable, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { getPaymentMethodLabel, normalizePaymentMethodKey } from "@/lib/payment-method-labels";
 import { hasFreshReauth, withReauthHeader } from "@/lib/reauth-client";
+import { canVoidTransaction } from "@/lib/role-permissions";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { Transaction } from "@/types/outletmu";
 
@@ -59,7 +60,7 @@ export function TransactionsPage() {
   const [reauthOpen, setReauthOpen] = useState(false);
   const [reauthAfter, setReauthAfter] = useState<(() => void) | null>(null);
 
-  const canVoid = role === "ADMIN" || role === "OWNER" || role === "MANAGER";
+  const canVoid = canVoidTransaction(role);
   const canExport = canVoid;
 
   const loadTransactions = useCallback(async () => {

@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { FormField, PremiumInput, SearchInput } from "@/components/ui/form";
+import { FormField, PremiumInput, SearchInput, ToggleSwitch } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { ProductOptionSheet } from "@/components/menu/product-option-sheet";
 import { ProductPrice } from "@/components/products/product-price";
@@ -21,13 +21,14 @@ import {
 } from "@/lib/cart-persistence";
 import { formatProductBadgeLabel, productBadgeToneClass } from "@/lib/product-display";
 import { resolveProductImage, shouldUnoptimizeProductImage } from "@/lib/product-image";
-import { printReceipt } from "@/lib/receipt";
+import { printKitchenReceipt, printReceipt } from "@/lib/receipt";
 import { formatCurrency } from "@/lib/utils";
 import { useOrderStore } from "@/stores/order-store";
 import type { CartItem, Order, Product } from "@/types/outletmu";
 
 const invalidCartItemCode = "INVALID_CART_ITEM";
 const cashQuickAmounts = [50000, 100000, 200000];
+const kitchenAutoPrintStorageKey = "outletmu.pos.auto-print-kitchen-receipt";
 type PosConfirmAction = "send" | "pay-now";
 type PosTerminalProps = {
   cartScope?: PosCartScope;
@@ -53,6 +54,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
   const [paidAmountInput, setPaidAmountInput] = useState("");
   const [orderMode, setOrderMode] = useState<"walk-in" | "takeaway">("walk-in");
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [autoPrintKitchenReceipt, setAutoPrintKitchenReceipt] = useState(true);
   const [confirmAction, setConfirmAction] = useState<PosConfirmAction | null>(null);
   const [lastOrder, setLastOrder] = useState<Order | null>(null);
   const [lastTransactionId, setLastTransactionId] = useState<string | null>(null);
@@ -109,6 +111,13 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
   useEffect(() => {
     if (!cart.length) setPaidAmountInput("");
   }, [cart.length]);
+
+  useEffect(() => {
+    const storedAutoPrint = window.localStorage.getItem(kitchenAutoPrintStorageKey);
+    if (storedAutoPrint !== null) {
+      setAutoPrintKitchenReceipt(storedAutoPrint === "true");
+    }
+  }, []);
 
   useEffect(() => {
     if (!cartHydrated || !productsSynced || !cart.length) return;
@@ -220,6 +229,17 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
     setPaidAmountInput(formatRupiahInput(value));
   };
 
+  const updateKitchenAutoPrint = (value: boolean) => {
+    setAutoPrintKitchenReceipt(value);
+    window.localStorage.setItem(kitchenAutoPrintStorageKey, String(value));
+  };
+
+  const printKitchenOrder = (order: Order) => {
+    if (!printKitchenReceipt(order, mockOutlet, mockOutlet.receiptPaperSize ?? "80mm")) {
+      toast.error("Print kitchen belum terbuka", "Izinkan pop-up lalu klik Print Kitchen lagi.");
+    }
+  };
+
   const sendToKitchen = async () => {
     if (!cart.length || pendingAction || actionLockRef.current) return;
 
@@ -272,7 +292,11 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
       setPaidAmountInput("");
       setMobileCartOpen(false);
       setConfirmAction(null);
-      toast.success("Order dikirim ke kitchen.", `Order ${data.order.code} masuk antrean.`);
+      if (autoPrintKitchenReceipt && !printKitchenReceipt(data.order, mockOutlet, mockOutlet.receiptPaperSize ?? "80mm")) {
+        toast.success("Order terkirim.", "Klik Print Kitchen untuk cetak struk.");
+      } else {
+        toast.success("Order dikirim ke kitchen.", `Order ${data.order.code} masuk antrean.`);
+      }
     } catch {
       toast.error("API POS tidak tersedia", "Order belum tersimpan. Coba kirim ulang setelah koneksi normal.");
     } finally {
@@ -600,6 +624,17 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
               />
             ) : null}
 
+            <div className="space-y-1 rounded-xl border border-border bg-background/72 p-2">
+              <ToggleSwitch
+                label="Auto print Kitchen"
+                checked={autoPrintKitchenReceipt}
+                onChange={updateKitchenAutoPrint}
+              />
+              <p className="px-1 text-[11px] leading-4 text-muted-foreground">
+                Struk kitchen dicetak setelah order tersimpan. Print ulang tetap tersedia.
+              </p>
+            </div>
+
             <div className="rounded-xl bg-secondary p-3 text-sm">
               <Row label="Subtotal" value={subtotal} />
               <Row label="Service" value={serviceCharge} />
@@ -635,7 +670,15 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                       Cetak struk
                     </button>
                   )
-                ) : null}
+                ) : (
+                  <button
+                    className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-success/25 bg-background px-3 text-sm font-semibold text-foreground transition hover:bg-secondary"
+                    onClick={() => printKitchenOrder(lastOrder)}
+                  >
+                    <Printer className="size-4" />
+                    Print Kitchen
+                  </button>
+                )}
               </div>
             ) : null}
 
@@ -663,7 +706,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
         </aside>
         </section>
       </div>
-      {cart.length ? (
+      {cart.length && !mobileCartOpen ? (
         <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 mx-auto max-w-md 2xl:hidden">
           <div className="rounded-2xl border border-primary/20 bg-card/94 p-2.5 shadow-panel backdrop-blur-xl sm:p-3">
             <div className="flex items-center justify-between gap-2">
@@ -702,9 +745,9 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
       ) : null}
 
       {mobileCartOpen ? (
-        <div className="premium-dim fixed inset-0 z-40 flex items-end backdrop-blur-[2px] 2xl:hidden">
-          <div className="max-h-[calc(92dvh-env(safe-area-inset-bottom))] w-full overflow-auto rounded-t-[28px] border border-border bg-popover shadow-panel">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-popover/96 p-4">
+        <div className="premium-dim fixed inset-0 z-[60] flex items-end backdrop-blur-[2px] 2xl:hidden">
+          <div className="flex max-h-[min(85dvh,860px)] w-full min-h-0 flex-col overflow-hidden rounded-t-[28px] border border-border bg-popover shadow-panel">
+            <div className="z-10 flex shrink-0 items-center justify-between border-b border-border bg-popover p-3 sm:p-4">
               <div>
                 <p className="text-xs font-semibold uppercase text-primary">
                   {cartItemCount} item · {formatCurrency(total)}
@@ -715,73 +758,91 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                 <X className="size-5" />
               </Button>
             </div>
-            <div className="space-y-3 p-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-4">
-              {cart.map((item) => (
-                <div key={item.id} className="flex items-center gap-2 rounded-2xl border border-border bg-card/72 p-2.5">
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-sm font-semibold leading-snug">{item.productName}</p>
-                    {item.modifiers.length ? (
-                      <p className="mt-0.5 line-clamp-1 text-xs leading-5 text-muted-foreground">{formatModifiers(item)}</p>
-                    ) : null}
-                    <p className="text-xs text-muted-foreground tabular-nums">{formatCurrency(item.totalPrice)} / item</p>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-popover p-3 sm:p-4">
+              <div className="space-y-2.5 sm:space-y-3">
+                {cart.map((item) => (
+                  <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-2xl border border-border bg-card p-2.5 shadow-sm">
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-sm font-semibold leading-snug">{item.productName}</p>
+                      {item.modifiers.length ? (
+                        <p className="mt-0.5 line-clamp-1 text-xs leading-5 text-muted-foreground">{formatModifiers(item)}</p>
+                      ) : null}
+                      {item.note ? <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">Catatan: {item.note}</p> : null}
+                      <p className="text-xs text-muted-foreground tabular-nums">{formatCurrency(item.totalPrice)} / item</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Button variant="outline" size="icon" aria-label="Kurangi" onClick={() => decrease(item.id)}>
+                        <Minus className="size-4" />
+                      </Button>
+                      <span className="w-6 text-center font-semibold tabular-nums">{item.quantity}</span>
+                      <Button variant="outline" size="icon" aria-label="Tambah" onClick={() => increase(item.id)}>
+                        <Plus className="size-4" />
+                      </Button>
+                    </div>
                   </div>
-                  <Button variant="outline" size="icon" aria-label="Kurangi" onClick={() => decrease(item.id)}>
-                    <Minus className="size-4" />
-                  </Button>
-                  <span className="w-6 text-center font-semibold tabular-nums">{item.quantity}</span>
-                  <Button variant="outline" size="icon" aria-label="Tambah" onClick={() => increase(item.id)}>
-                    <Plus className="size-4" />
-                  </Button>
-                </div>
-              ))}
-              <div className="grid grid-cols-4 gap-2">
-                {(["qris", "cash", "card", "transfer"] as const).map((method) => (
-                  <button
-                    key={method}
-                    className={`min-h-11 rounded-xl border text-[11px] font-semibold uppercase transition ${
-                      paymentMethod === method
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-background hover:bg-secondary"
-                    }`}
-                    onClick={() => selectPaymentMethod(method)}
-                  >
-                    {method}
-                  </button>
                 ))}
-              </div>
-              {paymentMethod === "qris" ? (
-                <p className="rounded-xl bg-warning/10 px-3 py-2 text-xs leading-5 text-muted-foreground">
-                  Pastikan pembayaran QRIS manual sudah masuk sebelum menyimpan transaksi.
-                </p>
-              ) : null}
-              {paymentMethod === "cash" ? (
-                <CashPaymentPanel
-                  total={total}
-                  paidAmount={paidAmount}
-                  paidAmountInput={paidAmountInput}
-                  changeAmount={changeAmount}
-                  onInputChange={updatePaidAmount}
-                  onQuickAmount={applyPaidAmount}
-                />
-              ) : null}
-              <div className="rounded-2xl border border-border bg-secondary/78 p-4 text-sm">
-                <Row label="Subtotal" value={subtotal} />
-                <Row label="Service" value={serviceCharge} />
-                <Row label="Pajak" value={tax} />
-                <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-base font-semibold">
-                  <span>Total</span>
-                  <span className="tabular-nums">{formatCurrency(total)}</span>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {(["qris", "cash", "card", "transfer"] as const).map((method) => (
+                    <button
+                      key={method}
+                      className={`min-h-10 rounded-xl border text-[11px] font-semibold uppercase transition sm:min-h-11 ${
+                        paymentMethod === method
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-background hover:bg-secondary"
+                      }`}
+                      onClick={() => selectPaymentMethod(method)}
+                    >
+                      {method}
+                    </button>
+                  ))}
                 </div>
+                {paymentMethod === "qris" ? (
+                  <details className="rounded-xl border border-warning/15 bg-warning/10 px-3 py-2 text-xs text-muted-foreground">
+                    <summary className="cursor-pointer font-semibold text-foreground">Info QRIS manual</summary>
+                    <p className="mt-1 leading-5">Pastikan pembayaran sudah masuk sebelum menyimpan transaksi.</p>
+                  </details>
+                ) : null}
+                {paymentMethod === "cash" ? (
+                  <CashPaymentPanel
+                    total={total}
+                    paidAmount={paidAmount}
+                    paidAmountInput={paidAmountInput}
+                    changeAmount={changeAmount}
+                    onInputChange={updatePaidAmount}
+                    onQuickAmount={applyPaidAmount}
+                  />
+                ) : null}
+                <div className="rounded-2xl border border-border bg-secondary/78 p-3 text-sm">
+                  <Row label="Subtotal" value={subtotal} />
+                  <Row label="Service" value={serviceCharge} />
+                  <Row label="Pajak" value={tax} />
+                  <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-base font-semibold">
+                    <span>Total</span>
+                    <span className="tabular-nums">{formatCurrency(total)}</span>
+                  </div>
+                </div>
+                <div className="space-y-1 rounded-2xl border border-border bg-background/72 p-2">
+                  <ToggleSwitch
+                    label="Auto print Kitchen"
+                    checked={autoPrintKitchenReceipt}
+                    onChange={updateKitchenAutoPrint}
+                  />
+                  <p className="px-1 text-[11px] leading-4 text-muted-foreground">
+                    Setelah order kitchen tersimpan, browser akan mencoba membuka cetak struk.
+                  </p>
+                </div>
+                <p className="rounded-xl bg-secondary/45 px-3 py-2 text-xs leading-5 text-muted-foreground">
+                  Kirim ke Kitchen untuk pesanan dapur. Bayar Langsung untuk item siap jual.
+                </p>
               </div>
-              <p className="text-xs leading-5 text-muted-foreground">
-                Kirim ke Kitchen untuk pesanan dapur. Bayar Langsung untuk pastry, minuman botol, atau produk display.
-              </p>
+            </div>
+            <div className="shrink-0 border-t border-border bg-popover p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-4">
               <div className="grid gap-2 sm:grid-cols-2">
-                <Button size="lg" className="h-12 w-full text-sm" disabled={!cart.length || actionLoading} onClick={() => setConfirmAction("send")}>
+                <Button size="lg" className="h-11 w-full text-sm sm:h-12" disabled={!cart.length || actionLoading} onClick={() => setConfirmAction("send")}>
                   <PackageCheck className="size-5" />
                   {pendingAction === "send" ? "Mengirim..." : "Kirim ke Kitchen"}
                 </Button>
-                <Button size="lg" variant="outline" className="h-12 w-full text-sm" disabled={!canPayNow} onClick={() => setConfirmAction("pay-now")}>
+                <Button size="lg" variant="outline" className="h-11 w-full text-sm sm:h-12" disabled={!canPayNow} onClick={() => setConfirmAction("pay-now")}>
                   <CreditCard className="size-5" />
                   {pendingAction === "pay-now" ? "Memproses..." : "Bayar Langsung"}
                 </Button>
@@ -815,7 +876,15 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                 Cetak struk
               </button>
             )
-          ) : null}
+          ) : (
+            <button
+              className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-semibold transition hover:bg-secondary"
+              onClick={() => printKitchenOrder(lastOrder)}
+            >
+              <Printer className="size-4" />
+              Print Kitchen
+            </button>
+          )}
         </div>
       ) : null}
       <ConfirmDialog

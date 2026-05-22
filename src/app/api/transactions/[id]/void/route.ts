@@ -11,6 +11,7 @@ import { truncateAuditText, writeAuditLog } from "@/lib/audit-log";
 import { requireAuth } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { requireRecentReauth } from "@/lib/reauth-token";
+import { canVoidTransaction, destructiveActionAccessMessage } from "@/lib/role-permissions";
 import { serializeTransaction } from "@/lib/serializers";
 
 export const runtime = "nodejs";
@@ -35,6 +36,7 @@ const transactionInclude = {
 export async function POST(request: Request, context: RouteContext) {
   const auth = await requireAuth([Role.OWNER, Role.MANAGER]);
   if (!auth.ok) return auth.response;
+  if (!canVoidTransaction(auth.user.role)) return jsonError(destructiveActionAccessMessage, 403);
   const reauth = requireRecentReauth(request, auth.user);
   if (!reauth.ok) return reauth.response;
 

@@ -6,6 +6,7 @@ import { requireAuth } from "@/lib/auth-guard";
 import { expireStalePendingOrders } from "@/lib/order-expiry";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp, rateLimitKey } from "@/lib/rate-limit";
+import { canManageDestructiveActions, destructiveActionAccessMessage } from "@/lib/role-permissions";
 import { serializeOrder } from "@/lib/serializers";
 
 export const runtime = "nodejs";
@@ -52,6 +53,10 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   if (requestedPaymentStatus || requestedPaymentMethod) {
     return jsonError("Status pembayaran hanya boleh diubah lewat checkout/finalize pembayaran.", 400);
+  }
+
+  if (nextStatus === OrderStatus.CANCELLED && !canManageDestructiveActions(auth.user.role)) {
+    return jsonError(destructiveActionAccessMessage, 403);
   }
 
   try {

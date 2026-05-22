@@ -13,7 +13,8 @@ import { useToast } from "@/components/ui/toast";
 import { mockOutlet } from "@/data/mock-outlet";
 import { activeOrderStatuses, getNextStatus, orderStatusLabels } from "@/lib/orders";
 import { getPaymentMethodLabel } from "@/lib/payment-method-labels";
-import { printReceipt } from "@/lib/receipt";
+import { printKitchenReceipt, printReceipt } from "@/lib/receipt";
+import { canManageDestructiveActions, destructiveActionAccessMessage } from "@/lib/role-permissions";
 import { cn, formatCurrency } from "@/lib/utils";
 import { useOrderStore } from "@/stores/order-store";
 import type { CartItem, Order, OrderStatus } from "@/types/outletmu";
@@ -24,6 +25,9 @@ type OrdersConfirmAction =
   | { type: "cancel"; order: Order };
 
 type ManualPaymentMethod = "cash" | "qris" | "card" | "transfer";
+type SessionResponse = {
+  user?: { role?: string };
+};
 
 export function OrdersBoard() {
   const toast = useToast();
@@ -32,6 +36,7 @@ export function OrdersBoard() {
   const [confirmAction, setConfirmAction] = useState<OrdersConfirmAction | null>(null);
   const [finalizePaymentMethod, setFinalizePaymentMethod] = useState<ManualPaymentMethod>("cash");
   const [pendingActionKey, setPendingActionKey] = useState<string | null>(null);
+  const [role, setRole] = useState<string | null>(null);
   const actionLockRef = useRef(false);
   const orders = useOrderStore((state) => state.orders);
   const setOrders = useOrderStore((state) => state.setOrders);
@@ -55,6 +60,22 @@ export function OrdersBoard() {
     const interval = window.setInterval(refreshOrders, 7000);
     return () => window.clearInterval(interval);
   }, [refreshOrders]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then((response) => response.json() as Promise<SessionResponse>)
+      .then((data) => {
+        if (active) setRole(data.user?.role ?? null);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const canCancelOrders = canManageDestructiveActions(role);
 
   const updateOrder = useCallback(
     (updatedOrder: Order) => {
@@ -147,6 +168,11 @@ export function OrdersBoard() {
   };
 
   const cancelOrder = async (order: Order) => {
+    if (!canCancelOrders) {
+      toast.error("Order belum dibatalkan", destructiveActionAccessMessage);
+      return;
+    }
+
     const key = `cancel:${order.id}`;
     if (pendingActionKey || actionLockRef.current) return;
     actionLockRef.current = true;
@@ -191,6 +217,11 @@ export function OrdersBoard() {
   );
 
   const openOrderAction = (action: OrdersConfirmAction) => {
+    if (action.type === "cancel" && !canCancelOrders) {
+      toast.error("Akses dibatasi", destructiveActionAccessMessage);
+      return;
+    }
+
     if (action.type === "finalize") {
       setFinalizePaymentMethod((action.order.paymentMethod as ManualPaymentMethod | undefined) ?? (action.order.source === "qr" ? "qris" : "cash"));
     }
@@ -261,7 +292,13 @@ export function OrdersBoard() {
               key={order.id}
               order={order}
               pendingActionKey={pendingActionKey}
+              canCancelOrders={canCancelOrders}
               onAction={openOrderAction}
+              onPrintKitchen={(nextOrder) => {
+                if (!printKitchenReceipt(nextOrder, mockOutlet)) {
+                  toast.error("Print kitchen belum terbuka", "Izinkan pop-up lalu klik Print Kitchen lagi.");
+                }
+              }}
             />
           ))}
         </section>
@@ -300,17 +337,21 @@ export function OrdersBoard() {
 function OrderCard({
   order,
   pendingActionKey,
-  onAction
+  canCancelOrders,
+  onAction,
+  onPrintKitchen
 }: {
   order: Order;
   pendingActionKey: string | null;
+  canCancelOrders: boolean;
   onAction: (action: OrdersConfirmAction) => void;
+  onPrintKitchen: (order: Order) => void;
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const nextStatus = getNextStatus(order.status);
   const canAdvance = order.status === "waiting" || order.status === "processing" || (order.status === "ready" && order.paymentStatus === "paid");
   const canFinalize = order.status === "ready" && order.paymentStatus !== "paid";
-  const canCancel = order.paymentStatus !== "paid" && !["completed", "cancelled"].includes(order.status);
+  const canCancel = canCancelOrders && order.paymentStatus !== "paid" && !["completed", "cancelled"].includes(order.status);
   const canPrint = order.paymentStatus === "paid" || order.status === "completed";
   const firstItems = order.items.slice(0, 2);
   const extraItemCount = Math.max(0, order.items.length - firstItems.length);
@@ -438,6 +479,12 @@ function OrderCard({
             Cetak Struk
           </Button>
         )
+      ) : null}
+      {!canPrint && !["completed", "cancelled"].includes(order.status) ? (
+        <Button className="mt-2 min-h-11 w-full" variant="outline" onClick={() => onPrintKitchen(order)}>
+          <Printer className="size-4" />
+          Print Kitchen
+        </Button>
       ) : null}
     </article>
   );
