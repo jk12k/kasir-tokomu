@@ -9,11 +9,9 @@ export function printReceipt(order: Order, outlet: Pick<Outlet, "name" | "addres
 }
 
 export function printKitchenReceipt(
-  order: Order,
-  outlet: Pick<Outlet, "name" | "address" | "phone">,
-  width: ReceiptWidth = "80mm"
+  order: Pick<Order, "id">
 ) {
-  return openPrintWindow(buildKitchenReceiptHtml(order, outlet, width));
+  return openReceiptRoute(`/orders/${encodeURIComponent(order.id)}/receipt?print=1`);
 }
 
 function buildReceiptHtml(
@@ -153,134 +151,6 @@ function buildReceiptHtml(
 </html>`;
 }
 
-function buildKitchenReceiptHtml(order: Order, outlet: Pick<Outlet, "name" | "address" | "phone">, width: ReceiptWidth) {
-  const createdAt = new Date(order.createdAt).toLocaleString("id-ID", {
-    dateStyle: "medium",
-    timeStyle: "short"
-  });
-  const table = order.table?.name ?? order.table?.number;
-
-  return `<!doctype html>
-<html lang="id">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Kitchen ${escapeHtml(order.code)}</title>
-  <style>
-    @page {
-      size: ${width} auto;
-      margin: 0;
-    }
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      background: #f8f8f8;
-      color: #111;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-      font-size: 12px;
-      line-height: 1.4;
-    }
-    .receipt {
-      width: ${width};
-      min-height: 100vh;
-      margin: 0 auto;
-      background: #fff;
-      padding: 12px 10px;
-    }
-    .center {
-      text-align: center;
-    }
-    .brand {
-      font-size: 14px;
-      font-weight: 800;
-    }
-    .ticket {
-      border: 2px solid #111;
-      font-size: 16px;
-      font-weight: 900;
-      letter-spacing: 0.08em;
-      margin: 10px 0;
-      padding: 6px 4px;
-      text-align: center;
-    }
-    .muted {
-      color: #333;
-    }
-    .divider {
-      border-top: 1px dashed #111;
-      margin: 10px 0;
-    }
-    .row {
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .row strong:last-child,
-    .row span:last-child {
-      text-align: right;
-    }
-    .item {
-      margin: 9px 0;
-    }
-    .item-title {
-      font-size: 13px;
-      font-weight: 800;
-    }
-    .note {
-      border: 1px dashed #111;
-      margin-top: 8px;
-      padding: 6px;
-    }
-    @media print {
-      body {
-        background: #fff;
-      }
-      .receipt {
-        margin: 0;
-      }
-    }
-  </style>
-</head>
-<body>
-  <main class="receipt">
-    <section class="center">
-      <div class="brand">${escapeHtml(outlet.name)}</div>
-      <div class="muted">${escapeHtml(outlet.address)}</div>
-      <div class="muted">${escapeHtml(outlet.phone)}</div>
-    </section>
-
-    <div class="ticket">KITCHEN ORDER</div>
-
-    <section>
-      <div class="row"><span>Order</span><strong>${escapeHtml(order.code)}</strong></div>
-      <div class="row"><span>Waktu</span><span>${escapeHtml(createdAt)}</span></div>
-      <div class="row"><span>Tipe</span><span>${escapeHtml(getChannelLabel(order))}</span></div>
-      ${table ? `<div class="row"><span>Meja</span><span>${escapeHtml(table)}</span></div>` : ""}
-    </section>
-
-    <div class="divider"></div>
-
-    <section>
-      ${order.items.map((item) => `
-        <div class="item">
-          <div class="item-title">${item.quantity}x ${escapeHtml(item.productName)}</div>
-          ${item.modifiers.length ? `<div class="muted">${item.modifiers.map((modifier) => `<div>- ${escapeHtml(modifier.optionName)}: ${escapeHtml(modifier.valueName)}</div>`).join("")}</div>` : ""}
-          ${item.note ? `<div class="note">Catatan item: ${escapeHtml(item.note)}</div>` : ""}
-        </div>
-      `).join("")}
-    </section>
-
-    ${order.notes ? `<div class="divider"></div><section><strong>Catatan order</strong><div class="note">${escapeHtml(order.notes)}</div></section>` : ""}
-
-    <div class="divider"></div>
-    <section class="center muted">Cetak ulang bila dapur butuh salinan.</section>
-  </main>
-</body>
-</html>`;
-}
-
 function getChannelLabel(order: Order) {
   if (order.channel === "qr-table" || order.source === "qr") return "QR Table";
   if (order.channel === "takeaway") return "Takeaway";
@@ -302,6 +172,16 @@ function openPrintWindow(html: string) {
   receiptWindow.setTimeout(() => {
     receiptWindow.print();
   }, 250);
+  return true;
+}
+
+function openReceiptRoute(path: string) {
+  if (typeof window === "undefined") return false;
+
+  const receiptWindow = window.open(path, "_blank", "width=420,height=720");
+  if (!receiptWindow) return false;
+
+  receiptWindow.opener = null;
   return true;
 }
 

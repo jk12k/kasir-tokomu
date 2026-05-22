@@ -235,7 +235,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
   };
 
   const printKitchenOrder = (order: Order) => {
-    if (!printKitchenReceipt(order, mockOutlet, mockOutlet.receiptPaperSize ?? "80mm")) {
+    if (!printKitchenReceipt(order)) {
       toast.error("Print kitchen belum terbuka", "Izinkan pop-up lalu klik Print Kitchen lagi.");
     }
   };
@@ -292,7 +292,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
       setPaidAmountInput("");
       setMobileCartOpen(false);
       setConfirmAction(null);
-      if (autoPrintKitchenReceipt && !printKitchenReceipt(data.order, mockOutlet, mockOutlet.receiptPaperSize ?? "80mm")) {
+      if (autoPrintKitchenReceipt && !printKitchenReceipt(data.order)) {
         toast.success("Order terkirim.", "Klik Print Kitchen untuk cetak struk.");
       } else {
         toast.success("Order dikirim ke kitchen.", `Order ${data.order.code} masuk antrean.`);

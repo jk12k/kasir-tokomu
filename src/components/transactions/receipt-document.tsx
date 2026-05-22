@@ -6,7 +6,7 @@ import { ArrowLeft, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getPaymentMethodLabel } from "@/lib/payment-method-labels";
 import { formatCurrency, cn } from "@/lib/utils";
-import type { Transaction } from "@/types/outletmu";
+import type { Order, Transaction } from "@/types/outletmu";
 
 type ReceiptOutlet = {
   name: string;
@@ -21,22 +21,37 @@ type ReceiptOutlet = {
 
 export function ReceiptDocument({
   transaction,
+  order: kitchenOrder,
   outlet,
   initialPaper = "58",
-  autoPrint = false
+  autoPrint = false,
+  backHref = "/transactions",
+  cashierName
 }: {
-  transaction: Transaction;
+  transaction?: Transaction;
+  order?: Order;
   outlet: ReceiptOutlet;
   initialPaper?: "58" | "80";
   autoPrint?: boolean;
+  backHref?: string;
+  cashierName?: string;
 }) {
   const [paper, setPaper] = useState<"58" | "80">(initialPaper);
   const didAutoPrint = useRef(false);
-  const order = transaction.order;
+  const order = transaction?.order ?? kitchenOrder;
   const items = order?.items ?? [];
-  const customerLabel = order?.table?.name ?? transaction.customerName ?? order?.customerName ?? "Walk-in / POS";
-  const paidAmount = transaction.paidAmount ?? transaction.amount;
-  const changeAmount = transaction.changeAmount ?? 0;
+  const customerLabel = order?.table?.name ?? transaction?.customerName ?? order?.customerName ?? "Walk-in / POS";
+  const paidAmount = transaction?.paidAmount ?? transaction?.amount ?? 0;
+  const changeAmount = transaction?.changeAmount ?? 0;
+  const paymentMethod = transaction?.method ?? order?.paymentMethod;
+  const receiptNumber = transaction?.transactionNumber ?? transaction?.orderCode ?? order?.code ?? transaction?.id.slice(0, 8) ?? "-";
+  const receiptTime = transaction?.paidAt ?? order?.createdAt ?? new Date().toISOString();
+  const receiptCashier = transaction?.cashierName ?? cashierName ?? "System";
+  const receiptStatus = transaction ? "PAID / SUCCESS" : "ORDER / KITCHEN";
+  const subtotal = transaction?.subtotal ?? order?.subtotal ?? 0;
+  const serviceCharge = transaction?.serviceCharge ?? order?.serviceCharge ?? 0;
+  const tax = transaction?.tax ?? order?.tax ?? 0;
+  const total = transaction?.total ?? order?.total ?? transaction?.amount ?? 0;
 
   useEffect(() => {
     if (!autoPrint || didAutoPrint.current) return;
@@ -66,7 +81,7 @@ export function ReceiptDocument({
       `}</style>
 
       <div className="receipt-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Link href="/transactions">
+        <Link href={backHref}>
           <Button variant="outline">
             <ArrowLeft className="size-4" />
             Kembali
@@ -105,12 +120,12 @@ export function ReceiptDocument({
         </header>
 
         <div className="space-y-1 border-b border-dashed border-slate-300 py-3 text-[11px]">
-          <ReceiptRow label="No" value={transaction.transactionNumber ?? transaction.orderCode ?? transaction.id.slice(0, 8)} />
-          <ReceiptRow label="Waktu" value={formatReceiptDate(transaction.paidAt, outlet.timezone ?? undefined)} />
-          <ReceiptRow label="Kasir" value={transaction.cashierName ?? "System"} />
+          <ReceiptRow label="No" value={receiptNumber} />
+          <ReceiptRow label="Waktu" value={formatReceiptDate(receiptTime, outlet.timezone ?? undefined)} />
+          <ReceiptRow label="Kasir" value={receiptCashier} />
           <ReceiptRow label="Customer" value={customerLabel} />
-          <ReceiptRow label="Bayar" value={getPaymentMethodLabel(transaction.method)} />
-          <ReceiptRow label="Status" value="PAID / SUCCESS" />
+          <ReceiptRow label="Bayar" value={paymentMethod ? getPaymentMethodLabel(paymentMethod) : "Belum dibayar"} />
+          <ReceiptRow label="Status" value={receiptStatus} />
         </div>
 
         <div className="border-b border-dashed border-slate-300 py-2">
@@ -137,15 +152,15 @@ export function ReceiptDocument({
         </div>
 
         <div className="space-y-1 border-b border-dashed border-slate-300 py-3 text-[11px]">
-          <ReceiptRow label="Subtotal" value={formatCurrency(transaction.subtotal ?? order?.subtotal ?? 0)} />
-          <ReceiptRow label="Service" value={formatCurrency(transaction.serviceCharge ?? order?.serviceCharge ?? 0)} />
-          <ReceiptRow label="Pajak" value={formatCurrency(transaction.tax ?? order?.tax ?? 0)} />
+          <ReceiptRow label="Subtotal" value={formatCurrency(subtotal)} />
+          <ReceiptRow label="Service" value={formatCurrency(serviceCharge)} />
+          <ReceiptRow label="Pajak" value={formatCurrency(tax)} />
           <ReceiptRow label="Diskon" value={formatCurrency(0)} />
           <div className="flex justify-between gap-3 pt-1 text-sm font-bold">
             <span>Total</span>
-            <span>{formatCurrency(transaction.total ?? order?.total ?? transaction.amount)}</span>
+            <span>{formatCurrency(total)}</span>
           </div>
-          {transaction.method === "cash" ? (
+          {transaction?.method === "cash" ? (
             <>
               <ReceiptRow label="Uang dibayar" value={formatCurrency(paidAmount)} />
               <ReceiptRow label="Kembalian" value={formatCurrency(changeAmount)} />

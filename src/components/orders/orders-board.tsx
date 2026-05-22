@@ -295,7 +295,7 @@ export function OrdersBoard() {
               canCancelOrders={canCancelOrders}
               onAction={openOrderAction}
               onPrintKitchen={(nextOrder) => {
-                if (!printKitchenReceipt(nextOrder, mockOutlet)) {
+                if (!printKitchenReceipt(nextOrder)) {
                   toast.error("Print kitchen belum terbuka", "Izinkan pop-up lalu klik Print Kitchen lagi.");
                 }
               }}
