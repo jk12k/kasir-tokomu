@@ -9,13 +9,14 @@ export const roleHome: Record<AccessRole, string> = {
   ADMIN: "/dashboard",
   OWNER: "/dashboard",
   MANAGER: "/dashboard",
-  CASHIER: "/pos",
+  CASHIER: "/kasir",
   KITCHEN: "/kitchen",
   STAFF: "/forbidden"
 };
 
 export const protectedPageRoutes: ProtectedRoute[] = [
   { prefix: "/dashboard", roles: ["OWNER", "MANAGER"] },
+  { prefix: "/kasir", roles: ["OWNER", "MANAGER", "CASHIER"] },
   { prefix: "/pos", roles: ["OWNER", "MANAGER", "CASHIER"] },
   { prefix: "/orders", roles: ["OWNER", "MANAGER", "CASHIER"] },
   { prefix: "/kitchen", roles: ["OWNER", "MANAGER", "KITCHEN"] },

@@ -115,6 +115,7 @@ function apiMiddlewareError(message: string, status: number, code: string) {
 export const config = {
   matcher: [
     "/dashboard/:path*",
+    "/kasir/:path*",
     "/pos/:path*",
     "/orders/:path*",
     "/kitchen/:path*",

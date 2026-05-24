@@ -46,7 +46,7 @@ type DashboardRole = "ADMIN" | "OWNER" | "MANAGER" | "CASHIER" | "KITCHEN" | "ST
 
 const navItems: Array<{ href: string; label: string; icon: typeof LayoutDashboard; roles: DashboardRole[] }> = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["ADMIN", "OWNER", "MANAGER"] },
-  { href: "/pos", label: "POS Kasir", icon: ShoppingCart, roles: ["ADMIN", "OWNER", "MANAGER", "CASHIER"] },
+  { href: "/kasir", label: "POS Kasir", icon: ShoppingCart, roles: ["ADMIN", "OWNER", "MANAGER", "CASHIER"] },
   { href: "/orders", label: "Orders", icon: ReceiptText, roles: ["ADMIN", "OWNER", "MANAGER", "CASHIER"] },
   { href: "/kitchen", label: "Kitchen", icon: ChefHat, roles: ["ADMIN", "OWNER", "MANAGER", "KITCHEN"] },
   { href: "/transactions", label: "Transaksi", icon: History, roles: ["ADMIN", "OWNER", "MANAGER", "CASHIER"] },
@@ -73,7 +73,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     [role]
   );
   const homeHref = role ? roleHome[role] : "/dashboard";
-  const quickLink = role === "KITCHEN" ? { href: "/kitchen", label: "Kitchen" } : { href: "/pos", label: "POS" };
+  const quickLink = role === "KITCHEN" ? { href: "/kitchen", label: "Kitchen" } : { href: "/kasir", label: "POS" };
 
   const handleLogout = () => {
     clearReauthLock();

@@ -17,7 +17,7 @@ const roleHome: Record<string, string> = {
   ADMIN: "/dashboard",
   OWNER: "/dashboard",
   MANAGER: "/dashboard",
-  CASHIER: "/pos",
+  CASHIER: "/kasir",
   KITCHEN: "/kitchen",
   STAFF: "/dashboard"
 };

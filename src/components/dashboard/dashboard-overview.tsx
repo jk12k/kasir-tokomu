@@ -105,7 +105,7 @@ export function DashboardOverview() {
         description="Pantau operasional outlet, order meja QR, kasir manual, dapur, stok, dan laporan dalam satu workspace."
         action={
           <Link
-            href="/pos"
+            href="/kasir"
             className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 sm:w-auto"
           >
             Buka POS
