@@ -388,7 +388,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           </div>
         </div>
 
-        <section className="grid min-w-0 grid-cols-1 gap-5 2xl:grid-cols-[minmax(0,1fr)_360px] 2xl:gap-8">
+        <section className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="w-full min-w-0 space-y-3 sm:space-y-4">
             <div className="hidden gap-3 2xl:grid 2xl:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card p-4 shadow-soft dark:border-white/10">
@@ -469,7 +469,7 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
               </CardContent>
             </Card>
 
-          <div className="!mt-4 grid min-w-0 grid-cols-1 gap-2 pb-[calc(11rem+env(safe-area-inset-bottom))] sm:!mt-5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4 2xl:pb-0">
+          <div className="!mt-4 grid min-w-0 grid-cols-1 gap-2 pb-[calc(11rem+env(safe-area-inset-bottom))] sm:!mt-5 sm:grid-cols-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:gap-3 xl:pb-0">
             {filteredProducts.map((product) => {
               const quantityInCart = productCartQuantities.get(product.id) ?? 0;
               const productImage = resolveProductImage(product);
@@ -484,12 +484,12 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                   type="button"
                   aria-label={soldOut ? `${product.name} sold out` : `Tambah ${product.name} ke keranjang`}
                 >
-                  <div className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-muted md:h-32 md:w-full md:rounded-none">
+                  <div className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-muted md:h-[120px] md:w-full md:rounded-none 2xl:h-32">
                     <Image
                       src={productImage}
                       alt={product.name}
                       fill
-                      sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 28vw, (min-width: 640px) 45vw, 80px"
+                      sizes="(min-width: 1280px) 16vw, (min-width: 1024px) 22vw, (min-width: 640px) 45vw, 80px"
                       className="object-cover"
                       loading="lazy"
                       unoptimized={shouldUnoptimizeProductImage(productImage)}
@@ -512,11 +512,11 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                       </span>
                     ) : null}
                   </div>
-                  <div className="flex min-w-0 flex-1 flex-col justify-center py-1 md:p-3">
+                  <div className="flex min-w-0 flex-1 flex-col justify-center py-1 md:p-2.5">
                     <div className="min-w-0">
-                      <p className="line-clamp-2 text-[15px] font-semibold leading-snug md:text-sm xl:text-[15px]">{product.name}</p>
+                      <p className="line-clamp-2 text-[15px] font-semibold leading-snug md:text-[13px] xl:text-sm">{product.name}</p>
                       <ProductPrice product={product} size="sm" showBadge showSavings={false} className="mt-1" />
-                      <div className="mt-1 flex min-h-0 min-w-0 flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground md:min-h-[20px]">
+                      <div className="mt-1 flex min-h-0 min-w-0 flex-wrap items-center gap-1 text-xs font-medium text-muted-foreground md:min-h-[18px]">
                         <span className="max-w-full truncate">{product.sku}</span>
                         {product.options?.length ? (
                           <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold">
@@ -525,16 +525,16 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
                         ) : null}
                       </div>
                     </div>
-                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2 md:mt-auto md:justify-between md:pt-3">
-                      <span className="min-h-6 min-w-0 flex-1 text-xs font-medium text-primary tabular-nums md:min-h-7">
+                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 md:mt-auto md:justify-between md:pt-2">
+                      <span className="min-h-6 min-w-0 flex-1 text-xs font-medium text-primary tabular-nums md:min-h-6">
                         {quantityInCart ? (
                           <span className="inline-flex max-w-full items-center rounded-full bg-primary/10 px-2 py-0.5 md:px-2.5 md:py-1">
                             <span className="truncate">{quantityInCart} di cart</span>
                           </span>
                         ) : null}
                       </span>
-                      <span className="hidden h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-[11px] font-semibold text-primary-foreground shadow-sm md:inline-flex">
-                        <Plus className="size-3.5" />
+                      <span className="hidden h-7 shrink-0 items-center justify-center gap-1 rounded-lg bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground shadow-sm md:inline-flex">
+                        <Plus className="size-3" />
                         {soldOut ? "Habis" : "Tambah"}
                       </span>
                     </div>
@@ -548,8 +548,8 @@ export function PosTerminal({ cartScope }: PosTerminalProps) {
           </div>
         </div>
 
-        <aside className="hidden min-w-0 2xl:block 2xl:self-start">
-          <div className="2xl:sticky 2xl:top-24 2xl:max-h-[calc(100vh-7rem)] 2xl:overflow-y-auto">
+        <aside className="hidden min-w-0 xl:block xl:self-start">
+          <div className="xl:sticky xl:top-24 xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto">
             <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-3 p-4">
               <div>
